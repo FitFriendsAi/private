@@ -479,6 +479,24 @@ export default function WorkoutSessionScreen() {
     }
   };
 
+  // Drops the kept sets and the history entry that Start created
+  const discard = async () => {
+    setSaving(true);
+    try {
+      // A finished workout (reached again with Back, say) is history, never delete it here
+      const current = await apiRequest<any>("GET", `/api/workouts/${workoutId}`);
+      if (!current.completedAt) await apiRequest("DELETE", `/api/workouts/${workoutId}`);
+      closed.current = true;
+      removeDraft(workoutId);
+      qc.invalidateQueries({ queryKey: ["/api/workouts"] });
+      router.replace("/(tabs)/workouts");
+    } catch (e: any) {
+      setConfirm({ title: "Couldn't discard workout", body: e?.message ?? "Check your connection and try again.", ok: "OK" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const leave = () => {
     const kept = exercises.some(a => a.sets.some(isLogged));
     setConfirm({
@@ -486,11 +504,7 @@ export default function WorkoutSessionScreen() {
       body: kept ? "Your sets are kept for a day. Resume from Home." : "Nothing is ticked or typed yet.",
       ok: "Leave",
       onOk: () => router.replace(kept ? "/(tabs)" : "/(tabs)/workouts"),
-      onDiscard: kept ? () => {
-        closed.current = true;
-        removeDraft(workoutId);
-        router.replace("/(tabs)/workouts");
-      } : undefined,
+      onDiscard: discard,
     });
   };
 
