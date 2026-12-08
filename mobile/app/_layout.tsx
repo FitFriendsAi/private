@@ -14,6 +14,8 @@ import {
   Manrope_800ExtraBold,
 } from "@expo-google-fonts/manrope";
 import { Doto_900Black } from "@expo-google-fonts/doto";
+import { Sora_400Regular, Sora_500Medium, Sora_600SemiBold, Sora_700Bold } from "@expo-google-fonts/sora";
+import { BrandSplash } from "@/components/brand/BrandSplash";
 import { queryClient } from "@/lib/queryClient";
 import { StatusBar } from "expo-status-bar";
 
@@ -27,6 +29,10 @@ export default function RootLayout() {
     "Manrope-Bold": Manrope_700Bold,
     "Manrope-ExtraBold": Manrope_800ExtraBold,
     Doto: Doto_900Black,
+    Sora: Sora_400Regular,
+    "Sora-Medium": Sora_500Medium,
+    "Sora-SemiBold": Sora_600SemiBold,
+    "Sora-Bold": Sora_700Bold,
   });
 
   const [fontTimeout, setFontTimeout] = useState(false);
@@ -49,6 +55,7 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="login" options={{ headerShown: false }} />
+            <Stack.Screen name="onboarding" options={{ headerShown: false }} />
             <Stack.Screen
               name="routine/[templateId]"
               options={{ headerShown: false, animation: "slide_from_right" }}
@@ -70,6 +77,7 @@ export default function RootLayout() {
               options={{ headerShown: false, animation: "slide_from_right" }}
             />
           </Stack>
+          <BrandSplash />
         </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

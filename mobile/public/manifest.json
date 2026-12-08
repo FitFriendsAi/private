@@ -1,7 +1,7 @@
 {
-  "name": "Fit Friends",
-  "short_name": "Fit Friends",
-  "description": "Track workouts, nutrition, and progress with Fit Friends.",
+  "name": "Balunce",
+  "short_name": "Balunce",
+  "description": "Track workouts, nutrition, and progress with Balunce.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
