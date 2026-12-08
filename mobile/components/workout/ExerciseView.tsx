@@ -139,12 +139,12 @@ export function ExerciseView({
                 onLongPress={() => actions.removeSet(uid, si)}
               />
               <NumberField
-                value={s.weight} source={s.weightSource} boxed={active} width={70} decimal
+                value={s.weight} source={s.done ? "user" : s.weightSource} boxed={active} width={70} decimal
                 label={`Set ${si + 1} weight`} onChange={v => actions.update(uid, si, "weight", v)}
               />
               <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted }}>lb ×</Text>
               <NumberField
-                value={s.reps} source={s.repsSource} boxed={active} width={50}
+                value={s.reps} source={s.done ? "user" : s.repsSource} boxed={active} width={50}
                 label={`Set ${si + 1} reps`} onChange={v => actions.update(uid, si, "reps", v)}
               />
               <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted }}>reps</Text>

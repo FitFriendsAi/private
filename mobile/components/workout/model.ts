@@ -4,8 +4,13 @@ import { gramsToLbs } from "@/lib/utils";
 
 export interface Exercise { id: number; name: string; primaryMuscle: string; category: string; equipment?: string; }
 export interface Session { date: string; setsData: { reps: number; weightGrams: number }[]; }
+/** "prev" is any prefill (last time, routine target, copied set); "user" means typed here. */
 export type FieldSource = "prev" | "user" | "empty";
 export type SetEntry = { reps: string; weight: string; done: boolean; repsSource: FieldSource; weightSource: FieldSource; };
+
+/** Only ticked or typed sets are saved to history. */
+export const isLogged = (s: SetEntry) =>
+  s.done || (s.weightSource === "user" && s.weight !== "") || (s.repsSource === "user" && s.reps !== "");
 export interface ActiveEx {
   uid: string;
   exercise: Exercise;

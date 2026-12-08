@@ -29,7 +29,7 @@ import { ArrowLeft, Check, Plus, X, Search, Link2 } from "lucide-react-native";
 import { C, inkA } from "@/lib/theme";
 import {
   blocksOf, flatten, groupName, loadLinks, saveLinks, lastSession, exerciseStats,
-  type ActiveEx, type Exercise, type FieldSource, type Session, type SetEntry, type SetActions,
+  isLogged, type ActiveEx, type Exercise, type FieldSource, type Session, type SetEntry, type SetActions,
 } from "@/components/workout/model";
 import { ExerciseView } from "@/components/workout/ExerciseView";
 import { SupersetView } from "@/components/workout/SupersetView";
@@ -137,7 +137,7 @@ export default function WorkoutSessionScreen() {
             reps: te.targetReps ? String(te.targetReps) : "",
             weight: "",
             done: false,
-            repsSource: te.targetReps ? "user" : "empty",
+            repsSource: te.targetReps ? "prev" : "empty",
             weightSource: "empty",
           })
         ),
@@ -244,8 +244,8 @@ export default function WorkoutSessionScreen() {
       ...ae,
       sets: [...ae.sets, {
         reps: last?.reps ?? "", weight: last?.weight ?? "", done: false,
-        repsSource: last?.reps ? "user" : "empty",
-        weightSource: last?.weight ? "user" : "empty",
+        repsSource: last?.reps ? "prev" : "empty",
+        weightSource: last?.weight ? "prev" : "empty",
       }],
     };
   };
@@ -385,8 +385,7 @@ export default function WorkoutSessionScreen() {
       for (const { exercise, sets } of exercises) {
         for (let i = 0; i < sets.length; i++) {
           const s = sets[i];
-          // Skip sets that are still showing prefilled/empty defaults and weren't confirmed
-          if (!s.done && s.weightSource !== "user" && s.repsSource !== "user") continue;
+          if (!isLogged(s)) continue;
           await apiRequest("POST", `/api/workouts/${workoutId}/sets`, {
             exerciseId:  exercise.id,
             setNumber:   i + 1,
@@ -451,8 +450,8 @@ export default function WorkoutSessionScreen() {
   }, [router]);
 
   const confirmFinish = () => {
-    const doneSets = exercises.reduce((s, ae) => s + ae.sets.filter(x => x.done).length, 0);
-    const summary = `${fmtElapsed(elapsed)} · ${exercises.length} exercise${exercises.length !== 1 ? "s" : ""} · ${doneSets} sets completed`;
+    const saved = exercises.reduce((n, ae) => n + ae.sets.filter(isLogged).length, 0);
+    const summary = `${fmtElapsed(elapsed)} · ${exercises.length} exercise${exercises.length !== 1 ? "s" : ""} · ${saved ? `${saved} set${saved !== 1 ? "s" : ""} will be saved` : "no sets ticked or typed, so none will be saved"}`;
     if (templateId && routineChanged) {
       setRoutinePrompt({ body: summary });
     } else {

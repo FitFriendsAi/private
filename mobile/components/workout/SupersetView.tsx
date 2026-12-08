@@ -128,12 +128,12 @@ export function SupersetView({
                     {a.exercise.name}
                   </Text>
                   <NumberField
-                    value={s.weight} source={s.weightSource} boxed width={64} decimal
+                    value={s.weight} source={s.done ? "user" : s.weightSource} boxed width={64} decimal
                     label={`${a.exercise.name} weight`} onChange={v => actions.update(a.uid, r, "weight", v)}
                   />
                   <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted }}>×</Text>
                   <NumberField
-                    value={s.reps} source={s.repsSource} boxed width={46}
+                    value={s.reps} source={s.done ? "user" : s.repsSource} boxed width={46}
                     label={`${a.exercise.name} reps`} onChange={v => actions.update(a.uid, r, "reps", v)}
                   />
                 </View>
