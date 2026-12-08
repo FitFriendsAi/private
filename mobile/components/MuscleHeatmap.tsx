@@ -21,9 +21,10 @@ import Body, { type ExtendedBodyPart, type Slug } from "react-native-body-highli
 import { apiRequest } from "@/lib/api";
 import { useTheme } from "@/hooks/use-theme";
 import { gramsToLbs } from "@/lib/utils";
+import { C, inkA } from "@/lib/theme";
 
-const LIME = "#c8e84c";
-const GHOST = "#2c2c2c";
+const LIME = C.text;
+const GHOST = C.line;
 
 // Our canonical heatmap regions (mirrors the server's REGIONS list)
 type Region =
@@ -109,7 +110,7 @@ function buildBodyData(
         slug,
         styles: {
           fill,
-          stroke: selected === region ? "#ffffff" : "#00000000",
+          stroke: selected === region ? C.text : "#00000000",
           strokeWidth: selected === region ? 2 : 0,
         },
       });
@@ -172,8 +173,8 @@ export function MuscleHeatmap({ width }: { width: number }) {
               }}
             >
               <Text style={{
-                fontFamily: "Manrope-Bold", fontSize: 11,
-                color: active ? "#111" : muted,
+                fontFamily: "Sora-SemiBold", fontSize: 11,
+                color: active ? C.card : muted,
               }}>
                 {DAY_LABELS[d]}
               </Text>
@@ -196,11 +197,11 @@ export function MuscleHeatmap({ width }: { width: number }) {
                 side="front"
                 gender="male"
                 scale={figScale}
-                border="#3a3a3a"
+                border={C.line}
                 defaultFill={GHOST}
                 onBodyPartPress={onPress}
               />
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 10, color: muted, letterSpacing: 1.5, marginTop: 2 }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, color: muted, letterSpacing: 1.5, marginTop: 2 }}>
                 FRONT
               </Text>
             </View>
@@ -210,11 +211,11 @@ export function MuscleHeatmap({ width }: { width: number }) {
                 side="back"
                 gender="male"
                 scale={figScale}
-                border="#3a3a3a"
+                border={C.line}
                 defaultFill={GHOST}
                 onBodyPartPress={onPress}
               />
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 10, color: muted, letterSpacing: 1.5, marginTop: 2 }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, color: muted, letterSpacing: 1.5, marginTop: 2 }}>
                 BACK
               </Text>
             </View>
@@ -222,11 +223,11 @@ export function MuscleHeatmap({ width }: { width: number }) {
 
           {/* Legend */}
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, marginTop: 12 }}>
-            <Text style={{ fontFamily: "Manrope", fontSize: 10, color: muted, marginRight: 2 }}>Less</Text>
+            <Text style={{ fontFamily: "Sora", fontSize: 10, color: muted, marginRight: 2 }}>Less</Text>
             {[GHOST, LIME + "40", LIME + "73", LIME + "B3", LIME].map((c, i) => (
               <View key={i} style={{ width: 16, height: 8, borderRadius: 2, backgroundColor: c }} />
             ))}
-            <Text style={{ fontFamily: "Manrope", fontSize: 10, color: muted, marginLeft: 2 }}>More</Text>
+            <Text style={{ fontFamily: "Sora", fontSize: 10, color: muted, marginLeft: 2 }}>More</Text>
           </View>
 
           {/* Selected muscle detail */}
@@ -234,22 +235,22 @@ export function MuscleHeatmap({ width }: { width: number }) {
             <View style={{
               flexDirection: "row", alignItems: "center", justifyContent: "space-between",
               marginTop: 12, paddingHorizontal: 12, paddingVertical: 9,
-              borderRadius: 12, backgroundColor: "rgba(255,255,255,0.04)",
+              borderRadius: 12, backgroundColor: inkA(0.04),
               borderWidth: 1, borderColor: border,
             }}>
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: text }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: text }}>
                 {LABELS[selected]}
               </Text>
               <View style={{ flexDirection: "row", gap: 12 }}>
-                <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: LIME }}>
+                <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: LIME }}>
                   {sel.sets} sets
                 </Text>
                 {sel.volumeGrams > 0 && (
-                  <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted }}>
+                  <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted }}>
                     {Math.round(gramsToLbs(sel.volumeGrams)).toLocaleString()} lbs
                   </Text>
                 )}
-                <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted }}>
+                <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted }}>
                   {selDaysAgo === null ? "never trained"
                     : selDaysAgo === 0 ? "trained today"
                     : `${selDaysAgo}d ago`}
@@ -261,7 +262,7 @@ export function MuscleHeatmap({ width }: { width: number }) {
           {/* Neglected muscles */}
           {neglected.length > 0 && (
             <View style={{ marginTop: 12 }}>
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 11, color: muted, marginBottom: 6 }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: muted, marginBottom: 6 }}>
                 Not trained {NOT_TRAINED_PHRASE[days]}
               </Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -274,14 +275,14 @@ export function MuscleHeatmap({ width }: { width: number }) {
                       style={{
                         flexDirection: "row", alignItems: "center", gap: 5,
                         paddingHorizontal: 9, paddingVertical: 4, borderRadius: 10,
-                        backgroundColor: "rgba(255,140,80,0.08)",
-                        borderWidth: 1, borderColor: "rgba(255,140,80,0.25)",
+                        backgroundColor: inkA(0.08),
+                        borderWidth: 1, borderColor: inkA(0.25),
                       }}
                     >
-                      <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 11, color: "#ffab7a" }}>
+                      <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: C.text }}>
                         {LABELS[r]}
                       </Text>
-                      <Text style={{ fontFamily: "Manrope", fontSize: 10, color: muted }}>
+                      <Text style={{ fontFamily: "Sora", fontSize: 10, color: muted }}>
                         {ago === null ? "never" : `${ago}d`}
                       </Text>
                     </Pressable>

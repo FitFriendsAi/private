@@ -1,97 +1,37 @@
 import { Tabs, Redirect } from "expo-router";
-import { View, ActivityIndicator, Platform } from "react-native";
+import { View, ActivityIndicator } from "react-native";
 import { useAuth } from "@/hooks/use-auth";
-import { useTheme } from "@/hooks/use-theme";
-import { House, UtensilsCrossed, Dumbbell, Users, TrendingUp, Settings, Target } from "lucide-react-native";
-
-function TabIcon({ Icon, color }: { Icon: any; color: string }) {
-  return <Icon size={22} color={color} strokeWidth={2} />;
-}
+import { FloatingTabBar } from "@/components/FloatingTabBar";
+import { C } from "@/lib/theme";
 
 export default function TabLayout() {
   const { user, loading } = useAuth();
-  const { palette } = useTheme();
 
   if (loading) {
     return (
-      <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: palette.bg }}>
-        <ActivityIndicator color={palette.accent} />
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: C.bg }}>
+        <ActivityIndicator color={C.text} />
       </View>
     );
   }
 
   if (!user) return <Redirect href="/login" />;
 
+  // Three tabs are shown by FloatingTabBar; the other screens are opened from Home, "+" or Profile.
   return (
     <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarStyle: {
-          backgroundColor: palette.tabBar,
-          borderTopColor: palette.cardBorder,
-          borderTopWidth: 1,
-          height: Platform.OS === "web" ? 72 : 84,
-          paddingBottom: Platform.OS === "web" ? 10 : 28,
-          paddingTop: 8,
-        },
-        tabBarActiveTintColor: "#ffffff",
-        tabBarInactiveTintColor: "#999999",
-        tabBarLabelStyle: {
-          fontFamily: "Manrope-SemiBold",
-          fontSize: 10,
-          marginTop: 2,
-        },
-      }}
+      backBehavior="history"
+      tabBar={props => <FloatingTabBar {...props} />}
+      screenOptions={{ headerShown: false }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: "Home",
-          tabBarIcon: ({ color }) => <TabIcon Icon={House} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="food"
-        options={{
-          title: "Food",
-          tabBarIcon: ({ color }) => <TabIcon Icon={UtensilsCrossed} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="workouts"
-        options={{
-          title: "Train",
-          tabBarIcon: ({ color }) => <TabIcon Icon={Dumbbell} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="friends"
-        options={{
-          title: "Friends",
-          tabBarIcon: ({ color }) => <TabIcon Icon={Users} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="goals"
-        options={{
-          title: "Goals",
-          tabBarIcon: ({ color }) => <TabIcon Icon={Target} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="progress"
-        options={{
-          title: "Progress",
-          tabBarIcon: ({ color }) => <TabIcon Icon={TrendingUp} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{
-          title: "Settings",
-          tabBarIcon: ({ color }) => <TabIcon Icon={Settings} color={color} />,
-        }}
-      />
+      <Tabs.Screen name="index" />
+      <Tabs.Screen name="progress" />
+      <Tabs.Screen name="profile" />
+      <Tabs.Screen name="food" />
+      <Tabs.Screen name="workouts" />
+      <Tabs.Screen name="goals" />
+      <Tabs.Screen name="friends" />
+      <Tabs.Screen name="settings" />
     </Tabs>
   );
 }

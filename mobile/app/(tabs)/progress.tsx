@@ -9,12 +9,14 @@ import { gramsToLbs, todayStr } from "@/lib/utils";
 import Svg, { Circle, Path, Polyline, Rect, Line } from "react-native-svg";
 import { Scale, Dumbbell, ChevronDown, X, BarChart2, LineChart as LineChartIcon, Camera, Plus, Columns2, Flame } from "lucide-react-native";
 import { MuscleHeatmap } from "@/components/MuscleHeatmap";
+import { C, inkA } from "@/lib/theme";
+import { ConsistencyDots } from "@/components/ConsistencyDots";
 
-const LIME   = "#c8e84c";
-const BLUE   = "#9bd1ff";
-const PURPLE = "#d3a8ff";
-const PINK   = "#f8c8dc";
-const DOT: object = { fontFamily: "Doto" };
+const LIME   = C.text;
+const BLUE   = C.text2;
+const PURPLE = C.muted;
+const PINK   = C.text;
+const DOT: object = { fontFamily: "Sora-SemiBold" };
 
 const PERIODS = ["1W", "1M", "3M", "1Y", "All"] as const;
 type Period = typeof PERIODS[number];
@@ -114,7 +116,7 @@ function MacroDonut({
     return (
       <Svg width={size} height={size}>
         <Circle cx={cx} cy={cy} r={r}
-          stroke="rgba(255,255,255,0.08)" strokeWidth={strokeWidth} fill="none" />
+          stroke={inkA(0.08)} strokeWidth={strokeWidth} fill="none" />
       </Svg>
     );
   }
@@ -144,7 +146,7 @@ function MacroDonut({
   return (
     <Svg width={size} height={size}>
       <Circle cx={cx} cy={cy} r={r}
-        stroke="rgba(255,255,255,0.08)" strokeWidth={strokeWidth} fill="none" />
+        stroke={inkA(0.08)} strokeWidth={strokeWidth} fill="none" />
       {rendered}
     </Svg>
   );
@@ -177,7 +179,7 @@ function StackedBars({
 
   return (
     <Svg width={w} height={h}>
-      <Line x1={0} y1={chartH} x2={w} y2={chartH} stroke="#333333" strokeWidth={1} />
+      <Line x1={0} y1={chartH} x2={w} y2={chartH} stroke={C.line} strokeWidth={1} />
       {data.map((d, i) => {
         const total = d.fat + d.carbs + d.protein;
         if (total <= 0) return null;
@@ -198,7 +200,7 @@ function StackedBars({
         const x = i * (barW + gap) + barW / 2;
         return (
           <SvgText key={`l${i}`} x={x} y={h} fontSize={8} fontWeight="600"
-            fill={i === n - 1 && hasAny ? "#ffffff" : "#555555"} textAnchor="middle">
+            fill={i === n - 1 && hasAny ? C.text : C.faint} textAnchor="middle">
             {d.label}
           </SvgText>
         );
@@ -274,7 +276,7 @@ function PeriodBars({
     return (
       <SvgText key={`l${i}`} x={x} y={h}
         fontSize={8} fontWeight="600"
-        fill={isLast && hasAny ? "#ffffff" : "#555555"}
+        fill={isLast && hasAny ? C.text : C.faint}
         textAnchor="middle"
       >
         {d.label}
@@ -290,13 +292,13 @@ function PeriodBars({
         const y = yOf(t);
         return (
           <Svg key={`t${i}`}>
-            <Line x1={yAxisW} y1={y} x2={w} y2={y} stroke="#1e1e1e" strokeWidth={1} />
+            <Line x1={yAxisW} y1={y} x2={w} y2={y} stroke={C.card} strokeWidth={1} />
             <SvgText x={yAxisW - 4} y={y + 4} fontSize={8} fontWeight="600"
-              fill="#444444" textAnchor="end">{t}</SvgText>
+              fill={C.faint} textAnchor="end">{t}</SvgText>
           </Svg>
         );
       })}
-      <Line x1={yAxisW} y1={chartH} x2={w} y2={chartH} stroke="#333333" strokeWidth={1} />
+      <Line x1={yAxisW} y1={chartH} x2={w} y2={chartH} stroke={C.line} strokeWidth={1} />
       {bars}
       {labels}
       {goalY != null && goalY >= 0 && (
@@ -382,14 +384,14 @@ function PeriodLine({
         const y = yOf(t);
         return (
           <Svg key={`t${i}`}>
-            <Line x1={yAxisW} y1={y} x2={w} y2={y} stroke="#1e1e1e" strokeWidth={1} />
+            <Line x1={yAxisW} y1={y} x2={w} y2={y} stroke={C.card} strokeWidth={1} />
             <SvgText x={yAxisW - 4} y={y + 4} fontSize={8} fontWeight="600"
-              fill="#444444" textAnchor="end">{t}</SvgText>
+              fill={C.faint} textAnchor="end">{t}</SvgText>
           </Svg>
         );
       })}
       {/* Baseline */}
-      <Line x1={yAxisW} y1={chartH} x2={w} y2={chartH} stroke="#333333" strokeWidth={1} />
+      <Line x1={yAxisW} y1={chartH} x2={w} y2={chartH} stroke={C.line} strokeWidth={1} />
       {/* Goal line */}
       {goalY != null && goalY > 0 && goalY < chartH && (
         <Svg>
@@ -412,7 +414,7 @@ function PeriodLine({
         return (
           <SvgText key={`l${i}`} x={xOf(i)} y={h}
             fontSize={8} fontWeight="600"
-            fill={i === n - 1 && hasAny ? "#ffffff" : "#555555"}
+            fill={i === n - 1 && hasAny ? C.text : C.faint}
             textAnchor="middle">{d.label}</SvgText>
         );
       })}
@@ -456,7 +458,7 @@ function MacroLine({
 
   return (
     <Svg width={w} height={h}>
-      <Line x1={0} y1={chartH} x2={w} y2={chartH} stroke="#333333" strokeWidth={1} />
+      <Line x1={0} y1={chartH} x2={w} y2={chartH} stroke={C.line} strokeWidth={1} />
       {lines.map(line => {
         const nonZero = line.vals.map((v, i) => ({ v, i })).filter(p => p.v > 0);
         if (nonZero.length < 2) return null;
@@ -475,7 +477,7 @@ function MacroLine({
         return (
           <SvgText key={`l${i}`} x={xOf(i)} y={h}
             fontSize={8} fontWeight="600"
-            fill={i === n - 1 ? "#ffffff" : "#555555"}
+            fill={i === n - 1 ? C.text : C.faint}
             textAnchor="middle">{d.label}</SvgText>
         );
       })}
@@ -679,8 +681,8 @@ function SectionLabel({ icon: Icon, label, right }: { icon: any; label: string; 
   return (
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <Icon size={13} color="#666666" />
-        <Text style={{ fontSize: 11, fontFamily: "Manrope-Bold", color: "#666666", letterSpacing: 0.8 }}>
+        <Icon size={13} color={C.muted} />
+        <Text style={{ fontSize: 11, fontFamily: "Sora-SemiBold", color: C.muted, letterSpacing: 0.8 }}>
           {label}
         </Text>
       </View>
@@ -860,10 +862,10 @@ export default function ProgressScreen() {
     ? (latestWeightGrams / 1000) / ((heightCm / 100) ** 2)
     : null;
   const bmiCategory = bmi == null ? null
-    : bmi < 18.5 ? { label: "Underweight", color: "#9bd1ff" }
+    : bmi < 18.5 ? { label: "Underweight", color: C.text2 }
     : bmi < 25   ? { label: "Normal", color: LIME }
-    : bmi < 30   ? { label: "Overweight", color: "#f8c86a" }
-    : { label: "Obese", color: "#ff6b6b" };
+    : bmi < 30   ? { label: "Overweight", color: C.text }
+    : { label: "Obese", color: C.danger };
 
   // Weight data in bar-chart format (for PeriodLine, interpolated)
   const weightLineData = useMemo(() => {
@@ -932,7 +934,7 @@ export default function ProgressScreen() {
 
         {/* ── Header ── */}
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 22, paddingTop: 4 }}>
-          <Text style={{ fontSize: 28, fontFamily: "Manrope-ExtraBold", color: text, letterSpacing: -0.5 }}>
+          <Text style={{ fontSize: 28, fontFamily: "Sora-Bold", color: text, letterSpacing: -0.5 }}>
             Progress
           </Text>
           <View style={{ flexDirection: "row", gap: 6 }}>
@@ -942,11 +944,11 @@ export default function ProgressScreen() {
                 onPress={() => setPeriod(p)}
                 style={({ pressed }) => ({
                   paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20,
-                  backgroundColor: period === p ? "#ffffff" : "#1e1e1e",
+                  backgroundColor: period === p ? C.text : C.card,
                   opacity: pressed ? 0.75 : 1,
                 })}
               >
-                <Text style={{ fontSize: 11, fontFamily: "Manrope-Bold", color: period === p ? "#0a0a0a" : "#888888" }}>
+                <Text style={{ fontSize: 11, fontFamily: "Sora-SemiBold", color: period === p ? C.bg : C.muted }}>
                   {p}
                 </Text>
               </Pressable>
@@ -954,8 +956,10 @@ export default function ProgressScreen() {
           </View>
         </View>
 
+        <ConsistencyDots />
+
         {/* ── NUTRITION ── */}
-        <Text style={{ fontSize: 11, fontFamily: "Manrope-Bold", color: muted, letterSpacing: 0.8, marginBottom: 10 }}>
+        <Text style={{ fontSize: 11, fontFamily: "Sora-SemiBold", color: muted, letterSpacing: 0.8, marginBottom: 10 }}>
           NUTRITION
         </Text>
 
@@ -963,14 +967,14 @@ export default function ProgressScreen() {
         <View style={{ backgroundColor: card, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: border, marginBottom: 10 }}>
           {/* Header row with toggle */}
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
-            <Text style={{ fontSize: 16, fontFamily: "Manrope-Bold", color: text }}>Calories</Text>
-            <View style={{ flexDirection: "row", backgroundColor: "#1a1a1a", borderRadius: 10, padding: 2 }}>
+            <Text style={{ fontSize: 16, fontFamily: "Sora-SemiBold", color: text }}>Calories</Text>
+            <View style={{ flexDirection: "row", backgroundColor: C.card, borderRadius: 10, padding: 2 }}>
               {(["bar", "line"] as const).map(t => (
                 <Pressable key={t} onPress={() => setCalChartType(t)}
-                  style={({ pressed }) => ({ padding: 5, borderRadius: 8, backgroundColor: calChartType === t ? "#333333" : "transparent", opacity: pressed ? 0.7 : 1 })}>
+                  style={({ pressed }) => ({ padding: 5, borderRadius: 8, backgroundColor: calChartType === t ? C.line : "transparent", opacity: pressed ? 0.7 : 1 })}>
                   {t === "bar"
-                    ? <BarChart2 size={14} color={calChartType === t ? text : "#555555"} />
-                    : <LineChartIcon size={14} color={calChartType === t ? text : "#555555"} />}
+                    ? <BarChart2 size={14} color={calChartType === t ? text : C.faint} />
+                    : <LineChartIcon size={14} color={calChartType === t ? text : C.faint} />}
                 </Pressable>
               ))}
             </View>
@@ -981,12 +985,12 @@ export default function ProgressScreen() {
             <View style={{ alignItems: "center", width: 80 }}>
               <View style={{ width: 80, height: 80, alignItems: "center", justifyContent: "center" }}>
                 <Donut pct={avgCalPct} size={80} strokeWidth={7}
-                  trackColor="rgba(255,255,255,0.08)" fillColor={avgCalPct > 1 ? "#ef4444" : LIME} />
+                  trackColor={inkA(0.08)} fillColor={avgCalPct > 1 ? C.danger : LIME} />
                 <View style={{ position: "absolute", alignItems: "center" }}>
                   <Text style={{ ...(DOT as any), fontSize: 18, color: text, lineHeight: 20 }}>
                     {avgCal.toLocaleString()}
                   </Text>
-                  <Text style={{ fontSize: 9, fontFamily: "Manrope-Bold", color: avgCalPct > 1 ? "#ef4444" : LIME, letterSpacing: 0.5 }}>
+                  <Text style={{ fontSize: 9, fontFamily: "Sora-SemiBold", color: avgCalPct > 1 ? C.danger : LIME, letterSpacing: 0.5 }}>
                     {avgCalPct > 1 ? "Over" : "avg"}
                   </Text>
                 </View>
@@ -1007,11 +1011,11 @@ export default function ProgressScreen() {
 
           {/* Bottom row */}
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: border }}>
-            <Text style={{ fontSize: 11, fontFamily: "Manrope-Bold", color: text }}>
+            <Text style={{ fontSize: 11, fontFamily: "Sora-SemiBold", color: text }}>
               <Text style={{ ...(DOT as any), fontSize: 14 }}>{avgCal.toLocaleString()}</Text>
               {" "}avg kcal / day
             </Text>
-            <Text style={{ fontSize: 11, fontFamily: "Manrope", color: muted }}>
+            <Text style={{ fontSize: 11, fontFamily: "Sora", color: muted }}>
               target {calGoal.toLocaleString()}
             </Text>
           </View>
@@ -1021,37 +1025,37 @@ export default function ProgressScreen() {
         <View style={{ backgroundColor: card, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: border, marginBottom: 10 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Scale size={16} color="#ffffff" />
-              <Text style={{ fontSize: 16, fontFamily: "Manrope-Bold", color: text }}>Body Weight</Text>
+              <Scale size={16} color={C.text} />
+              <Text style={{ fontSize: 16, fontFamily: "Sora-SemiBold", color: text }}>Body Weight</Text>
               {bmi != null && bmiCategory && (
                 <View style={{
                   flexDirection: "row", alignItems: "center", gap: 4,
                   paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10,
                   backgroundColor: bmiCategory.color + "22",
                 }}>
-                  <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: bmiCategory.color }}>
+                  <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: bmiCategory.color }}>
                     BMI {bmi.toFixed(1)}
                   </Text>
-                  <Text style={{ fontSize: 9, fontFamily: "Manrope", color: muted }}>
+                  <Text style={{ fontSize: 9, fontFamily: "Sora", color: muted }}>
                     {bmiCategory.label}
                   </Text>
                 </View>
               )}
             </View>
-            <View style={{ flexDirection: "row", backgroundColor: "#1a1a1a", borderRadius: 10, padding: 2 }}>
+            <View style={{ flexDirection: "row", backgroundColor: C.card, borderRadius: 10, padding: 2 }}>
               {(["bar", "line"] as const).map(t => (
                 <Pressable key={t} onPress={() => setWeightChartType(t)}
-                  style={({ pressed }) => ({ padding: 5, borderRadius: 8, backgroundColor: weightChartType === t ? "#333333" : "transparent", opacity: pressed ? 0.7 : 1 })}>
+                  style={({ pressed }) => ({ padding: 5, borderRadius: 8, backgroundColor: weightChartType === t ? C.line : "transparent", opacity: pressed ? 0.7 : 1 })}>
                   {t === "bar"
-                    ? <BarChart2 size={14} color={weightChartType === t ? text : "#555555"} />
-                    : <LineChartIcon size={14} color={weightChartType === t ? text : "#555555"} />}
+                    ? <BarChart2 size={14} color={weightChartType === t ? text : C.faint} />
+                    : <LineChartIcon size={14} color={weightChartType === t ? text : C.faint} />}
                 </Pressable>
               ))}
             </View>
           </View>
 
           {bmi == null && latestWeightGrams != null && (
-            <Text style={{ fontSize: 11, fontFamily: "Manrope", color: muted, marginBottom: 14 }}>
+            <Text style={{ fontSize: 11, fontFamily: "Sora", color: muted, marginBottom: 14 }}>
               Add your height in Settings to see your BMI
             </Text>
           )}
@@ -1063,18 +1067,18 @@ export default function ProgressScreen() {
                 <Text style={{ ...(DOT as any), fontSize: 22, color: text, lineHeight: 26 }}>
                   {latestLbs ?? "—"}
                 </Text>
-                <Text style={{ fontSize: 9, fontFamily: "Manrope-Bold", color: "#ffffff", letterSpacing: 0.5, marginBottom: 8 }}>lbs</Text>
+                <Text style={{ fontSize: 9, fontFamily: "Sora-SemiBold", color: C.text, letterSpacing: 0.5, marginBottom: 8 }}>lbs</Text>
                 <View style={{ alignItems: "center", gap: 2 }}>
-                  <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: weightChange < 0 ? LIME : weightChange > 0 ? "#ff6b6b" : muted }}>
+                  <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: weightChange < 0 ? LIME : weightChange > 0 ? C.danger : muted }}>
                     {weightChange > 0 ? "+" : weightChange < 0 ? "" : ""}{weightChange.toFixed(1)} lbs
                   </Text>
-                  <Text style={{ fontSize: 9, fontFamily: "Manrope", color: muted }}>change</Text>
+                  <Text style={{ fontSize: 9, fontFamily: "Sora", color: muted }}>change</Text>
                 </View>
                 <View style={{ alignItems: "center", gap: 2, marginTop: 4 }}>
-                  <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: perWeek < 0 ? LIME : perWeek > 0 ? "#ff6b6b" : muted }}>
+                  <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: perWeek < 0 ? LIME : perWeek > 0 ? C.danger : muted }}>
                     {perWeek > 0 ? "+" : perWeek < 0 ? "" : ""}{perWeek.toFixed(1)}/wk
                   </Text>
-                  <Text style={{ fontSize: 9, fontFamily: "Manrope", color: muted }}>lbs/week</Text>
+                  <Text style={{ fontSize: 9, fontFamily: "Sora", color: muted }}>lbs/week</Text>
                 </View>
               </View>
 
@@ -1085,13 +1089,13 @@ export default function ProgressScreen() {
                   const wMin = Math.floor(Math.min(...vals) - 2);
                   const wMax = Math.ceil(Math.max(...vals) + 2);
                   return weightChartType === "bar" ? (
-                    <PeriodBars data={weightLineData} maxVal={wMax} minVal={wMin} barColor="#ffffff" w={weightChartW} h={110} showAxis />
+                    <PeriodBars data={weightLineData} maxVal={wMax} minVal={wMin} barColor={C.text} w={weightChartW} h={110} showAxis />
                   ) : (
-                    <PeriodLine data={weightLineData} maxVal={wMax} minVal={wMin} color="#ffffff" w={weightChartW} h={110} />
+                    <PeriodLine data={weightLineData} maxVal={wMax} minVal={wMin} color={C.text} w={weightChartW} h={110} />
                   );
                 })() : (
                   <View style={{ height: 110, alignItems: "center", justifyContent: "center" }}>
-                    <Text style={{ fontSize: 11, fontFamily: "Manrope", color: muted }}>Log 2+ entries to see trend</Text>
+                    <Text style={{ fontSize: 11, fontFamily: "Sora", color: muted }}>Log 2+ entries to see trend</Text>
                   </View>
                 )}
               </View>
@@ -1099,10 +1103,10 @@ export default function ProgressScreen() {
           ) : (
             <View style={{ alignItems: "center", paddingVertical: 24, gap: 8 }}>
               <Scale size={28} color={muted} strokeWidth={1.5} />
-              <Text style={{ fontSize: 13, fontFamily: "Manrope-SemiBold", color: muted, textAlign: "center" }}>
+              <Text style={{ fontSize: 13, fontFamily: "Sora-Medium", color: muted, textAlign: "center" }}>
                 Log weight entries to see your trend
               </Text>
-              <Text style={{ fontSize: 11, fontFamily: "Manrope", color: muted }}>Settings → Log Weight</Text>
+              <Text style={{ fontSize: 11, fontFamily: "Sora", color: muted }}>Settings → Log Weight</Text>
             </View>
           )}
         </View>
@@ -1111,14 +1115,14 @@ export default function ProgressScreen() {
         <View style={{ backgroundColor: card, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: border, marginBottom: 10 }}>
           {/* Header row with toggle */}
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
-            <Text style={{ fontSize: 16, fontFamily: "Manrope-Bold", color: text }}>Macronutrients</Text>
-            <View style={{ flexDirection: "row", backgroundColor: "#1a1a1a", borderRadius: 10, padding: 2 }}>
+            <Text style={{ fontSize: 16, fontFamily: "Sora-SemiBold", color: text }}>Macronutrients</Text>
+            <View style={{ flexDirection: "row", backgroundColor: C.card, borderRadius: 10, padding: 2 }}>
               {(["bar", "line"] as const).map(t => (
                 <Pressable key={t} onPress={() => setMacroChartType(t)}
-                  style={({ pressed }) => ({ padding: 5, borderRadius: 8, backgroundColor: macroChartType === t ? "#333333" : "transparent", opacity: pressed ? 0.7 : 1 })}>
+                  style={({ pressed }) => ({ padding: 5, borderRadius: 8, backgroundColor: macroChartType === t ? C.line : "transparent", opacity: pressed ? 0.7 : 1 })}>
                   {t === "bar"
-                    ? <BarChart2 size={14} color={macroChartType === t ? text : "#555555"} />
-                    : <LineChartIcon size={14} color={macroChartType === t ? text : "#555555"} />}
+                    ? <BarChart2 size={14} color={macroChartType === t ? text : C.faint} />
+                    : <LineChartIcon size={14} color={macroChartType === t ? text : C.faint} />}
                 </Pressable>
               ))}
             </View>
@@ -1155,19 +1159,19 @@ export default function ProgressScreen() {
                   return (
                     <View key={m.label} style={{ flexDirection: "row", alignItems: "center" }}>
                       <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: m.color, marginRight: 6 }} />
-                      <Text style={{ fontSize: 11, fontFamily: "Manrope-SemiBold", color: text, width: 50 }}>{m.label}</Text>
-                      <Text style={{ fontSize: 11, fontFamily: "Manrope-Bold", color: m.color, width: 36 }}>{m.avgG}g</Text>
-                      <Text style={{ fontSize: 10, fontFamily: "Manrope", color: muted, width: 36 }}>/{m.goalG}g</Text>
+                      <Text style={{ fontSize: 11, fontFamily: "Sora-Medium", color: text, width: 50 }}>{m.label}</Text>
+                      <Text style={{ fontSize: 11, fontFamily: "Sora-SemiBold", color: m.color, width: 36 }}>{m.avgG}g</Text>
+                      <Text style={{ fontSize: 10, fontFamily: "Sora", color: muted, width: 36 }}>/{m.goalG}g</Text>
                       {m.avgG > 0 && (
-                        <Text style={{ fontSize: 9, fontFamily: "Manrope-Bold", color: gDiff >= 0 ? LIME : "#ef4444", width: 32 }}>
+                        <Text style={{ fontSize: 9, fontFamily: "Sora-SemiBold", color: gDiff >= 0 ? LIME : C.danger, width: 32 }}>
                           {gDiff >= 0 ? "+" : ""}{gDiff}g
                         </Text>
                       )}
-                      <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: m.color, width: 26 }}>{m.avgPct}%</Text>
-                      <Text style={{ fontSize: 9, fontFamily: "Manrope", color: muted, width: 24 }}>/{m.goalPct}%</Text>
+                      <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: m.color, width: 26 }}>{m.avgPct}%</Text>
+                      <Text style={{ fontSize: 9, fontFamily: "Sora", color: muted, width: 24 }}>/{m.goalPct}%</Text>
                       {m.avgG > 0 && (
-                        <View style={{ backgroundColor: (pDiff >= 0 ? LIME : "#ef4444") + "22", borderRadius: 8, paddingHorizontal: 4, paddingVertical: 1 }}>
-                          <Text style={{ fontSize: 8, fontFamily: "Manrope-Bold", color: pDiff >= 0 ? LIME : "#ef4444" }}>
+                        <View style={{ backgroundColor: (pDiff >= 0 ? LIME : C.danger) + "22", borderRadius: 8, paddingHorizontal: 4, paddingVertical: 1 }}>
+                          <Text style={{ fontSize: 8, fontFamily: "Sora-SemiBold", color: pDiff >= 0 ? LIME : C.danger }}>
                             {pDiff >= 0 ? "+" : ""}{pDiff}%
                           </Text>
                         </View>
@@ -1202,7 +1206,7 @@ export default function ProgressScreen() {
               onPress={() => setShowExPicker(true)}
               style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 4, opacity: pressed ? 0.7 : 1 })}
             >
-              <Text style={{ fontSize: 12, fontFamily: "Manrope-Bold", color: text }}>
+              <Text style={{ fontSize: 12, fontFamily: "Sora-SemiBold", color: text }}>
                 {selectedEx?.name ?? "Pick exercise"}
               </Text>
               <ChevronDown size={14} color={text} />
@@ -1213,14 +1217,14 @@ export default function ProgressScreen() {
           {selectedEx == null ? (
             <View style={{ alignItems: "center", paddingVertical: 40, gap: 10 }}>
               <Dumbbell size={32} color={muted} strokeWidth={1.5} />
-              <Text style={{ fontSize: 14, fontFamily: "Manrope-SemiBold", color: muted, textAlign: "center" }}>
+              <Text style={{ fontSize: 14, fontFamily: "Sora-Medium", color: muted, textAlign: "center" }}>
                 Select an exercise above to view progress
               </Text>
             </View>
           ) : filteredHistory.length === 0 ? (
             <View style={{ alignItems: "center", paddingVertical: 40, gap: 10 }}>
               <Dumbbell size={32} color={muted} strokeWidth={1.5} />
-              <Text style={{ fontSize: 14, fontFamily: "Manrope-SemiBold", color: muted, textAlign: "center" }}>
+              <Text style={{ fontSize: 14, fontFamily: "Sora-Medium", color: muted, textAlign: "center" }}>
                 No sessions in this period{"\n"}for {selectedEx.name}
               </Text>
             </View>
@@ -1247,31 +1251,31 @@ export default function ProgressScreen() {
                 <View style={{ flexDirection: "row", gap: 24, marginBottom: 14 }}>
                   {isBodyweight ? (
                     <View>
-                      <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: muted, letterSpacing: 0.6 }}>LAST SESSION</Text>
+                      <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: muted, letterSpacing: 0.6 }}>LAST SESSION</Text>
                       <Text style={{ ...(DOT as any), fontSize: 28, color: text, marginTop: 2 }}>{last.totalReps}</Text>
-                      <Text style={{ fontSize: 11, fontFamily: "Manrope", color: muted }}>reps</Text>
+                      <Text style={{ fontSize: 11, fontFamily: "Sora", color: muted }}>reps</Text>
                     </View>
                   ) : (
                     <>
                       <View>
-                        <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: muted, letterSpacing: 0.6 }}>CURRENT MAX</Text>
+                        <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: muted, letterSpacing: 0.6 }}>CURRENT MAX</Text>
                         <Text style={{ ...(DOT as any), fontSize: 28, color: text, marginTop: 2 }}>{gramsToLbs(last.maxWeightGrams)}</Text>
-                        <Text style={{ fontSize: 11, fontFamily: "Manrope", color: muted }}>lbs</Text>
+                        <Text style={{ fontSize: 11, fontFamily: "Sora", color: muted }}>lbs</Text>
                       </View>
                       <View>
-                        <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: muted, letterSpacing: 0.6 }}>ALL-TIME PR</Text>
+                        <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: muted, letterSpacing: 0.6 }}>ALL-TIME PR</Text>
                         <Text style={{ ...(DOT as any), fontSize: 28, color: LIME, marginTop: 2 }}>{gramsToLbs(allTimePR)}</Text>
-                        <Text style={{ fontSize: 11, fontFamily: "Manrope", color: muted }}>lbs</Text>
+                        <Text style={{ fontSize: 11, fontFamily: "Sora", color: muted }}>lbs</Text>
                       </View>
                     </>
                   )}
                   {filteredHistory.length >= 2 && (
                     <View>
-                      <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: muted, letterSpacing: 0.6 }}>CHANGE</Text>
-                      <Text style={{ ...(DOT as any), fontSize: 28, color: change >= 0 ? LIME : "#ff6b6b", marginTop: 2 }}>
+                      <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: muted, letterSpacing: 0.6 }}>CHANGE</Text>
+                      <Text style={{ ...(DOT as any), fontSize: 28, color: change >= 0 ? LIME : C.danger, marginTop: 2 }}>
                         {change >= 0 ? "+" : ""}{isBodyweight ? change : change.toFixed(1)}
                       </Text>
-                      <Text style={{ fontSize: 11, fontFamily: "Manrope", color: muted }}>{isBodyweight ? "reps" : "lbs"}</Text>
+                      <Text style={{ fontSize: 11, fontFamily: "Sora", color: muted }}>{isBodyweight ? "reps" : "lbs"}</Text>
                     </View>
                   )}
                 </View>
@@ -1290,11 +1294,11 @@ export default function ProgressScreen() {
 
                 {/* Date labels + session count */}
                 <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 6 }}>
-                  <Text style={{ fontSize: 10, fontFamily: "Manrope", color: muted }}>{first.date}</Text>
-                  <Text style={{ fontSize: 10, fontFamily: "Manrope", color: muted }}>
+                  <Text style={{ fontSize: 10, fontFamily: "Sora", color: muted }}>{first.date}</Text>
+                  <Text style={{ fontSize: 10, fontFamily: "Sora", color: muted }}>
                     {filteredHistory.length} session{filteredHistory.length !== 1 ? "s" : ""}
                   </Text>
-                  <Text style={{ fontSize: 10, fontFamily: "Manrope", color: muted }}>{last.date}</Text>
+                  <Text style={{ fontSize: 10, fontFamily: "Sora", color: muted }}>{last.date}</Text>
                 </View>
               </>
             );
@@ -1313,7 +1317,7 @@ export default function ProgressScreen() {
                   style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 4, opacity: pressed ? 0.7 : 1 })}
                 >
                   <Columns2 size={14} color={compareMode ? LIME : text} />
-                  <Text style={{ fontSize: 12, fontFamily: "Manrope-Bold", color: compareMode ? LIME : text }}>
+                  <Text style={{ fontSize: 12, fontFamily: "Sora-SemiBold", color: compareMode ? LIME : text }}>
                     Compare
                   </Text>
                 </Pressable>
@@ -1330,7 +1334,7 @@ export default function ProgressScreen() {
               })}
             >
               <Plus size={24} color={muted} />
-              <Text style={{ fontSize: 11, fontFamily: "Manrope-Bold", color: muted, marginTop: 6 }}>Add Photo</Text>
+              <Text style={{ fontSize: 11, fontFamily: "Sora-SemiBold", color: muted, marginTop: 6 }}>Add Photo</Text>
             </Pressable>
 
             {progressPhotos.map((p: any, i: number) => {
@@ -1357,7 +1361,7 @@ export default function ProgressScreen() {
                   }}>
                     <Image source={{ uri: p.imageData }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
                   </View>
-                  <Text style={{ fontSize: 10, fontFamily: "Manrope", color: muted, marginTop: 4, textAlign: "center" }}>
+                  <Text style={{ fontSize: 10, fontFamily: "Sora", color: muted, marginTop: 4, textAlign: "center" }}>
                     {p.date}
                   </Text>
                 </Pressable>
@@ -1366,7 +1370,7 @@ export default function ProgressScreen() {
 
             {progressPhotos.length === 0 && (
               <View style={{ width: 220, height: 130, alignItems: "center", justifyContent: "center" }}>
-                <Text style={{ fontSize: 12, fontFamily: "Manrope", color: muted, textAlign: "center" }}>
+                <Text style={{ fontSize: 12, fontFamily: "Sora", color: muted, textAlign: "center" }}>
                   Add photos to track your{"\n"}visual progress over time
                 </Text>
               </View>
@@ -1380,14 +1384,14 @@ export default function ProgressScreen() {
       <Modal visible={showExPicker} animationType="slide" presentationStyle="pageSheet">
         <View style={{ flex: 1, backgroundColor: bg }}>
           <View style={{ padding: 16, flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderBottomWidth: 1, borderBottomColor: border }}>
-            <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 18, color: text }}>Pick Exercise</Text>
+            <Text style={{ fontFamily: "Sora-Bold", fontSize: 18, color: text }}>Pick Exercise</Text>
             <Pressable onPress={() => setShowExPicker(false)}>
               <X size={22} color={text} />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={{ padding: 16 }}>
             {loggedIds.length > 0 && (
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 10, color: LIME, letterSpacing: 0.8, marginBottom: 8 }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, color: LIME, letterSpacing: 0.8, marginBottom: 8 }}>
                 WITH DATA
               </Text>
             )}
@@ -1399,7 +1403,7 @@ export default function ProgressScreen() {
               return (
                 <View key={ex.id}>
                   {showDivider && (
-                    <Text style={{ fontFamily: "Manrope-Bold", fontSize: 10, color: muted, letterSpacing: 0.8, marginBottom: 8, marginTop: 8 }}>
+                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, color: muted, letterSpacing: 0.8, marginBottom: 8, marginTop: 8 }}>
                       ALL EXERCISES
                     </Text>
                   )}
@@ -1415,9 +1419,9 @@ export default function ProgressScreen() {
                   >
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 14, color: text }}>{ex.name}</Text>
+                        <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: text }}>{ex.name}</Text>
                         {ex.primaryMuscle && (
-                          <Text style={{ fontFamily: "Manrope", fontSize: 11, color: muted, marginTop: 2 }}>
+                          <Text style={{ fontFamily: "Sora", fontSize: 11, color: muted, marginTop: 2 }}>
                             {ex.primaryMuscle}
                           </Text>
                         )}
@@ -1431,7 +1435,7 @@ export default function ProgressScreen() {
               );
             })}
             {recentExercises.length === 0 && (
-              <Text style={{ fontFamily: "Manrope", fontSize: 13, color: muted, textAlign: "center", paddingVertical: 40 }}>
+              <Text style={{ fontFamily: "Sora", fontSize: 13, color: muted, textAlign: "center", paddingVertical: 40 }}>
                 No exercises found
               </Text>
             )}
@@ -1444,7 +1448,7 @@ export default function ProgressScreen() {
         <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.92)" }}>
           <SafeAreaView style={{ flex: 1 }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 16 }}>
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: "#ffffff" }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: "#ffffff" }}>
                 {photoViewerIdx !== null ? progressPhotos[photoViewerIdx]?.date : ""}
               </Text>
               <Pressable onPress={() => setPhotoViewerIdx(null)}>
@@ -1475,7 +1479,7 @@ export default function ProgressScreen() {
                 paddingVertical: 14, alignItems: "center", opacity: pressed ? 0.7 : 1,
               })}
             >
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: "#ff6b6b" }}>Delete Photo</Text>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: "#ff6b6b" }}>Delete Photo</Text>
             </Pressable>
           </SafeAreaView>
         </View>
@@ -1486,7 +1490,7 @@ export default function ProgressScreen() {
         <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.92)" }}>
           <SafeAreaView style={{ flex: 1 }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 16 }}>
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: "#ffffff" }}>Compare</Text>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: "#ffffff" }}>Compare</Text>
               <Pressable onPress={() => { setCompareSelection([]); setCompareMode(false); }}>
                 <X size={24} color="#ffffff" />
               </Pressable>
@@ -1498,7 +1502,7 @@ export default function ProgressScreen() {
                 return (
                   <View key={id} style={{ flex: 1 }}>
                     <Image source={{ uri: photo.imageData }} style={{ flex: 1, width: "100%" }} resizeMode="cover" />
-                    <Text style={{ fontFamily: "Manrope-Bold", fontSize: 11, color: "#ffffff", textAlign: "center", paddingVertical: 8 }}>
+                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: "#ffffff", textAlign: "center", paddingVertical: 8 }}>
                       {photo.date}
                     </Text>
                   </View>

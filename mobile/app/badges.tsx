@@ -11,11 +11,12 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, Lock } from "lucide-react-native";
 import { apiRequest } from "@/lib/api";
 import { type BadgeDef, type BadgeCategory, TIER_COLOR } from "@shared/badges";
+import { C, inkA } from "@/lib/theme";
 
-const LIME  = "#C8E84C";
-const DARK  = "#111111";
-const CARD  = "#1A1A1A";
-const MUTED = "#888888";
+const LIME  = C.text;
+const DARK  = C.card;
+const CARD  = C.card;
+const MUTED = C.muted;
 
 type BadgeWithStatus = BadgeDef & { earned: boolean; earnedAt: string | null };
 
@@ -30,30 +31,30 @@ function BadgeCard({ badge }: { badge: BadgeWithStatus }) {
     <View style={{
       width: "31%", alignItems: "center", padding: 10, borderRadius: 16,
       backgroundColor: badge.earned ? tierColor + "1a" : CARD,
-      borderWidth: 1, borderColor: badge.earned ? tierColor + "55" : "#2a2a2a",
+      borderWidth: 1, borderColor: badge.earned ? tierColor + "55" : C.line,
     }}>
       <View style={{
         width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center",
-        backgroundColor: badge.earned ? tierColor + "22" : "rgba(255,255,255,0.04)",
+        backgroundColor: badge.earned ? tierColor + "22" : inkA(0.04),
         marginBottom: 8,
       }}>
         {badge.earned ? (
           <Text style={{ fontSize: 24 }}>{badge.emoji}</Text>
         ) : (
-          <Lock size={18} color="#555" />
+          <Lock size={18} color={C.faint} />
         )}
       </View>
       <Text
         numberOfLines={2}
         style={{
-          fontFamily: "Manrope-Bold", fontSize: 11, textAlign: "center", lineHeight: 14,
-          color: badge.earned ? "#fff" : MUTED,
+          fontFamily: "Sora-SemiBold", fontSize: 11, textAlign: "center", lineHeight: 14,
+          color: badge.earned ? C.text : MUTED,
         }}
       >
         {badge.label}
       </Text>
       {badge.earned && badge.earnedAt && (
-        <Text style={{ fontFamily: "Manrope", fontSize: 9, color: MUTED, marginTop: 3 }}>
+        <Text style={{ fontFamily: "Sora", fontSize: 9, color: MUTED, marginTop: 3 }}>
           {new Date(badge.earnedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
         </Text>
       )}
@@ -87,19 +88,19 @@ export default function BadgesScreen() {
       <View style={{
         flexDirection: "row", alignItems: "center",
         paddingHorizontal: 16, paddingVertical: 12,
-        borderBottomWidth: 1, borderBottomColor: "#222",
+        borderBottomWidth: 1, borderBottomColor: C.line,
       }}>
         <Pressable
           onPress={() => router.back()}
           style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1, marginRight: 12 })}
         >
-          <ChevronLeft size={24} color="#fff" />
+          <ChevronLeft size={24} color={C.text} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: "Manrope-Bold", fontSize: 18, color: "#fff" }}>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 18, color: C.text }}>
             Trophy Case
           </Text>
-          <Text style={{ fontFamily: "Manrope", fontSize: 12, color: LIME, marginTop: 1 }}>
+          <Text style={{ fontFamily: "Sora", fontSize: 12, color: LIME, marginTop: 1 }}>
             {earnedCount} / {totalCount} earned
           </Text>
         </View>
@@ -118,10 +119,10 @@ export default function BadgesScreen() {
             return (
               <View key={category} style={{ marginBottom: 24 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-                  <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: "#fff" }}>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text }}>
                     {CATEGORY_LABELS[category].toUpperCase()}
                   </Text>
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: MUTED }}>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: MUTED }}>
                     {earnedInCat}/{items.length}
                   </Text>
                 </View>

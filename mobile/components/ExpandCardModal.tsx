@@ -8,6 +8,7 @@ import { View, Text, Pressable, Modal, ScrollView, Animated, Easing } from "reac
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Polyline, Line as SvgLine } from "react-native-svg";
 import type { ChartBar } from "@/lib/chart-utils";
+import { C, inkA, paperA } from "@/lib/theme";
 
 const AnimatedPolyline = Animated.createAnimatedComponent(Polyline);
 
@@ -64,24 +65,23 @@ export function ExpandCardModal({
   title, icon,
   period, onPeriodChange, noPeriodSelector, noWeeklyAvgLabel,
   chartBars, chartMaxValue, chartMinValue, goalValue, chartLabel,
-  glowColor = "white",
+  glowColor = C.text,
   formatValue,
   stats, children, logSection, onSelectedIndexChange,
 }: Props) {
   // ── Derived colours ──────────────────────────────────────────────
-  const fg             = isDark ? "rgba(255,255,255," : "rgba(0,0,0,";
-  const textMain       = isDark ? "#ffffff" : "#0a0a0a";
-  const textMuted      = isDark ? "rgba(255,255,255,0.45)" : "rgba(0,0,0,0.45)";
-  const statBg         = isDark ? "rgba(255,255,255,0.1)"  : "rgba(0,0,0,0.1)";
-  const selectorBg     = isDark ? "rgba(255,255,255,0.1)"  : "rgba(0,0,0,0.1)";
-  const selectorActive = isDark ? "rgba(255,255,255,0.2)"  : "rgba(0,0,0,0.18)";
-  const barActive      = isDark ? "#ffffff" : "#0a0a0a";
-  const barMet         = isDark ? "rgba(255,255,255,0.5)"  : "rgba(0,0,0,0.5)";
-  const barEmpty       = isDark ? "rgba(255,255,255,0.15)" : "rgba(0,0,0,0.15)";
-  const gridColor      = isDark ? "rgba(255,255,255,1)"    : "rgba(0,0,0,1)";
-  const tipBg          = isDark ? "rgba(255,255,255,0.92)" : "rgba(0,0,0,0.88)";
-  const tipText        = isDark ? "#0a0a0a" : "#ffffff";
-  const axisMuted      = isDark ? "rgba(255,255,255,0.3)"  : "rgba(0,0,0,0.3)";
+  const textMain       = C.text;
+  const textMuted      = inkA(0.45);
+  const statBg         = inkA(0.1);
+  const selectorBg     = inkA(0.1);
+  const selectorActive = inkA(0.2);
+  const barActive      = C.text;
+  const barMet         = inkA(0.5);
+  const barEmpty       = inkA(0.15);
+  const gridColor      = inkA(1);
+  const tipBg          = inkA(0.92);
+  const tipText        = C.bg;
+  const axisMuted      = inkA(0.3);
 
   const fmtTip = formatValue ?? yFmt;
 
@@ -189,7 +189,7 @@ export function ExpandCardModal({
     return (
       <View pointerEvents="none" style={{ position: "absolute", left: tipX, top: tipTop, width: tipW, alignItems: "center" }}>
         <View style={{ backgroundColor: tipBg, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5 }}>
-          <Text style={{ color: tipText, fontSize: 11, fontFamily: "Manrope-Bold", textAlign: "center" }}>
+          <Text style={{ color: tipText, fontSize: 11, fontFamily: "Sora-SemiBold", textAlign: "center" }}>
             {fmtTip(displayVal)}
           </Text>
         </View>
@@ -214,10 +214,10 @@ export function ExpandCardModal({
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 24, paddingTop: 16, paddingBottom: 8 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                   {icon}
-                  <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 20, color: textMain }}>{title}</Text>
+                  <Text style={{ fontFamily: "Sora-Bold", fontSize: 20, color: textMain }}>{title}</Text>
                 </View>
-                <Pressable onPress={close} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: `${fg}0.12)`, alignItems: "center", justifyContent: "center" }}>
-                  <Text style={{ fontFamily: "Manrope-Bold", fontSize: 18, color: textMain, lineHeight: 20 }}>×</Text>
+                <Pressable onPress={close} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: inkA(0.12), alignItems: "center", justifyContent: "center" }}>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 18, color: textMain, lineHeight: 20 }}>×</Text>
                 </Pressable>
               </View>
 
@@ -229,9 +229,9 @@ export function ExpandCardModal({
                   <View style={{ flexDirection: "row", gap: 10, marginBottom: 24 }}>
                     {stats.map(s => (
                       <View key={s.label} style={{ flex: 1, backgroundColor: statBg, borderRadius: 16, padding: 12, alignItems: "center" }}>
-                        <Text style={{ fontFamily: "Doto", fontSize: 24, color: textMain, lineHeight: 28 }}>{s.value}</Text>
-                        <Text style={{ fontFamily: "Manrope-Bold", fontSize: 9, color: textMuted, letterSpacing: 0.5, marginTop: 2 }}>{s.unit}</Text>
-                        <Text style={{ fontFamily: "Manrope-Bold", fontSize: 8, color: axisMuted, letterSpacing: 0.5, marginTop: 1 }}>{s.label}</Text>
+                        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 24, color: textMain, lineHeight: 28 }}>{s.value}</Text>
+                        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 9, color: textMuted, letterSpacing: 0.5, marginTop: 2 }}>{s.unit}</Text>
+                        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 8, color: axisMuted, letterSpacing: 0.5, marginTop: 1 }}>{s.label}</Text>
                       </View>
                     ))}
                   </View>
@@ -245,7 +245,7 @@ export function ExpandCardModal({
                         flex: 1, paddingVertical: 7, borderRadius: 10, alignItems: "center",
                         backgroundColor: period === p ? selectorActive : "transparent",
                       }}>
-                        <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: period === p ? textMain : textMuted }}>
+                        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: period === p ? textMain : textMuted }}>
                           {p === 7 ? "7 Days" : p === 30 ? "30 Days" : "90 Days"}
                         </Text>
                       </Pressable>
@@ -257,7 +257,7 @@ export function ExpandCardModal({
                 {chartBars.length > 0 && (
                   <View style={{ marginBottom: 24 }}>
                     {chartLabel && (
-                      <Text style={{ fontFamily: "Manrope-Bold", fontSize: 11, color: textMuted, letterSpacing: 0.6, marginBottom: 10 }}>
+                      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: textMuted, letterSpacing: 0.6, marginBottom: 10 }}>
                         {period === 90 && !noWeeklyAvgLabel ? `${chartLabel} (WEEKLY AVG)` : chartLabel}
                       </Text>
                     )}
@@ -267,7 +267,7 @@ export function ExpandCardModal({
                       {/* Y-axis */}
                       <View style={{ width: Y_AXIS_W, height: CHART_H, marginRight: 4 }}>
                         {yTicks.map(t => (
-                          <Text key={t.label} style={{ position: "absolute", top: t.top, right: 2, fontFamily: "Manrope-Bold", fontSize: 8, color: axisMuted, textAlign: "right" }}>
+                          <Text key={t.label} style={{ position: "absolute", top: t.top, right: 2, fontFamily: "Sora-SemiBold", fontSize: 8, color: axisMuted, textAlign: "right" }}>
                             {t.label}
                           </Text>
                         ))}
@@ -335,7 +335,7 @@ export function ExpandCardModal({
                       {chartBars.map((b, i) => (
                         <View key={i} style={{ flex: 1, alignItems: "center" }}>
                           {b.showLabel && (
-                            <Text style={{ fontFamily: "Manrope-Bold", fontSize: period === 7 ? 9 : 8, color: b.isToday ? textMain : axisMuted } as any} numberOfLines={1}>
+                            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: period === 7 ? 9 : 8, color: b.isToday ? textMain : axisMuted } as any} numberOfLines={1}>
                               {b.label}
                             </Text>
                           )}
@@ -347,7 +347,7 @@ export function ExpandCardModal({
                     {goalValue != null && (
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8, marginLeft: Y_AXIS_W + 4 }}>
                         <View style={{ width: 16, height: 2, backgroundColor: glowColor, opacity: 0.7 }} />
-                        <Text style={{ fontFamily: "Manrope", fontSize: 10, color: textMuted }}>Goal: {goalValue.toLocaleString()}</Text>
+                        <Text style={{ fontFamily: "Sora", fontSize: 10, color: textMuted }}>Goal: {goalValue.toLocaleString()}</Text>
                       </View>
                     )}
                   </View>

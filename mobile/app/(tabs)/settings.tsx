@@ -6,15 +6,16 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
-import { useTheme, PALETTES } from "@/hooks/use-theme";
+import { useTheme } from "@/hooks/use-theme";
 import { useHealth } from "@/hooks/use-health";
 import { apiRequest } from "@/lib/api";
 import { lbsToGrams, gramsToLbs, todayStr, shiftDateStr, formatDate, confirmAction } from "@/lib/utils";
 import {
   User, Scale, Activity, Heart, Check, LogOut,
-  ChevronDown, X, Palette as PaletteIcon, RefreshCw,
+  ChevronDown, X, RefreshCw,
   ChevronLeft, ChevronRight, Pencil, Trash2,
 } from "lucide-react-native";
+import { C, inkA } from "@/lib/theme";
 
 // ── Height helpers ─────────────────────────────────────────────────────────
 function cmToFtIn(cm: number | null | undefined): { ft: string; inch: string } {
@@ -38,7 +39,7 @@ function CardHeader({
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 16 }}>
       <Icon size={15} color={iconColor} />
-      <Text style={{ fontFamily: "Manrope-Bold", fontSize: 16, color: text }}>{label}</Text>
+      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 16, color: text }}>{label}</Text>
     </View>
   );
 }
@@ -59,7 +60,7 @@ function OptionsModal({
           padding: 16, flexDirection: "row", justifyContent: "space-between",
           alignItems: "center", borderBottomWidth: 1, borderBottomColor: border,
         }}>
-          <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 18, color: text }}>{title}</Text>
+          <Text style={{ fontFamily: "Sora-Bold", fontSize: 18, color: text }}>{title}</Text>
           <Pressable onPress={onClose}><X size={22} color={text} /></Pressable>
         </View>
         <ScrollView contentContainerStyle={{ padding: 16 }}>
@@ -75,7 +76,7 @@ function OptionsModal({
                 marginBottom: 8, opacity: pressed ? 0.7 : 1,
               })}
             >
-              <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 14, color: text }}>{opt.label}</Text>
+              <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: text }}>{opt.label}</Text>
               {value === opt.value && <Check size={16} color={accent} />}
             </Pressable>
           ))}
@@ -91,16 +92,16 @@ function SelectPill({
 }: { label: string; value: string; onPress: () => void; card: string; border: string; text: string; muted: string }) {
   return (
     <View>
-      <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: muted, marginBottom: 6 }}>{label}</Text>
+      <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: muted, marginBottom: 6 }}>{label}</Text>
       <Pressable
         onPress={onPress}
         style={({ pressed }) => ({
           flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-          backgroundColor: "#111111", borderRadius: 12, padding: 12,
+          backgroundColor: C.card, borderRadius: 12, padding: 12,
           borderWidth: 1, borderColor: border, opacity: pressed ? 0.7 : 1,
         })}
       >
-        <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: text }}>{value}</Text>
+        <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: text }}>{value}</Text>
         <ChevronDown size={14} color={muted} />
       </Pressable>
     </View>
@@ -118,7 +119,7 @@ function InputField({
   return (
     <View>
       {label && (
-        <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: muted, marginBottom: 6 }}>{label}</Text>
+        <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: muted, marginBottom: 6 }}>{label}</Text>
       )}
       <TextInput
         value={value}
@@ -127,9 +128,9 @@ function InputField({
         placeholderTextColor={muted}
         keyboardType={keyboardType ?? "default"}
         style={{
-          backgroundColor: "#111111", borderRadius: 12, padding: 12,
+          backgroundColor: C.card, borderRadius: 12, padding: 12,
           borderWidth: 1, borderColor: border,
-          fontFamily: "Manrope-SemiBold", fontSize: 13, color: text,
+          fontFamily: "Sora-Medium", fontSize: 13, color: text,
         }}
       />
     </View>
@@ -163,14 +164,10 @@ function sexLabel(v: string) {
   return SEX_OPTIONS.find(o => o.value === v)?.label ?? v;
 }
 
-// Accent colour display order for the swatches
-const SWATCH_ORDER = ["white", "pink", "blue", "purple", "peach", "dark"];
-
-
 // ── Main ──────────────────────────────────────────────────────────────────
 export default function SettingsScreen() {
   const { user, logout } = useAuth();
-  const { palette, paletteId, setTheme } = useTheme();
+  const { palette } = useTheme();
   const { card, cardBorder: border, text, muted, accent, accentText, bg } = palette;
   const qc = useQueryClient();
 
@@ -324,8 +321,8 @@ export default function SettingsScreen() {
 
           {/* ── Header ── */}
           <View style={{ marginBottom: 24 }}>
-            <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 28, color: text }}>Settings</Text>
-            <Text style={{ fontFamily: "Manrope", fontSize: 13, color: muted, marginTop: 2 }}>
+            <Text style={{ fontFamily: "Sora-Bold", fontSize: 28, color: text }}>Settings</Text>
+            <Text style={{ fontFamily: "Sora", fontSize: 13, color: muted, marginTop: 2 }}>
               Manage your profile and preferences
             </Text>
           </View>
@@ -345,8 +342,8 @@ export default function SettingsScreen() {
                   borderTopWidth: 1, borderTopColor: border,
                 }}
               >
-                <Text style={{ fontFamily: "Manrope", fontSize: 13, color: muted }}>{row.label}</Text>
-                <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: text }}>{row.value}</Text>
+                <Text style={{ fontFamily: "Sora", fontSize: 13, color: muted }}>{row.label}</Text>
+                <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: text }}>{row.value}</Text>
               </View>
             ))}
             {/* Sign out */}
@@ -358,47 +355,9 @@ export default function SettingsScreen() {
                 backgroundColor: "rgba(239,68,68,0.1)", opacity: pressed ? 0.7 : 1,
               })}
             >
-              <LogOut size={15} color="#ef4444" />
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: "#ef4444" }}>Sign Out</Text>
+              <LogOut size={15} color={C.danger} />
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.danger }}>Sign Out</Text>
             </Pressable>
-          </View>
-
-          {/* ── Accent Colour ── */}
-          <View style={{ backgroundColor: card, borderRadius: 20, borderWidth: 1, borderColor: border, padding: 16, marginBottom: 14 }}>
-            <CardHeader icon={PaletteIcon} label="Accent Colour" iconColor={muted} text={text} />
-            <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted, marginBottom: 14 }}>
-              Personalise the app accent colour. Changes apply instantly.
-            </Text>
-            <View style={{ flexDirection: "row", gap: 14 }}>
-              {SWATCH_ORDER.map(id => {
-                const p = PALETTES.find(p => p.id === id);
-                if (!p) return null;
-                const selected = paletteId === id;
-                return (
-                  <Pressable
-                    key={id}
-                    onPress={() => setTheme(id)}
-                    style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
-                  >
-                    <View style={{
-                      width: 44, height: 44, borderRadius: 22,
-                      backgroundColor: p.accent,
-                      borderWidth: selected ? 2.5 : 1.5,
-                      borderColor: selected ? "#ffffff" : "rgba(255,255,255,0.15)",
-                      alignItems: "center", justifyContent: "center",
-                    }}>
-                      {selected && <Check size={18} color={p.accentText} />}
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: muted, marginTop: 12 }}>
-              Current:{" "}
-              <Text style={{ color: text }}>
-                {PALETTES.find(p => p.id === paletteId)?.label ?? "White"}
-              </Text>
-            </Text>
           </View>
 
           {/* ── Energy Expenditure (Adaptive TDEE) ── */}
@@ -406,22 +365,22 @@ export default function SettingsScreen() {
             <CardHeader icon={Activity} label="Energy Expenditure" iconColor={muted} text={text} />
 
             <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
-              <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 34, color: text, lineHeight: 38 }}>
+              <Text style={{ fontFamily: "Sora-Bold", fontSize: 34, color: text, lineHeight: 38 }}>
                 {tdee?.tdee != null ? Math.round(tdee.tdee).toLocaleString() : "—"}
               </Text>
-              <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 14, color: muted, marginBottom: 5 }}>kcal / day</Text>
+              <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: muted, marginBottom: 5 }}>kcal / day</Text>
             </View>
 
             {tdee?.adaptive ? (
               <>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 }}>
                   <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20, backgroundColor: `${accent}22` }}>
-                    <Text style={{ fontFamily: "Manrope-Bold", fontSize: 10, color: accent, letterSpacing: 0.4 }}>
+                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, color: accent, letterSpacing: 0.4 }}>
                       {tdee.method === "blended" ? "BLENDED" : "MEASURED"} · {String(tdee.adaptive.confidence).toUpperCase()} CONFIDENCE
                     </Text>
                   </View>
                 </View>
-                <Text style={{ fontFamily: "Manrope", fontSize: 12.5, color: muted, marginTop: 10, lineHeight: 18 }}>
+                <Text style={{ fontFamily: "Sora", fontSize: 12.5, color: muted, marginTop: 10, lineHeight: 18 }}>
                   {tdee.method === "blended" ? (
                     <>
                       Blended from your measured metabolism ({Math.round(tdee.blendWeight * 100)}% weight) and the BMR formula ({Math.round((1 - tdee.blendWeight) * 100)}% weight).
@@ -432,7 +391,7 @@ export default function SettingsScreen() {
                       Back-solved from {tdee.adaptive.loggedDays} days of food logs and your weight trend of{" "}
                     </>
                   )}
-                  <Text style={{ color: text, fontFamily: "Manrope-SemiBold" }}>
+                  <Text style={{ color: text, fontFamily: "Sora-Medium" }}>
                     {tdee.adaptive.weightSlopeKgPerWeek > 0 ? "+" : ""}
                     {(weightUnit === "kg"
                       ? tdee.adaptive.weightSlopeKgPerWeek
@@ -444,13 +403,13 @@ export default function SettingsScreen() {
                     : ". Your calorie target now adapts to this instead of a formula estimate."}
                 </Text>
                 {tdee?.formulaTdee != null && tdee?.adaptive?.tdee != null && (
-                  <Text style={{ fontFamily: "Manrope", fontSize: 11.5, color: muted, marginTop: 6 }}>
+                  <Text style={{ fontFamily: "Sora", fontSize: 11.5, color: muted, marginTop: 6 }}>
                     Formula: {Math.round(tdee.formulaTdee).toLocaleString()} kcal · Measured: {Math.round(tdee.adaptive.tdee).toLocaleString()} kcal
                   </Text>
                 )}
               </>
             ) : (
-              <Text style={{ fontFamily: "Manrope", fontSize: 12.5, color: muted, marginTop: 8, lineHeight: 18 }}>
+              <Text style={{ fontFamily: "Sora", fontSize: 12.5, color: muted, marginTop: 8, lineHeight: 18 }}>
                 {tdee?.tdee != null
                   ? "Estimated from your profile. Keep logging food and weigh in regularly — after ~2 weeks this becomes a measured number personalized to your metabolism."
                   : "Add your height, birth date, and a weight entry to estimate your daily energy expenditure."}
@@ -463,7 +422,7 @@ export default function SettingsScreen() {
                 backgroundColor: `${muted}11`, borderRadius: 12, padding: 12, marginTop: 12,
                 borderWidth: 1, borderColor: `${muted}22`,
               }}>
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 10, color: muted, letterSpacing: 0.5, marginBottom: 8 }}>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, color: muted, letterSpacing: 0.5, marginBottom: 8 }}>
                   FORMULA BREAKDOWN
                 </Text>
                 {[
@@ -473,10 +432,10 @@ export default function SettingsScreen() {
                 ].map((row, i) => (
                   <View key={i} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: i < 2 ? 6 : 0 }}>
                     <View>
-                      <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: muted }}>{row.label}</Text>
-                      <Text style={{ fontFamily: "Manrope", fontSize: 10, color: `${muted}88` }}>{row.sub}</Text>
+                      <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: muted }}>{row.label}</Text>
+                      <Text style={{ fontFamily: "Sora", fontSize: 10, color: `${muted}88` }}>{row.sub}</Text>
                     </View>
-                    <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: text }}>{row.value}</Text>
+                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: text }}>{row.value}</Text>
                   </View>
                 ))}
               </View>
@@ -496,7 +455,7 @@ export default function SettingsScreen() {
               >
                 <ChevronLeft size={18} color={muted} />
               </Pressable>
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: text }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: text }}>
                 {logDate === today ? "Today" : formatDate(logDate)}
               </Text>
               <Pressable
@@ -518,9 +477,9 @@ export default function SettingsScreen() {
                 placeholderTextColor={muted}
                 keyboardType="decimal-pad"
                 style={{
-                  flex: 1, backgroundColor: "#111111", borderRadius: 12, padding: 13,
+                  flex: 1, minWidth: 0, backgroundColor: C.card, borderRadius: 12, padding: 13,
                   borderWidth: 1, borderColor: border,
-                  fontFamily: "Manrope-SemiBold", fontSize: 14, color: text,
+                  fontFamily: "Sora-Medium", fontSize: 14, color: text,
                 }}
               />
               <Pressable
@@ -531,14 +490,14 @@ export default function SettingsScreen() {
                 }}
                 disabled={logWeight.isPending}
                 style={({ pressed }) => ({
-                  backgroundColor: "#3a3a3a", borderRadius: 12,
+                  backgroundColor: C.line, borderRadius: 12,
                   paddingHorizontal: 18, paddingVertical: 13,
                   opacity: pressed || logWeight.isPending ? 0.7 : 1,
                 })}
               >
                 {logWeight.isPending
                   ? <ActivityIndicator size="small" color={text} />
-                  : <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: text }}>{measurementForDate ? "Update Weight" : "Log Weight"}</Text>
+                  : <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: text }}>{measurementForDate ? "Update Weight" : "Log Weight"}</Text>
                 }
               </Pressable>
             </View>
@@ -546,7 +505,7 @@ export default function SettingsScreen() {
             {/* Recent weigh-ins */}
             {measurements.length > 0 && (
               <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: border }}>
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 11, color: muted, letterSpacing: 0.6, marginBottom: 8 }}>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: muted, letterSpacing: 0.6, marginBottom: 8 }}>
                   RECENT WEIGH-INS
                 </Text>
                 {measurements.slice(0, 7).map((m: any) => (
@@ -555,14 +514,14 @@ export default function SettingsScreen() {
                     style={{
                       flexDirection: "row", alignItems: "center", justifyContent: "space-between",
                       paddingVertical: 8,
-                      backgroundColor: m.date === logDate ? "rgba(255,255,255,0.04)" : "transparent",
+                      backgroundColor: m.date === logDate ? inkA(0.04) : "transparent",
                       borderRadius: 10, paddingHorizontal: m.date === logDate ? 8 : 0,
                     }}
                   >
-                    <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted, flex: 1 }}>
+                    <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, flex: 1 }}>
                       {new Date(m.date + "T00:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}
                     </Text>
-                    <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: text, marginRight: 14 }}>
+                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: text, marginRight: 14 }}>
                       {gramsToLbs(m.weightGrams)} lbs
                     </Text>
                     <Pressable onPress={() => setLogDate(m.date)} hitSlop={8} style={({ pressed }) => ({ padding: 4, opacity: pressed ? 0.6 : 1 })}>
@@ -573,7 +532,7 @@ export default function SettingsScreen() {
                       hitSlop={8}
                       style={({ pressed }) => ({ padding: 4, marginLeft: 6, opacity: pressed ? 0.6 : 1 })}
                     >
-                      <Trash2 size={14} color="#ef4444" />
+                      <Trash2 size={14} color={C.danger} />
                     </Pressable>
                   </View>
                 ))}
@@ -583,11 +542,11 @@ export default function SettingsScreen() {
 
           {/* ── Body Profile ── */}
           <View style={{ backgroundColor: card, borderRadius: 20, borderWidth: 1, borderColor: border, padding: 16, marginBottom: 14 }}>
-            <CardHeader icon={Activity} label="Body Profile" iconColor="#c8e84c" text={text} />
+            <CardHeader icon={Activity} label="Body Profile" iconColor={C.text} text={text} />
 
             {/* Height — full-width row with ft | in side by side */}
             <View style={{ marginBottom: 14 }}>
-              <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: muted, marginBottom: 8 }}>
+              <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: muted, marginBottom: 8 }}>
                 Height
               </Text>
               <View style={{ flexDirection: "row", gap: 10 }}>
@@ -602,15 +561,15 @@ export default function SettingsScreen() {
                       keyboardType="numeric"
                       maxLength={1}
                       style={{
-                        backgroundColor: "#111111", borderRadius: 12,
+                        backgroundColor: C.card, borderRadius: 12,
                         paddingVertical: 13, paddingHorizontal: 12,
                         textAlign: "center",
                         borderWidth: 1, borderColor: border,
-                        fontFamily: "Manrope-Bold", fontSize: 18, color: text,
+                        fontFamily: "Sora-SemiBold", fontSize: 18, color: text,
                       }}
                     />
                   </View>
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 15, color: muted }}>ft</Text>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 15, color: muted }}>ft</Text>
                 </View>
                 {/* Inches */}
                 <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -623,22 +582,22 @@ export default function SettingsScreen() {
                       keyboardType="numeric"
                       maxLength={2}
                       style={{
-                        backgroundColor: "#111111", borderRadius: 12,
+                        backgroundColor: C.card, borderRadius: 12,
                         paddingVertical: 13, paddingHorizontal: 12,
                         textAlign: "center",
                         borderWidth: 1, borderColor: border,
-                        fontFamily: "Manrope-Bold", fontSize: 18, color: text,
+                        fontFamily: "Sora-SemiBold", fontSize: 18, color: text,
                       }}
                     />
                   </View>
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 15, color: muted }}>in</Text>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 15, color: muted }}>in</Text>
                 </View>
               </View>
             </View>
 
             {/* Date of Birth — full-width row */}
             <View style={{ marginBottom: 14 }}>
-              <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: muted, marginBottom: 8 }}>
+              <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: muted, marginBottom: 8 }}>
                 Date of Birth
               </Text>
               {Platform.OS === "web" ? (
@@ -653,12 +612,12 @@ export default function SettingsScreen() {
                     style={{
                       display: "block",
                       width: "100%", boxSizing: "border-box",
-                      backgroundColor: "#111111",
+                      backgroundColor: C.card,
                       border: `1px solid ${border}`,
                       borderRadius: "12px",
                       padding: "13px 12px",
-                      color: "#f4f4f4",
-                      fontFamily: "Manrope-SemiBold", fontSize: "14px",
+                      color: C.text,
+                      fontFamily: "Sora-Medium", fontSize: "14px",
                       outline: "none",
                       colorScheme: "dark",
                     }}
@@ -673,10 +632,10 @@ export default function SettingsScreen() {
                   keyboardType="numeric"
                   maxLength={10}
                   style={{
-                    backgroundColor: "#111111", borderRadius: 12,
+                    backgroundColor: C.card, borderRadius: 12,
                     paddingVertical: 13, paddingHorizontal: 12,
                     borderWidth: 1, borderColor: border,
-                    fontFamily: "Manrope-SemiBold", fontSize: 14, color: text,
+                    fontFamily: "Sora-Medium", fontSize: 14, color: text,
                   }}
                 />
               )}
@@ -717,17 +676,17 @@ export default function SettingsScreen() {
               onPress={() => saveProfile.mutate()}
               disabled={saveProfile.isPending}
               style={({ pressed }) => ({
-                backgroundColor: "#c8e84c", borderRadius: 14,
+                backgroundColor: C.text, borderRadius: 14,
                 paddingVertical: 13, alignItems: "center",
                 opacity: pressed || saveProfile.isPending ? 0.75 : 1,
               })}
             >
               {saveProfile.isPending
-                ? <ActivityIndicator size="small" color="#0a0a0a" />
-                : <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: "#0a0a0a" }}>Save Profile</Text>
+                ? <ActivityIndicator size="small" color={C.bg} />
+                : <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.bg }}>Save Profile</Text>
               }
             </Pressable>
-            <Text style={{ fontFamily: "Manrope", fontSize: 11, color: muted, textAlign: "center", marginTop: 10 }}>
+            <Text style={{ fontFamily: "Sora", fontSize: 11, color: muted, textAlign: "center", marginTop: 10 }}>
               Saving will recalculate your daily calorie and macro targets.
             </Text>
           </View>
@@ -738,14 +697,14 @@ export default function SettingsScreen() {
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginBottom: health.authorized ? 14 : 0 }}>
               <View style={{
                 width: 36, height: 36, borderRadius: 10,
-                backgroundColor: health.authorized ? "rgba(239,68,68,0.15)" : "rgba(255,255,255,0.06)",
+                backgroundColor: health.authorized ? "rgba(239,68,68,0.15)" : inkA(0.06),
                 alignItems: "center", justifyContent: "center",
               }}>
-                <Heart size={17} color={health.authorized ? "#ef4444" : muted} />
+                <Heart size={17} color={health.authorized ? C.danger : muted} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: text }}>Apple Health</Text>
-                <Text style={{ fontFamily: "Manrope", fontSize: 11, color: health.authorized ? "#22c55e" : muted }}>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: text }}>Apple Health</Text>
+                <Text style={{ fontFamily: "Sora", fontSize: 11, color: health.authorized ? C.text : muted }}>
                   {health.authorized ? "Connected" : health.available ? "Tap to connect" : "iOS only"}
                 </Text>
               </View>
@@ -754,12 +713,12 @@ export default function SettingsScreen() {
                   onPress={connectHealth}
                   style={({ pressed }) => ({
                     flexDirection: "row", alignItems: "center", gap: 6,
-                    backgroundColor: "#ef4444", borderRadius: 12,
+                    backgroundColor: C.danger, borderRadius: 12,
                     paddingHorizontal: 14, paddingVertical: 8, opacity: pressed ? 0.7 : 1,
                   })}
                 >
-                  <Heart size={13} color="#fff" />
-                  <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: "#fff" }}>Connect</Text>
+                  <Heart size={13} color={C.text} />
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.text }}>Connect</Text>
                 </Pressable>
               )}
             </View>
@@ -768,21 +727,21 @@ export default function SettingsScreen() {
             {health.authorized && (
               <>
                 {/* What we read */}
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 11, color: muted, letterSpacing: 0.6, marginBottom: 8 }}>READS FROM HEALTH</Text>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: muted, letterSpacing: 0.6, marginBottom: 8 }}>READS FROM HEALTH</Text>
                 <View style={{ gap: 6, marginBottom: 14 }}>
                   {[
                     { label: "Steps today",      value: health.todaySteps != null ? health.todaySteps.toLocaleString() : "—" },
                     { label: "Active calories",   value: health.todayActiveCalories != null ? `${health.todayActiveCalories} kcal` : "—" },
                   ].map(row => (
                     <View key={row.label} style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                      <Text style={{ fontFamily: "Manrope", fontSize: 13, color: muted }}>{row.label}</Text>
-                      <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: text }}>{row.value}</Text>
+                      <Text style={{ fontFamily: "Sora", fontSize: 13, color: muted }}>{row.label}</Text>
+                      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: text }}>{row.value}</Text>
                     </View>
                   ))}
                 </View>
 
                 {/* What we write */}
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 11, color: muted, letterSpacing: 0.6, marginBottom: 8 }}>WRITES TO HEALTH</Text>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: muted, letterSpacing: 0.6, marginBottom: 8 }}>WRITES TO HEALTH</Text>
                 <View style={{ gap: 6, marginBottom: 14 }}>
                   {[
                     { label: "Body weight",   note: "when you log weight" },
@@ -791,8 +750,8 @@ export default function SettingsScreen() {
                     { label: "Water intake",  note: "when you log water" },
                   ].map(row => (
                     <View key={row.label} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                      <Text style={{ fontFamily: "Manrope", fontSize: 13, color: muted }}>{row.label}</Text>
-                      <Text style={{ fontFamily: "Manrope", fontSize: 11, color: muted }}>{row.note}</Text>
+                      <Text style={{ fontFamily: "Sora", fontSize: 13, color: muted }}>{row.label}</Text>
+                      <Text style={{ fontFamily: "Sora", fontSize: 11, color: muted }}>{row.note}</Text>
                     </View>
                   ))}
                 </View>
@@ -803,7 +762,7 @@ export default function SettingsScreen() {
                   disabled={hkSyncing}
                   style={({ pressed }) => ({
                     flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
-                    backgroundColor: "rgba(255,255,255,0.06)", borderRadius: 12,
+                    backgroundColor: inkA(0.06), borderRadius: 12,
                     paddingVertical: 10, opacity: pressed || hkSyncing ? 0.6 : 1,
                   })}
                 >
@@ -811,7 +770,7 @@ export default function SettingsScreen() {
                     ? <ActivityIndicator size="small" color={muted} />
                     : <RefreshCw size={13} color={muted} />
                   }
-                  <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: muted }}>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: muted }}>
                     {hkSyncing ? "Importing…" : "Import weight history"}
                   </Text>
                 </Pressable>

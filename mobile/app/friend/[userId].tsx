@@ -12,12 +12,13 @@ import {
   ArrowLeft, Scale, Dumbbell, ChevronDown, X, Flame, BarChart2,
   GitCompareArrows,
 } from "lucide-react-native";
+import { C } from "@/lib/theme";
 
-const LIME   = "#c8e84c";
-const BLUE   = "#9bd1ff";
-const PURPLE = "#d3a8ff";
-const PINK   = "#f8c8dc";
-const DOT: object = { fontFamily: "Doto" };
+const LIME   = C.text;
+const BLUE   = C.text2;
+const PURPLE = C.muted;
+const PINK   = C.text;
+const DOT: object = { fontFamily: "Sora-SemiBold" };
 
 const PERIODS = ["1W", "1M", "3M", "1Y", "All"] as const;
 type Period = typeof PERIODS[number];
@@ -135,7 +136,7 @@ function CalorieBars({
 
   return (
     <Svg width={w} height={h}>
-      <Line x1={0} y1={chartH} x2={w} y2={chartH} stroke="#333" strokeWidth={1} />
+      <Line x1={0} y1={chartH} x2={w} y2={chartH} stroke={C.line} strokeWidth={1} />
       {myData.map((d, i) => {
         const slotX = i * (slotW + gap);
         if (showBoth && theirData) {
@@ -160,7 +161,7 @@ function CalorieBars({
         const slotX = i * (slotW + gap) + slotW / 2;
         return (
           <SvgText key={`l${i}`} x={slotX} y={h} fontSize={8} fontWeight="600"
-            fill={i === n - 1 ? "#ffffff" : "#555555"} textAnchor="middle">
+            fill={i === n - 1 ? C.text : C.faint} textAnchor="middle">
             {d.label}
           </SvgText>
         );
@@ -220,7 +221,7 @@ function Avatar({ initials, color, size = 56 }: { initials: string; color: strin
       width: size, height: size, borderRadius: size / 2,
       backgroundColor: color, alignItems: "center", justifyContent: "center",
     }}>
-      <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: size * 0.36, color: "#0a0a0a" }}>
+      <Text style={{ fontFamily: "Sora-Bold", fontSize: size * 0.36, color: C.bg }}>
         {initials}
       </Text>
     </View>
@@ -233,7 +234,7 @@ function LegendChip({ color, label }: { color: string; label: string }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
       <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} />
-      <Text style={{ fontFamily: "Manrope", fontSize: 11, color: palette.muted }}>{label}</Text>
+      <Text style={{ fontFamily: "Sora", fontSize: 11, color: palette.muted }}>{label}</Text>
     </View>
   );
 }
@@ -389,7 +390,7 @@ export default function FriendProfileScreen() {
             style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
             <ArrowLeft size={24} color={text} />
           </Pressable>
-          <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 22, color: text, flex: 1 }}>
+          <Text style={{ fontFamily: "Sora-Bold", fontSize: 22, color: text, flex: 1 }}>
             {friendCard ? friendCard.name : "Profile"}
           </Text>
         </View>
@@ -400,10 +401,10 @@ export default function FriendProfileScreen() {
             <View style={{ flexDirection: "row", alignItems: "center", gap: 16, marginBottom: 16 }}>
               <Avatar initials={friendCard.initials} color={friendCard.color} size={64} />
               <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 22, color: text }}>{friendCard.name}</Text>
+                <Text style={{ fontFamily: "Sora-Bold", fontSize: 22, color: text }}>{friendCard.name}</Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 3 }}>
-                  <Flame size={13} color="#f97316" />
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: muted }}>
+                  <Flame size={13} color={C.text} />
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: muted }}>
                     {friendCard.streak ?? 0} day streak
                   </Text>
                 </View>
@@ -412,7 +413,7 @@ export default function FriendProfileScreen() {
                 <Text style={{ ...(DOT as any), fontSize: 26, color: text }}>
                   {(friendCard.points ?? 0).toLocaleString()}
                 </Text>
-                <Text style={{ fontFamily: "Manrope", fontSize: 10, color: muted }}>pts</Text>
+                <Text style={{ fontFamily: "Sora", fontSize: 10, color: muted }}>pts</Text>
               </View>
             </View>
 
@@ -421,16 +422,16 @@ export default function FriendProfileScreen() {
               onPress={() => setCompareMode(m => !m)}
               style={({ pressed }) => ({
                 flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
-                backgroundColor: compareMode ? LIME : "#1e1e1e",
+                backgroundColor: compareMode ? LIME : C.card,
                 borderRadius: 14, paddingVertical: 12,
                 borderWidth: 1, borderColor: compareMode ? LIME : border,
                 opacity: pressed ? 0.8 : 1,
               })}
             >
-              <GitCompareArrows size={16} color={compareMode ? "#0a0a0a" : muted} />
+              <GitCompareArrows size={16} color={compareMode ? C.bg : muted} />
               <Text style={{
-                fontFamily: "Manrope-Bold", fontSize: 14,
-                color: compareMode ? "#0a0a0a" : muted,
+                fontFamily: "Sora-SemiBold", fontSize: 14,
+                color: compareMode ? C.bg : muted,
               }}>
                 {compareMode ? "Comparing with you" : "Compare with me"}
               </Text>
@@ -446,11 +447,11 @@ export default function FriendProfileScreen() {
               onPress={() => setPeriod(p)}
               style={({ pressed }) => ({
                 paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20,
-                backgroundColor: period === p ? "#ffffff" : "#1e1e1e",
+                backgroundColor: period === p ? C.text : C.card,
                 opacity: pressed ? 0.75 : 1,
               })}
             >
-              <Text style={{ fontSize: 11, fontFamily: "Manrope-Bold", color: period === p ? "#0a0a0a" : "#888888" }}>
+              <Text style={{ fontSize: 11, fontFamily: "Sora-SemiBold", color: period === p ? C.bg : C.muted }}>
                 {p}
               </Text>
             </Pressable>
@@ -469,11 +470,11 @@ export default function FriendProfileScreen() {
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                   <GitCompareArrows size={16} color={text} />
-                  <Text style={{ fontFamily: "Manrope-Bold", fontSize: 16, color: text }}>Head-to-Head</Text>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 16, color: text }}>Head-to-Head</Text>
                 </View>
                 <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20,
-                  backgroundColor: overall.winner === "me" ? `${LIME}22` : overall.winner === "friend" ? `${PINK}22` : "#2a2a2a" }}>
-                  <Text style={{ fontFamily: "Manrope-Bold", fontSize: 11,
+                  backgroundColor: overall.winner === "me" ? `${LIME}22` : overall.winner === "friend" ? `${PINK}22` : C.line }}>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11,
                     color: overall.winner === "me" ? LIME : overall.winner === "friend" ? PINK : muted }}>
                     {overall.winner === "me" ? "You lead" : overall.winner === "friend" ? `${friendName} leads` : "Tied"} {overall.me}–{overall.friend}
                   </Text>
@@ -481,18 +482,18 @@ export default function FriendProfileScreen() {
               </View>
 
               {/* Fair vs. absolute toggle */}
-              <View style={{ flexDirection: "row", backgroundColor: "#1e1e1e", borderRadius: 12, padding: 3, marginBottom: 12 }}>
+              <View style={{ flexDirection: "row", backgroundColor: C.card, borderRadius: 12, padding: 3, marginBottom: 12 }}>
                 {(["fair", "absolute"] as const).map(m => (
                   <Pressable
                     key={m}
                     onPress={() => setH2hMode(m)}
                     style={({ pressed }) => ({
                       flex: 1, paddingVertical: 7, borderRadius: 9, alignItems: "center",
-                      backgroundColor: h2hMode === m ? "#ffffff" : "transparent",
+                      backgroundColor: h2hMode === m ? C.text : "transparent",
                       opacity: pressed ? 0.8 : 1,
                     })}
                   >
-                    <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: h2hMode === m ? "#0a0a0a" : muted }}>
+                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: h2hMode === m ? C.bg : muted }}>
                       {m === "fair" ? "Fair (normalized)" : "Actual numbers"}
                     </Text>
                   </Pressable>
@@ -502,8 +503,8 @@ export default function FriendProfileScreen() {
               {/* Column headers */}
               <View style={{ flexDirection: "row", marginBottom: 4 }}>
                 <View style={{ flex: 1 }} />
-                <Text style={{ width: 70, textAlign: "center", fontFamily: "Manrope-Bold", fontSize: 10, color: muted }}>YOU</Text>
-                <Text style={{ width: 70, textAlign: "center", fontFamily: "Manrope-Bold", fontSize: 10, color: muted }} numberOfLines={1}>{friendName.toUpperCase()}</Text>
+                <Text style={{ width: 70, textAlign: "center", fontFamily: "Sora-SemiBold", fontSize: 10, color: muted }}>YOU</Text>
+                <Text style={{ width: 70, textAlign: "center", fontFamily: "Sora-SemiBold", fontSize: 10, color: muted }} numberOfLines={1}>{friendName.toUpperCase()}</Text>
               </View>
 
               {rounds.map((r: any) => {
@@ -512,14 +513,14 @@ export default function FriendProfileScreen() {
                 return (
                   <View key={r.key} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 8, borderTopWidth: 1, borderTopColor: border }}>
                     <View style={{ flex: 1, paddingRight: 6 }}>
-                      <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: text }}>{r.label}</Text>
-                      <Text style={{ fontFamily: "Manrope", fontSize: 10, color: muted }} numberOfLines={1}>{dm.small}</Text>
+                      <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: text }}>{r.label}</Text>
+                      <Text style={{ fontFamily: "Sora", fontSize: 10, color: muted }} numberOfLines={1}>{dm.small}</Text>
                     </View>
                     <View style={{ width: 70, alignItems: "center" }}>
-                      <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 15, color: r.winner === "me" ? LIME : muted }}>{dm.big}</Text>
+                      <Text style={{ fontFamily: "Sora-Bold", fontSize: 15, color: r.winner === "me" ? LIME : muted }}>{dm.big}</Text>
                     </View>
                     <View style={{ width: 70, alignItems: "center" }}>
-                      <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 15, color: r.winner === "friend" ? PINK : muted }}>{df.big}</Text>
+                      <Text style={{ fontFamily: "Sora-Bold", fontSize: 15, color: r.winner === "friend" ? PINK : muted }}>{df.big}</Text>
                     </View>
                   </View>
                 );
@@ -527,30 +528,30 @@ export default function FriendProfileScreen() {
 
               {compare.sharedLifts?.length > 0 && (
                 <View style={{ marginTop: 10, paddingTop: 12, borderTopWidth: 1, borderTopColor: border }}>
-                  <Text style={{ fontFamily: "Manrope-Bold", fontSize: 10, color: muted, letterSpacing: 0.6, marginBottom: 4 }}>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, color: muted, letterSpacing: 0.6, marginBottom: 4 }}>
                     SHARED LIFTS · {h2hMode === "absolute" ? "EST. 1RM (LB)" : "WILKS"}
                   </Text>
                   {compare.sharedLifts.map((l: any, i: number) => (
                     <View key={i} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 6 }}>
-                      <Text style={{ flex: 1, paddingRight: 6, fontFamily: "Manrope-SemiBold", fontSize: 12, color: text }} numberOfLines={1}>{l.name}</Text>
+                      <Text style={{ flex: 1, paddingRight: 6, fontFamily: "Sora-Medium", fontSize: 12, color: text }} numberOfLines={1}>{l.name}</Text>
                       <View style={{ width: 70, alignItems: "center" }}>
-                        <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: l[liftWinnerKey] === "me" ? LIME : muted }}>
+                        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: l[liftWinnerKey] === "me" ? LIME : muted }}>
                           {h2hMode === "absolute" ? `${l.meLbs} lb` : l.meWilks}
                         </Text>
-                        {h2hMode === "fair" && <Text style={{ fontFamily: "Manrope", fontSize: 9, color: muted }}>{l.meLbs} lb</Text>}
+                        {h2hMode === "fair" && <Text style={{ fontFamily: "Sora", fontSize: 9, color: muted }}>{l.meLbs} lb</Text>}
                       </View>
                       <View style={{ width: 70, alignItems: "center" }}>
-                        <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: l[liftWinnerKey] === "friend" ? PINK : muted }}>
+                        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: l[liftWinnerKey] === "friend" ? PINK : muted }}>
                           {h2hMode === "absolute" ? `${l.friendLbs} lb` : l.friendWilks}
                         </Text>
-                        {h2hMode === "fair" && <Text style={{ fontFamily: "Manrope", fontSize: 9, color: muted }}>{l.friendLbs} lb</Text>}
+                        {h2hMode === "fair" && <Text style={{ fontFamily: "Sora", fontSize: 9, color: muted }}>{l.friendLbs} lb</Text>}
                       </View>
                     </View>
                   ))}
                 </View>
               )}
 
-              <Text style={{ fontFamily: "Manrope", fontSize: 10, color: muted, marginTop: 10, lineHeight: 14 }}>
+              <Text style={{ fontFamily: "Sora", fontSize: 10, color: muted, marginTop: 10, lineHeight: 14 }}>
                 {h2hMode === "absolute"
                   ? "Showing raw numbers — actual weight lifted and lbs gained, unadjusted for bodyweight, sex, or experience."
                   : "Strength is Wilks-normalized for bodyweight & sex. Progress is your own % gain — so size & experience don't skew the comparison."}
@@ -564,7 +565,7 @@ export default function FriendProfileScreen() {
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <Scale size={14} color={muted} />
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: muted, letterSpacing: 0.8 }}>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: muted, letterSpacing: 0.8 }}>
                   BODY WEIGHT
                 </Text>
               </View>
@@ -579,21 +580,21 @@ export default function FriendProfileScreen() {
             {/* Stat row */}
             <View style={{ flexDirection: "row", gap: 16, marginBottom: 14 }}>
               <View style={{ backgroundColor: bg, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: border, flex: 1 }}>
-                <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: muted, letterSpacing: 0.5 }}>
+                <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: muted, letterSpacing: 0.5 }}>
                   {friendCard?.name?.split(" ")[0] ?? "THEIR"} CURRENT
                 </Text>
                 <Text style={{ ...(DOT as any), fontSize: 24, color: BLUE, marginTop: 4 }}>
                   {friendWeightData.length > 0 ? friendWeightData[friendWeightData.length - 1].toFixed(1) : "—"}
                 </Text>
-                <Text style={{ fontSize: 10, fontFamily: "Manrope", color: muted }}>lbs</Text>
+                <Text style={{ fontSize: 10, fontFamily: "Sora", color: muted }}>lbs</Text>
               </View>
               {compareMode && (
                 <View style={{ backgroundColor: bg, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: border, flex: 1 }}>
-                  <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: muted, letterSpacing: 0.5 }}>YOUR CURRENT</Text>
+                  <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: muted, letterSpacing: 0.5 }}>YOUR CURRENT</Text>
                   <Text style={{ ...(DOT as any), fontSize: 24, color: LIME, marginTop: 4 }}>
                     {myWeightData.length > 0 ? myWeightData[myWeightData.length - 1].toFixed(1) : "—"}
                   </Text>
-                  <Text style={{ fontSize: 10, fontFamily: "Manrope", color: muted }}>lbs</Text>
+                  <Text style={{ fontSize: 10, fontFamily: "Sora", color: muted }}>lbs</Text>
                 </View>
               )}
             </View>
@@ -625,7 +626,7 @@ export default function FriendProfileScreen() {
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <BarChart2 size={14} color={muted} />
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: muted, letterSpacing: 0.8 }}>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: muted, letterSpacing: 0.8 }}>
                   CALORIES
                 </Text>
               </View>
@@ -640,21 +641,21 @@ export default function FriendProfileScreen() {
             {/* Avg stat row */}
             <View style={{ flexDirection: "row", gap: 16, marginBottom: 14 }}>
               <View style={{ backgroundColor: bg, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: border, flex: 1 }}>
-                <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: muted, letterSpacing: 0.5 }}>
+                <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: muted, letterSpacing: 0.5 }}>
                   {friendCard?.name?.split(" ")[0] ?? "THEIR"} AVG
                 </Text>
                 <Text style={{ ...(DOT as any), fontSize: 24, color: BLUE, marginTop: 4 }}>
                   {friendAvgCal > 0 ? friendAvgCal.toLocaleString() : "—"}
                 </Text>
-                <Text style={{ fontSize: 10, fontFamily: "Manrope", color: muted }}>kcal/day</Text>
+                <Text style={{ fontSize: 10, fontFamily: "Sora", color: muted }}>kcal/day</Text>
               </View>
               {compareMode && (
                 <View style={{ backgroundColor: bg, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: border, flex: 1 }}>
-                  <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: muted, letterSpacing: 0.5 }}>YOUR AVG</Text>
+                  <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: muted, letterSpacing: 0.5 }}>YOUR AVG</Text>
                   <Text style={{ ...(DOT as any), fontSize: 24, color: LIME, marginTop: 4 }}>
                     {myAvgCal > 0 ? myAvgCal.toLocaleString() : "—"}
                   </Text>
-                  <Text style={{ fontSize: 10, fontFamily: "Manrope", color: muted }}>kcal/day</Text>
+                  <Text style={{ fontSize: 10, fontFamily: "Sora", color: muted }}>kcal/day</Text>
                 </View>
               )}
             </View>
@@ -680,7 +681,7 @@ export default function FriendProfileScreen() {
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <Dumbbell size={14} color={muted} />
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: muted, letterSpacing: 0.8 }}>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: muted, letterSpacing: 0.8 }}>
                   STRENGTH
                 </Text>
               </View>
@@ -688,7 +689,7 @@ export default function FriendProfileScreen() {
                 onPress={() => setShowExPicker(true)}
                 style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 4, opacity: pressed ? 0.7 : 1 })}
               >
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: text }}>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: text }}>
                   {selectedEx?.name ?? "Pick exercise"}
                 </Text>
                 <ChevronDown size={14} color={text} />
@@ -710,22 +711,22 @@ export default function FriendProfileScreen() {
                 <View style={{ flexDirection: "row", gap: 16, marginBottom: 14 }}>
                   {friendStrengthData.length > 0 && (
                     <View style={{ backgroundColor: bg, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: border, flex: 1 }}>
-                      <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: muted, letterSpacing: 0.5 }}>
+                      <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: muted, letterSpacing: 0.5 }}>
                         {friendCard?.name?.split(" ")[0] ?? "THEIR"} MAX
                       </Text>
                       <Text style={{ ...(DOT as any), fontSize: 24, color: BLUE, marginTop: 4 }}>
                         {friendStrengthData.length > 0 ? Math.max(...friendStrengthData) : "—"}
                       </Text>
-                      <Text style={{ fontSize: 10, fontFamily: "Manrope", color: muted }}>lbs</Text>
+                      <Text style={{ fontSize: 10, fontFamily: "Sora", color: muted }}>lbs</Text>
                     </View>
                   )}
                   {compareMode && myStrengthData.length > 0 && (
                     <View style={{ backgroundColor: bg, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: border, flex: 1 }}>
-                      <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: muted, letterSpacing: 0.5 }}>YOUR MAX</Text>
+                      <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: muted, letterSpacing: 0.5 }}>YOUR MAX</Text>
                       <Text style={{ ...(DOT as any), fontSize: 24, color: LIME, marginTop: 4 }}>
                         {myStrengthData.length > 0 ? Math.max(...myStrengthData) : "—"}
                       </Text>
-                      <Text style={{ fontSize: 10, fontFamily: "Manrope", color: muted }}>lbs</Text>
+                      <Text style={{ fontSize: 10, fontFamily: "Sora", color: muted }}>lbs</Text>
                     </View>
                   )}
                 </View>
@@ -752,7 +753,7 @@ export default function FriendProfileScreen() {
                       />
                     ) : (
                       <View style={{ paddingTop: 4 }}>
-                        <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted, textAlign: "center" }}>
+                        <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, textAlign: "center" }}>
                           No data for you on this exercise
                         </Text>
                       </View>
@@ -770,14 +771,14 @@ export default function FriendProfileScreen() {
       <Modal visible={showExPicker} animationType="slide" presentationStyle="pageSheet">
         <View style={{ flex: 1, backgroundColor: bg }}>
           <View style={{ padding: 16, flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderBottomWidth: 1, borderBottomColor: border }}>
-            <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 18, color: text }}>Pick Exercise</Text>
+            <Text style={{ fontFamily: "Sora-Bold", fontSize: 18, color: text }}>Pick Exercise</Text>
             <Pressable onPress={() => setShowExPicker(false)}>
               <X size={22} color={text} />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={{ padding: 16 }}>
             {loggedIds.length > 0 && (
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 10, color: LIME, letterSpacing: 0.8, marginBottom: 8 }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, color: LIME, letterSpacing: 0.8, marginBottom: 8 }}>
                 WITH YOUR DATA
               </Text>
             )}
@@ -788,7 +789,7 @@ export default function FriendProfileScreen() {
               return (
                 <View key={ex.id}>
                   {showDiv && (
-                    <Text style={{ fontFamily: "Manrope-Bold", fontSize: 10, color: muted, letterSpacing: 0.8, marginBottom: 8, marginTop: 8 }}>
+                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, color: muted, letterSpacing: 0.8, marginBottom: 8, marginTop: 8 }}>
                       ALL EXERCISES
                     </Text>
                   )}
@@ -802,9 +803,9 @@ export default function FriendProfileScreen() {
                   >
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 14, color: text }}>{ex.name}</Text>
+                        <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: text }}>{ex.name}</Text>
                         {ex.primaryMuscle && (
-                          <Text style={{ fontFamily: "Manrope", fontSize: 11, color: muted, marginTop: 2 }}>
+                          <Text style={{ fontFamily: "Sora", fontSize: 11, color: muted, marginTop: 2 }}>
                             {ex.primaryMuscle}
                           </Text>
                         )}
@@ -827,7 +828,7 @@ function EmptyChart({ icon: Icon, message, muted }: { icon: any; message: string
   return (
     <View style={{ alignItems: "center", paddingVertical: 28, gap: 8 }}>
       <Icon size={28} color={muted} strokeWidth={1.5} />
-      <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: muted, textAlign: "center" }}>
+      <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: muted, textAlign: "center" }}>
         {message}
       </Text>
     </View>

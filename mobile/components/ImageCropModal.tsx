@@ -108,12 +108,12 @@ export function ImageCropModal({ visible, imageUri, onSave, onCancel }: Props) {
           {/* Header */}
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingVertical: 12 }}>
             <Pressable onPress={onCancel} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-              <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 15, color: "#888" }}>Cancel</Text>
+              <Text style={{ fontFamily: "Sora-Medium", fontSize: 15, color: "#888" }}>Cancel</Text>
             </Pressable>
-            <Text style={{ fontFamily: "Manrope-Bold", fontSize: 16, color: "#fff" }}>Position Photo</Text>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 16, color: "#fff" }}>Position Photo</Text>
             <Pressable onPress={handleSave} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 4, opacity: pressed ? 0.6 : 1 })}>
               <Check size={16} color="#c8e84c" />
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 15, color: "#c8e84c" }}>Save</Text>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: "#c8e84c" }}>Save</Text>
             </Pressable>
           </View>
 
@@ -146,7 +146,7 @@ export function ImageCropModal({ visible, imageUri, onSave, onCancel }: Props) {
               ) : null}
             </View>
 
-            <Text style={{ fontFamily: "Manrope", fontSize: 12, color: "rgba(255,255,255,0.4)", marginTop: 14, textAlign: "center" }}>
+            <Text style={{ fontFamily: "Sora", fontSize: 12, color: "rgba(255,255,255,0.4)", marginTop: 14, textAlign: "center" }}>
               Drag to reposition · Scroll to zoom
             </Text>
           </View>
@@ -160,7 +160,7 @@ export function ImageCropModal({ visible, imageUri, onSave, onCancel }: Props) {
               <ZoomOut size={20} color="#fff" />
             </Pressable>
             <View style={{ alignItems: "center", justifyContent: "center" }}>
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: "rgba(255,255,255,0.5)" }}>{Math.round(scale * 100)}%</Text>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: "rgba(255,255,255,0.5)" }}>{Math.round(scale * 100)}%</Text>
             </View>
             <Pressable onPress={zoomIn} style={({ pressed }) => ({
               width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.12)",

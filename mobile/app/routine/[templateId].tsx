@@ -22,10 +22,11 @@ import {
   ArrowLeft, Play, Pencil, Check, Trash2, ArrowUp, ArrowDown,
   RefreshCw, Plus, Timer, Search, ChevronRight, Dumbbell,
 } from "lucide-react-native";
+import { C, inkA } from "@/lib/theme";
 
-const LIME   = "#c8e84c";
-const BLUE   = "#9bd1ff";
-const DOT: object = { fontFamily: "Doto" };
+const LIME   = C.text;
+const BLUE   = C.text2;
+const DOT: object = { fontFamily: "Sora-SemiBold" };
 
 // ── Muscle / category helpers ─────────────────────────────────────────────────
 const MUSCLE_LABELS: Record<string, string> = {
@@ -41,7 +42,7 @@ const muscleLabel = (m: string) =>
 function categoryColor(cat: string) {
   if (cat === "compound") return LIME;
   if (cat === "cardio")   return BLUE;
-  return "rgba(255,255,255,0.35)";
+  return inkA(0.35);
 }
 
 // ── Rest picker presets ───────────────────────────────────────────────────────
@@ -304,11 +305,11 @@ export default function RoutineDetailScreen() {
         </Pressable>
 
         <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 22, color: text }} numberOfLines={1}>
+          <Text style={{ fontFamily: "Sora-Bold", fontSize: 22, color: text }} numberOfLines={1}>
             {isLoading ? "Loading…" : (template?.name ?? "Routine")}
           </Text>
           {!isLoading && (
-            <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted, marginTop: 1 }}>
+            <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, marginTop: 1 }}>
               {localEx.length} exercise{localEx.length !== 1 ? "s" : ""}
               {estimatedMinutes > 0 ? ` · ~${formatDuration(estimatedMinutes)}` : ""}
             </Text>
@@ -328,12 +329,12 @@ export default function RoutineDetailScreen() {
             })}
           >
             {editMode
-              ? <Check size={14} color="#0a0a0a" />
+              ? <Check size={14} color={C.bg} />
               : <Pencil size={14} color={text} />
             }
             <Text style={{
-              fontFamily: "Manrope-Bold", fontSize: 13,
-              color: editMode ? "#0a0a0a" : text,
+              fontFamily: "Sora-SemiBold", fontSize: 13,
+              color: editMode ? C.bg : text,
             }}>
               {editMode ? "Done" : "Edit"}
             </Text>
@@ -369,7 +370,7 @@ export default function RoutineDetailScreen() {
             >
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                 <Timer size={16} color={LIME} />
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: text }}>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: text }}>
                   Rest between sets
                 </Text>
               </View>
@@ -388,10 +389,10 @@ export default function RoutineDetailScreen() {
                 alignItems: "center", borderWidth: 1, borderColor: border,
               }}>
                 <Dumbbell size={28} color={muted} />
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: muted, marginTop: 10 }}>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: muted, marginTop: 10 }}>
                   No exercises yet
                 </Text>
-                <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted, marginTop: 4 }}>
+                <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, marginTop: 4 }}>
                   Tap Edit to add exercises
                 </Text>
               </View>
@@ -424,8 +425,8 @@ export default function RoutineDetailScreen() {
                   {/* Index badge */}
                   <View style={{
                     width: 34, height: 34, borderRadius: 17,
-                    backgroundColor: "rgba(200,232,76,0.12)",
-                    borderWidth: 1, borderColor: "rgba(200,232,76,0.2)",
+                    backgroundColor: inkA(0.12),
+                    borderWidth: 1, borderColor: inkA(0.2),
                     alignItems: "center", justifyContent: "center",
                   }}>
                     <Text style={{ ...(DOT as any), fontSize: 14, color: LIME, lineHeight: 16 }}>
@@ -435,20 +436,20 @@ export default function RoutineDetailScreen() {
 
                   {/* Name + muscle */}
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: "Manrope-Bold", fontSize: 15, color: text }}>
+                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: text }}>
                       {ex.exerciseName}
                     </Text>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 }}>
                       {ex.primaryMuscle ? (
                         <Text style={{
-                          fontFamily: "Manrope-SemiBold", fontSize: 11,
+                          fontFamily: "Sora-Medium", fontSize: 11,
                           color: categoryColor(ex.category),
                         }}>
                           {muscleLabel(ex.primaryMuscle)}
                         </Text>
                       ) : null}
                       {ex.category === "compound" && (
-                        <Text style={{ fontFamily: "Manrope", fontSize: 10, color: muted }}>
+                        <Text style={{ fontFamily: "Sora", fontSize: 10, color: muted }}>
                           · Compound
                         </Text>
                       )}
@@ -463,7 +464,7 @@ export default function RoutineDetailScreen() {
                         disabled={idx === 0}
                         style={({ pressed }) => ({
                           width: 30, height: 30, borderRadius: 15,
-                          backgroundColor: "rgba(255,255,255,0.06)",
+                          backgroundColor: inkA(0.06),
                           alignItems: "center", justifyContent: "center",
                           opacity: (pressed || idx === 0) ? 0.3 : 1,
                         })}
@@ -475,7 +476,7 @@ export default function RoutineDetailScreen() {
                         disabled={idx === localEx.length - 1}
                         style={({ pressed }) => ({
                           width: 30, height: 30, borderRadius: 15,
-                          backgroundColor: "rgba(255,255,255,0.06)",
+                          backgroundColor: inkA(0.06),
                           alignItems: "center", justifyContent: "center",
                           opacity: (pressed || idx === localEx.length - 1) ? 0.3 : 1,
                         })}
@@ -490,7 +491,7 @@ export default function RoutineDetailScreen() {
                 {!editMode && (
                   <View style={{
                     marginHorizontal: 14, marginBottom: 14,
-                    backgroundColor: "rgba(255,255,255,0.04)",
+                    backgroundColor: inkA(0.04),
                     borderRadius: 12, overflow: "hidden",
                   }}>
                     {/* Column headers */}
@@ -498,9 +499,9 @@ export default function RoutineDetailScreen() {
                       flexDirection: "row", paddingHorizontal: 12, paddingVertical: 7,
                       borderBottomWidth: 1, borderBottomColor: border,
                     }}>
-                      <Text style={{ width: 40, fontFamily: "Manrope-Bold", fontSize: 10, color: muted, letterSpacing: 0.5 }}>SET</Text>
-                      <Text style={{ flex: 1,  fontFamily: "Manrope-Bold", fontSize: 10, color: muted, letterSpacing: 0.5, textAlign: "center" }}>REPS</Text>
-                      <Text style={{ flex: 1,  fontFamily: "Manrope-Bold", fontSize: 10, color: muted, letterSpacing: 0.5, textAlign: "center" }}>WEIGHT</Text>
+                      <Text style={{ width: 40, fontFamily: "Sora-SemiBold", fontSize: 10, color: muted, letterSpacing: 0.5 }}>SET</Text>
+                      <Text style={{ flex: 1,  fontFamily: "Sora-SemiBold", fontSize: 10, color: muted, letterSpacing: 0.5, textAlign: "center" }}>REPS</Text>
+                      <Text style={{ flex: 1,  fontFamily: "Sora-SemiBold", fontSize: 10, color: muted, letterSpacing: 0.5, textAlign: "center" }}>WEIGHT</Text>
                     </View>
                     {/* One row per target set */}
                     {Array.from({ length: ex.targetSets }).map((_, si) => (
@@ -511,15 +512,15 @@ export default function RoutineDetailScreen() {
                       }}>
                         <View style={{
                           width: 40, height: 24, borderRadius: 6,
-                          backgroundColor: "rgba(200,232,76,0.1)",
+                          backgroundColor: inkA(0.1),
                           alignItems: "center", justifyContent: "center",
                         }}>
-                          <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: LIME }}>
+                          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: LIME }}>
                             {si + 1}
                           </Text>
                         </View>
                         <Text style={{
-                          flex: 1, fontFamily: "Manrope-SemiBold", fontSize: 14,
+                          flex: 1, fontFamily: "Sora-Medium", fontSize: 14,
                           color: text, textAlign: "center",
                         }}>
                           {ex.targetReps ?? "—"}
@@ -532,13 +533,13 @@ export default function RoutineDetailScreen() {
                           return (
                             <View style={{ flex: 1, alignItems: "center" }}>
                               <Text style={{
-                                fontFamily: "Manrope-SemiBold", fontSize: 14,
+                                fontFamily: "Sora-Medium", fontSize: 14,
                                 color: w ? text : muted, textAlign: "center",
                               }}>
                                 {label}
                               </Text>
                               {isLast && (
-                                <Text style={{ fontFamily: "Manrope", fontSize: 9, color: muted, marginTop: 1 }}>
+                                <Text style={{ fontFamily: "Sora", fontSize: 9, color: muted, marginTop: 1 }}>
                                   last
                                 </Text>
                               )}
@@ -562,7 +563,7 @@ export default function RoutineDetailScreen() {
                       ].map(({ label, field, value, keyType, width }) => (
                         <View key={field} style={{ flex: width ? undefined : 1, width }}>
                           <Text style={{
-                            fontFamily: "Manrope-Bold", fontSize: 9, color: muted,
+                            fontFamily: "Sora-SemiBold", fontSize: 9, color: muted,
                             letterSpacing: 0.6, marginBottom: 5,
                           }}>
                             {label}
@@ -574,9 +575,9 @@ export default function RoutineDetailScreen() {
                             keyboardType={keyType}
                             selectTextOnFocus
                             style={{
-                              backgroundColor: "rgba(255,255,255,0.07)",
+                              backgroundColor: inkA(0.07),
                               borderRadius: 10, padding: 10,
-                              color: text, fontFamily: "Manrope-Bold", fontSize: 15,
+                              color: text, fontFamily: "Sora-SemiBold", fontSize: 15,
                               textAlign: "center",
                               borderWidth: 1, borderColor: border,
                             }}
@@ -597,7 +598,7 @@ export default function RoutineDetailScreen() {
                         })}
                       >
                         <RefreshCw size={13} color={muted} />
-                        <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: muted }}>
+                        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: muted }}>
                           Replace
                         </Text>
                       </Pressable>
@@ -611,7 +612,7 @@ export default function RoutineDetailScreen() {
                           opacity: pressed ? 0.6 : 1,
                         })}
                       >
-                        <Trash2 size={15} color="#ef4444" />
+                        <Trash2 size={15} color={C.danger} />
                       </Pressable>
                     </View>
                   </View>
@@ -631,7 +632,7 @@ export default function RoutineDetailScreen() {
                 })}
               >
                 <Plus size={16} color={LIME} />
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: LIME }}>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: LIME }}>
                   Add Exercise
                 </Text>
               </Pressable>
@@ -656,11 +657,11 @@ export default function RoutineDetailScreen() {
                 })}
               >
                 {starting
-                  ? <ActivityIndicator color="#0a0a0a" />
+                  ? <ActivityIndicator color={C.bg} />
                   : (
                     <>
-                      <Play size={18} color="#0a0a0a" fill="#0a0a0a" />
-                      <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 16, color: "#0a0a0a" }}>
+                      <Play size={18} color={C.bg} fill={C.bg} />
+                      <Text style={{ fontFamily: "Sora-Bold", fontSize: 16, color: C.bg }}>
                         Start Workout
                       </Text>
                     </>
@@ -690,7 +691,7 @@ export default function RoutineDetailScreen() {
           }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 20 }}>
               <Timer size={18} color={LIME} />
-              <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 18, color: text }}>
+              <Text style={{ fontFamily: "Sora-Bold", fontSize: 18, color: text }}>
                 Rest Between Sets
               </Text>
             </View>
@@ -703,15 +704,15 @@ export default function RoutineDetailScreen() {
                   onPress={() => { setRestSeconds(s); setShowRestPicker(false); }}
                   style={({ pressed }) => ({
                     paddingHorizontal: 18, paddingVertical: 12, borderRadius: 14,
-                    backgroundColor: restSeconds === s ? LIME : "rgba(255,255,255,0.07)",
+                    backgroundColor: restSeconds === s ? LIME : inkA(0.07),
                     borderWidth: 1, borderColor: restSeconds === s ? LIME : border,
                     opacity: pressed ? 0.7 : 1,
                     minWidth: 72, alignItems: "center",
                   })}
                 >
                   <Text style={{
-                    fontFamily: "Manrope-ExtraBold", fontSize: 14,
-                    color: restSeconds === s ? "#0a0a0a" : text,
+                    fontFamily: "Sora-Bold", fontSize: 14,
+                    color: restSeconds === s ? C.bg : text,
                   }}>
                     {s < 60 ? `${s}s` : `${s / 60}m`}
                   </Text>
@@ -720,7 +721,7 @@ export default function RoutineDetailScreen() {
             </View>
 
             {/* Custom input */}
-            <Text style={{ fontFamily: "Manrope-Bold", fontSize: 11, color: muted, letterSpacing: 0.6, marginBottom: 8 }}>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: muted, letterSpacing: 0.6, marginBottom: 8 }}>
               CUSTOM (seconds)
             </Text>
             <View style={{ flexDirection: "row", gap: 10 }}>
@@ -730,8 +731,8 @@ export default function RoutineDetailScreen() {
                 keyboardType="number-pad"
                 selectTextOnFocus
                 style={{
-                  flex: 1, backgroundColor: "rgba(255,255,255,0.07)", borderRadius: 12,
-                  padding: 14, color: text, fontFamily: "Manrope-Bold", fontSize: 18,
+                  flex: 1, backgroundColor: inkA(0.07), borderRadius: 12,
+                  padding: 14, color: text, fontFamily: "Sora-SemiBold", fontSize: 18,
                   textAlign: "center", borderWidth: 1, borderColor: border,
                 }}
               />
@@ -743,7 +744,7 @@ export default function RoutineDetailScreen() {
                   opacity: pressed ? 0.75 : 1,
                 })}
               >
-                <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 15, color: "#0a0a0a" }}>
+                <Text style={{ fontFamily: "Sora-Bold", fontSize: 15, color: C.bg }}>
                   Set
                 </Text>
               </Pressable>
@@ -775,7 +776,7 @@ export default function RoutineDetailScreen() {
             >
               <ArrowLeft size={18} color={text} />
             </Pressable>
-            <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 20, color: text }}>
+            <Text style={{ fontFamily: "Sora-Bold", fontSize: 20, color: text }}>
               {replacingEx ? "Replace Exercise" : "Add Exercise"}
             </Text>
           </View>
@@ -796,7 +797,7 @@ export default function RoutineDetailScreen() {
               autoFocus
               style={{
                 flex: 1, paddingVertical: 12,
-                color: text, fontFamily: "Manrope", fontSize: 14,
+                color: text, fontFamily: "Sora", fontSize: 14,
               }}
             />
           </View>
@@ -818,18 +819,18 @@ export default function RoutineDetailScreen() {
               >
                 <View style={{
                   width: 36, height: 36, borderRadius: 18,
-                  backgroundColor: "rgba(200,232,76,0.1)",
+                  backgroundColor: inkA(0.1),
                   alignItems: "center", justifyContent: "center",
                 }}>
                   <Dumbbell size={16} color={LIME} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: text }}>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: text }}>
                     {item.name}
                   </Text>
                   {item.primaryMuscle && (
                     <Text style={{
-                      fontFamily: "Manrope", fontSize: 11, marginTop: 1,
+                      fontFamily: "Sora", fontSize: 11, marginTop: 1,
                       color: categoryColor(item.category),
                     }}>
                       {muscleLabel(item.primaryMuscle)}
@@ -842,7 +843,7 @@ export default function RoutineDetailScreen() {
             )}
             ListEmptyComponent={
               <View style={{ alignItems: "center", paddingVertical: 48 }}>
-                <Text style={{ fontFamily: "Manrope", fontSize: 13, color: muted }}>
+                <Text style={{ fontFamily: "Sora", fontSize: 13, color: muted }}>
                   {allExercises.length === 0 ? "Loading…" : "No exercises found"}
                 </Text>
               </View>

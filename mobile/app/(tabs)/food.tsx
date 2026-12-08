@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { BrowserMultiFormatReader } from "@zxing/browser";
 import {
   View, Text, ScrollView, Pressable, TextInput,
@@ -29,6 +30,7 @@ type ParsedMealItem = {
   sugarG?: number;
 };
 import Svg, { Circle } from "react-native-svg";
+import { C, inkA } from "@/lib/theme";
 
 const MEALS = ["breakfast", "lunch", "dinner", "snack"] as const;
 type MealType = typeof MEALS[number];
@@ -40,10 +42,10 @@ const MEAL_LABELS: Record<MealType, string> = {
   snack: "Snacks",
 };
 
-const LIME   = "#c8e84c";
-const BLUE   = "#9bd1ff";
-const PURPLE = "#d3a8ff";
-const DOT: object = { fontFamily: "Doto" };
+const LIME   = C.text;
+const BLUE   = C.text2;
+const PURPLE = C.muted;
+const DOT: object = { fontFamily: "Sora-SemiBold" };
 
 interface FoodItem {
   id: number;
@@ -142,15 +144,15 @@ function CalorieDonut({
   return (
     <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
       <Svg width={size} height={size} style={{ position: "absolute" }}>
-        <Circle cx={size/2} cy={size/2} r={r} stroke="#e0e0e0" strokeWidth={strokeWidth} fill="none" />
+        <Circle cx={size/2} cy={size/2} r={r} stroke={C.line} strokeWidth={strokeWidth} fill="none" />
         {pct > 0 && (
-          <Circle cx={size/2} cy={size/2} r={r} stroke="#0a0a0a" strokeWidth={strokeWidth} fill="none"
+          <Circle cx={size/2} cy={size/2} r={r} stroke={C.text} strokeWidth={strokeWidth} fill="none"
             strokeDasharray={`${dash} ${circ - dash}`} strokeLinecap="round"
             transform={`rotate(-90 ${size/2} ${size/2})`} />
         )}
       </Svg>
-      <Text style={{ ...(DOT as any), fontSize: 26, color: "#0a0a0a", lineHeight: 28 }}>{left.toLocaleString()}</Text>
-      <Text style={{ fontSize: 9, fontFamily: "Manrope-Bold", color: "#888888", letterSpacing: 0.8, marginTop: 2 }}>LEFT</Text>
+      <Text style={{ ...(DOT as any), fontSize: 26, color: C.text, lineHeight: 28 }}>{left.toLocaleString()}</Text>
+      <Text style={{ fontSize: 9, fontFamily: "Sora-SemiBold", color: C.muted, letterSpacing: 0.8, marginTop: 2 }}>LEFT</Text>
     </View>
   );
 }
@@ -171,7 +173,7 @@ function mealTotals(ingredients: MealIngredient[]) {
 // ── Main component ────────────────────────────────────────────────
 export default function FoodScreen() {
   const today = todayStr(); // recomputed on every render so date resets correctly at midnight
-  const { palette, isWhite } = useTheme();
+  const { palette } = useTheme();
   const qc = useQueryClient();
   const health = useHealth();
 
@@ -353,6 +355,16 @@ export default function FoodScreen() {
     resetAddModal();
     setShowAdd(true);
   }
+
+  // "+" → Log food opens the add form straight away, for the meal matching the time of day.
+  const { add } = useLocalSearchParams<{ add?: string }>();
+  const addRouter = useRouter();
+  useEffect(() => {
+    if (!add) return;
+    const h = new Date().getHours();
+    openAddForMeal(h < 11 ? "breakfast" : h < 15 ? "lunch" : h < 21 ? "dinner" : "snack");
+    addRouter.setParams({ add: "" });
+  }, [add]);
 
 
   // ── Add food modal view: "home" | "search" | "manual" | "barcode" | "describe" ──
@@ -1078,7 +1090,7 @@ export default function FoodScreen() {
   }
 
   const { card, cardBorder: border, text, muted, bg, accent, accentText } = palette;
-  const accentActive = accent === "#ffffff" ? "#0a0a0a" : accent;
+  const accentActive = C.text;
 
   const totals = foodLog.reduce(
     (acc, e) => ({
@@ -1112,7 +1124,7 @@ export default function FoodScreen() {
         {/* ── Header ── */}
         <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 20, paddingTop: 4 }}>
           <View>
-            <Text style={{ fontSize: 28, fontFamily: "Manrope-ExtraBold", color: text, letterSpacing: -0.5 }}>Food Log</Text>
+            <Text style={{ fontSize: 28, fontFamily: "Sora-Bold", color: text, letterSpacing: -0.5 }}>Food Log</Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}>
               <Pressable
                 onPress={() => setSelectedDate(d => shiftDateStr(d, -1))}
@@ -1121,7 +1133,7 @@ export default function FoodScreen() {
               >
                 <ChevronLeft size={16} color={muted} />
               </Pressable>
-              <Text style={{ fontSize: 13, fontFamily: "Manrope", color: muted }}>
+              <Text style={{ fontSize: 13, fontFamily: "Sora", color: muted }}>
                 {selectedDate === today ? "Today" : formatDate(selectedDate)}
               </Text>
               <Pressable
@@ -1138,26 +1150,26 @@ export default function FoodScreen() {
             onPress={() => openAddForMeal(activeMeal)}
             style={({ pressed }) => ({
               flexDirection: "row", alignItems: "center", gap: 6,
-              backgroundColor: "#ffffff", borderRadius: 22,
+              backgroundColor: C.text, borderRadius: 22,
               paddingHorizontal: 16, paddingVertical: 10,
               opacity: pressed ? 0.8 : 1, marginTop: 4,
             })}
           >
-            <Plus size={14} color="#0a0a0a" strokeWidth={2.5} />
-            <Text style={{ fontSize: 13, fontFamily: "Manrope-Bold", color: "#0a0a0a" }}>Add Food</Text>
+            <Plus size={14} color={C.bg} strokeWidth={2.5} />
+            <Text style={{ fontSize: 13, fontFamily: "Sora-SemiBold", color: C.bg }}>Add Food</Text>
           </Pressable>
         </View>
 
         {/* ── Summary card ── */}
-        <View style={{ backgroundColor: "#ffffff", borderRadius: 24, padding: 20, marginBottom: 16, flexDirection: "row", alignItems: "center", gap: 20 }}>
+        <View style={{ backgroundColor: C.card, borderRadius: 24, padding: 20, marginBottom: 16, flexDirection: "row", alignItems: "center", gap: 20 }}>
           <CalorieDonut eaten={Math.round(totals.calories)} goal={calGoal} />
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: "#888888", letterSpacing: 0.8, marginBottom: 4 }}>
+            <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: C.muted, letterSpacing: 0.8, marginBottom: 4 }}>
               EATEN · {selectedDate === today ? "TODAY" : formatDate(selectedDate).toUpperCase()}
             </Text>
             <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4, marginBottom: 14 }}>
-              <Text style={{ ...(DOT as any), fontSize: 26, color: "#0a0a0a", lineHeight: 28 }}>{Math.round(totals.calories)}</Text>
-              <Text style={{ fontSize: 12, fontFamily: "Manrope-Bold", color: "#888888" }}>/ {calGoal}</Text>
+              <Text style={{ ...(DOT as any), fontSize: 26, color: C.text, lineHeight: 28 }}>{Math.round(totals.calories)}</Text>
+              <Text style={{ fontSize: 12, fontFamily: "Sora-SemiBold", color: C.muted }}>/ {calGoal}</Text>
             </View>
             {([
               { label: "PROTEIN", share: sharePct(totals.protein * 4, curMacroCal), aim: sharePct(proteinGoal * 4, tgtMacroCal), color: LIME,   val: Math.round(totals.protein), goal: proteinGoal },
@@ -1168,19 +1180,19 @@ export default function FoodScreen() {
               return (
                 <View key={m.label} style={{ marginBottom: 8 }}>
                   <View style={{ flexDirection: "row", alignItems: "baseline", gap: 3, marginBottom: 3 }}>
-                    <Text style={{ fontSize: 9, fontFamily: "Manrope-Bold", color: "#888888", letterSpacing: 0.6 }}>{m.label}</Text>
-                    <Text style={{ fontSize: 11, fontFamily: "Manrope-Bold", color: "#0a0a0a" }}>{m.share}%</Text>
-                    <Text style={{ fontSize: 9, fontFamily: "Manrope-Bold", color: "#888888" }}>aim {m.aim}%</Text>
+                    <Text style={{ fontSize: 9, fontFamily: "Sora-SemiBold", color: C.muted, letterSpacing: 0.6 }}>{m.label}</Text>
+                    <Text style={{ fontSize: 11, fontFamily: "Sora-SemiBold", color: C.text }}>{m.share}%</Text>
+                    <Text style={{ fontSize: 9, fontFamily: "Sora-SemiBold", color: C.muted }}>aim {m.aim}%</Text>
                     {m.val != null && (
-                      <Text style={{ fontSize: 9, fontFamily: "Manrope-Bold", color: hit ? "#3a9e3a" : "#888888", marginLeft: "auto" }}>
+                      <Text style={{ fontSize: 9, fontFamily: "Sora-SemiBold", color: hit ? C.text : C.muted, marginLeft: "auto" }}>
                         {m.val}/{m.goal}g{hit ? " ✓" : ""}
                       </Text>
                     )}
                   </View>
-                  <View style={{ height: 3, backgroundColor: "#e0e0e0", borderRadius: 2, overflow: "hidden", position: "relative" }}>
+                  <View style={{ height: 3, backgroundColor: C.line, borderRadius: 2, overflow: "hidden", position: "relative" }}>
                     <View style={{ width: `${Math.min(m.share, 100)}%` as any, height: "100%", backgroundColor: m.color, borderRadius: 2 }} />
                     {m.aim > 0 && (
-                      <View style={{ position: "absolute", left: `${Math.min(m.aim, 100)}%` as any, top: 0, bottom: 0, width: 2, backgroundColor: "#0a0a0a", opacity: 0.5 }} />
+                      <View style={{ position: "absolute", left: `${Math.min(m.aim, 100)}%` as any, top: 0, bottom: 0, width: 2, backgroundColor: C.text, opacity: 0.5 }} />
                     )}
                   </View>
                 </View>
@@ -1197,10 +1209,10 @@ export default function FoodScreen() {
               onPress={() => setTab(t)}
               style={{
                 flex: 1, paddingVertical: 9, borderRadius: 12, alignItems: "center",
-                backgroundColor: tab === t ? "#ffffff" : "transparent",
+                backgroundColor: tab === t ? C.text : "transparent",
               }}
             >
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: tab === t ? "#0a0a0a" : muted }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: tab === t ? C.bg : muted }}>
                 {t === "log" ? (selectedDate === today ? "Today's Log" : `${formatDate(selectedDate)} Log`) : "Saved Meals"}
               </Text>
             </Pressable>
@@ -1218,8 +1230,8 @@ export default function FoodScreen() {
                 style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 18, paddingVertical: 18, opacity: pressed ? 0.7 : 1 })}
               >
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                  <Text style={{ fontSize: 16, fontFamily: "Manrope-Bold", color: text }}>{MEAL_LABELS[meal]}</Text>
-                  <Text style={{ fontSize: 13, fontFamily: "Manrope", color: muted }}>{mealCals > 0 ? `${mealCals} Kcal` : "0 Kcal"}</Text>
+                  <Text style={{ fontSize: 16, fontFamily: "Sora-SemiBold", color: text }}>{MEAL_LABELS[meal]}</Text>
+                  <Text style={{ fontSize: 13, fontFamily: "Sora", color: muted }}>{mealCals > 0 ? `${mealCals} Kcal` : "0 Kcal"}</Text>
                 </View>
                 <Plus size={18} color={muted} strokeWidth={2} />
               </Pressable>
@@ -1233,12 +1245,12 @@ export default function FoodScreen() {
                     <View key={`group-${row.groupId}-${rowIdx}`} style={{ borderTopWidth: 1, borderTopColor: border }}>
                       {/* Group header — name + combined macros */}
                       <View style={{ paddingHorizontal: 18, paddingVertical: 10 }}>
-                        <Text style={{ fontSize: 13, fontFamily: "Manrope-Bold", color: text }}>{row.groupName}</Text>
+                        <Text style={{ fontSize: 13, fontFamily: "Sora-SemiBold", color: text }}>{row.groupName}</Text>
                         <View style={{ flexDirection: "row", gap: 8, marginTop: 2 }}>
-                          <Text style={{ fontSize: 11, fontFamily: "Manrope-Bold", color: muted }}>{gCals} kcal</Text>
-                          <Text style={{ fontSize: 11, fontFamily: "Manrope", color: LIME }}>P {gProtein}g</Text>
-                          <Text style={{ fontSize: 11, fontFamily: "Manrope", color: BLUE }}>C {gCarbs}g</Text>
-                          <Text style={{ fontSize: 11, fontFamily: "Manrope", color: PURPLE }}>F {gFat}g</Text>
+                          <Text style={{ fontSize: 11, fontFamily: "Sora-SemiBold", color: muted }}>{gCals} kcal</Text>
+                          <Text style={{ fontSize: 11, fontFamily: "Sora", color: LIME }}>P {gProtein}g</Text>
+                          <Text style={{ fontSize: 11, fontFamily: "Sora", color: BLUE }}>C {gCarbs}g</Text>
+                          <Text style={{ fontSize: 11, fontFamily: "Sora", color: PURPLE }}>F {gFat}g</Text>
                         </View>
                       </View>
                       {/* Individual ingredient lines — tap to adjust serving amount */}
@@ -1249,8 +1261,8 @@ export default function FoodScreen() {
                           style={({ pressed }) => ({ paddingHorizontal: 18, paddingVertical: 6, flexDirection: "row", alignItems: "center", borderTopWidth: 1, borderTopColor: `${border}88`, opacity: pressed ? 0.6 : 1 })}
                         >
                           <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: muted, marginRight: 10, opacity: 0.4 }} />
-                          <Text numberOfLines={1} style={{ flex: 1, fontSize: 12, fontFamily: "Manrope", color: muted }}>{e.foodName}</Text>
-                          <Text style={{ fontSize: 11, fontFamily: "Manrope", color: muted }}>{Math.round(e.caloriesActual)} kcal</Text>
+                          <Text numberOfLines={1} style={{ flex: 1, fontSize: 12, fontFamily: "Sora", color: muted }}>{e.foodName}</Text>
+                          <Text style={{ fontSize: 11, fontFamily: "Sora", color: muted }}>{Math.round(e.caloriesActual)} kcal</Text>
                         </Pressable>
                       ))}
                       {/* Full-width Remove button at the bottom */}
@@ -1262,7 +1274,7 @@ export default function FoodScreen() {
                           opacity: pressed ? 0.5 : 1,
                         })}
                       >
-                        <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: "#ef4444" }}>Remove from Log</Text>
+                        <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: C.danger }}>Remove from Log</Text>
                       </Pressable>
                     </View>
                   );
@@ -1282,20 +1294,20 @@ export default function FoodScreen() {
                   >
                     <View style={{ flex: 1, marginRight: 8 }}>
                       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                        <Text numberOfLines={1} style={{ fontSize: 13, fontFamily: "Manrope-SemiBold", color: text, flex: 1, marginRight: 6 }}>
+                        <Text numberOfLines={1} style={{ fontSize: 13, fontFamily: "Sora-Medium", color: text, flex: 1, marginRight: 6 }}>
                           {entry.foodName ?? entry.foodItem?.name ?? `Food #${entry.foodItemId}`}
                         </Text>
                         {entry.loggedAt ? (
-                          <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: muted, flexShrink: 0 }}>
+                          <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: muted, flexShrink: 0 }}>
                             {fmtTime(entry.loggedAt)}
                           </Text>
                         ) : null}
                       </View>
                       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 3 }}>
-                        <Text style={{ fontSize: 11, fontFamily: "Manrope-Bold", color: muted }}>{entry.caloriesActual} kcal</Text>
-                        <Text style={{ fontSize: 11, fontFamily: "Manrope", color: LIME }}>P {Math.round(entry.proteinActual)}g</Text>
-                        <Text style={{ fontSize: 11, fontFamily: "Manrope", color: BLUE }}>C {Math.round(entry.carbsActual)}g</Text>
-                        <Text style={{ fontSize: 11, fontFamily: "Manrope", color: PURPLE }}>F {Math.round(entry.fatActual)}g</Text>
+                        <Text style={{ fontSize: 11, fontFamily: "Sora-SemiBold", color: muted }}>{entry.caloriesActual} kcal</Text>
+                        <Text style={{ fontSize: 11, fontFamily: "Sora", color: LIME }}>P {Math.round(entry.proteinActual)}g</Text>
+                        <Text style={{ fontSize: 11, fontFamily: "Sora", color: BLUE }}>C {Math.round(entry.carbsActual)}g</Text>
+                        <Text style={{ fontSize: 11, fontFamily: "Sora", color: PURPLE }}>F {Math.round(entry.fatActual)}g</Text>
                       </View>
                     </View>
                     <Pressable onPress={() => deleteEntry.mutate(entry.id)} hitSlop={8} style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1, padding: 4 })}>
@@ -1321,14 +1333,14 @@ export default function FoodScreen() {
               })}
             >
               <Plus size={16} color={muted} />
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: muted }}>Create New Meal</Text>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: muted }}>Create New Meal</Text>
             </Pressable>
 
             {savedMeals.length === 0 && (
               <View style={{ alignItems: "center", paddingVertical: 32 }}>
                 <UtensilsCrossed size={32} color={muted} />
-                <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 14, color: muted, marginTop: 12 }}>No saved meals yet</Text>
-                <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted, marginTop: 4, textAlign: "center" }}>
+                <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: muted, marginTop: 12 }}>No saved meals yet</Text>
+                <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, marginTop: 4, textAlign: "center" }}>
                   Save frequently eaten combos{"\n"}for one-tap logging
                 </Text>
               </View>
@@ -1342,9 +1354,9 @@ export default function FoodScreen() {
                   <View style={{ paddingHorizontal: 18, paddingTop: 16, paddingBottom: 12 }}>
                     <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" }}>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 15, fontFamily: "Manrope-Bold", color: text }}>{meal.name}</Text>
+                        <Text style={{ fontSize: 15, fontFamily: "Sora-SemiBold", color: text }}>{meal.name}</Text>
                         {meal.description ? (
-                          <Text style={{ fontSize: 12, fontFamily: "Manrope", color: muted, marginTop: 2 }}>{meal.description}</Text>
+                          <Text style={{ fontSize: 12, fontFamily: "Sora", color: muted, marginTop: 2 }}>{meal.description}</Text>
                         ) : null}
                       </View>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
@@ -1369,7 +1381,7 @@ export default function FoodScreen() {
                     <View style={{ flexDirection: "row", gap: 12, marginTop: 10 }}>
                       <View style={{ flex: 1, backgroundColor: bg, borderRadius: 10, padding: 8, alignItems: "center" }}>
                         <Text style={{ ...(DOT as any), fontSize: 16, color: text }}>{Math.round(t.calories)}</Text>
-                        <Text style={{ fontFamily: "Manrope-Bold", fontSize: 9, color: muted, marginTop: 2 }}>KCAL</Text>
+                        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 9, color: muted, marginTop: 2 }}>KCAL</Text>
                       </View>
                       {([
                         { label: "P", val: Math.round(t.protein),  color: LIME   },
@@ -1378,7 +1390,7 @@ export default function FoodScreen() {
                       ]).map(m => (
                         <View key={m.label} style={{ flex: 1, backgroundColor: bg, borderRadius: 10, padding: 8, alignItems: "center" }}>
                           <Text style={{ ...(DOT as any), fontSize: 16, color: m.color }}>{m.val}</Text>
-                          <Text style={{ fontFamily: "Manrope-Bold", fontSize: 9, color: muted, marginTop: 2 }}>{m.label} (g)</Text>
+                          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 9, color: muted, marginTop: 2 }}>{m.label} (g)</Text>
                         </View>
                       ))}
                     </View>
@@ -1388,8 +1400,8 @@ export default function FoodScreen() {
                   {meal.ingredients.map((ing, idx) => (
                     <View key={ing.id} style={{ borderTopWidth: 1, borderTopColor: border, paddingHorizontal: 18, paddingVertical: 10, flexDirection: "row", alignItems: "center" }}>
                       <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: muted, marginRight: 10, opacity: 0.5 }} />
-                      <Text style={{ flex: 1, fontSize: 12, fontFamily: "Manrope-SemiBold", color: text }}>{ing.foodName}</Text>
-                      <Text style={{ fontSize: 11, fontFamily: "Manrope", color: muted }}>{ing.servings}× · {Math.round(ing.caloriesActual)} kcal</Text>
+                      <Text style={{ flex: 1, fontSize: 12, fontFamily: "Sora-Medium", color: text }}>{ing.foodName}</Text>
+                      <Text style={{ fontSize: 11, fontFamily: "Sora", color: muted }}>{ing.servings}× · {Math.round(ing.caloriesActual)} kcal</Text>
                     </View>
                   ))}
 
@@ -1406,7 +1418,7 @@ export default function FoodScreen() {
                           opacity: pressed || logMeal.isPending ? 0.6 : 1,
                         })}
                       >
-                        <Text style={{ fontFamily: "Manrope-Bold", fontSize: 11, color: "#ffffff" }}>
+                        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: C.text }}>
                           {MEAL_LABELS[m]}
                         </Text>
                       </Pressable>
@@ -1471,8 +1483,8 @@ export default function FoodScreen() {
               {/* Header */}
               <View style={{ padding: 16, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", borderBottomWidth: 1, borderBottomColor: border }}>
                 <View style={{ flex: 1, marginRight: 12 }}>
-                  <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 18, color: text }} numberOfLines={2}>{name}</Text>
-                  {brand ? <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted, marginTop: 2 }}>{brand}</Text> : null}
+                  <Text style={{ fontFamily: "Sora-Bold", fontSize: 18, color: text }} numberOfLines={2}>{name}</Text>
+                  {brand ? <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, marginTop: 2 }}>{brand}</Text> : null}
                 </View>
                 <Pressable onPress={() => { setDetailEntry(null); setDetailItem(null); }} hitSlop={8}>
                   <X size={22} color={text} />
@@ -1499,9 +1511,9 @@ export default function FoodScreen() {
                       onChangeText={setEditServings}
                       onBlur={() => { if (!parseFloat(editServings)) setEditServings(String(e.servings)); }}
                       keyboardType="decimal-pad"
-                      style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: text, minWidth: 36, textAlign: "center", paddingVertical: 4 }}
+                      style={{ fontFamily: "Sora-Medium", fontSize: 13, color: text, minWidth: 36, textAlign: "center", paddingVertical: 4 }}
                     />
-                    <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: muted }}>
+                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: muted }}>
                       {svNum === 1 ? "serving" : "servings"}
                       {/* Only append "<grams><unit>" when servingUnit is actually a short
                           weight/volume unit — many cached items store a full description
@@ -1535,9 +1547,9 @@ export default function FoodScreen() {
                     })}
                   >
                     {updateEntry.isPending ? (
-                      <ActivityIndicator size="small" color={isWhite ? "#fff" : palette.accentText} />
+                      <ActivityIndicator size="small" color={palette.accentText} />
                     ) : (
-                      <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: isWhite ? "#fff" : palette.accentText }}>
+                      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: palette.accentText }}>
                         Update Serving Amount
                       </Text>
                     )}
@@ -1546,9 +1558,9 @@ export default function FoodScreen() {
 
                 {/* Calories hero */}
                 <View style={{ backgroundColor: card, borderRadius: 20, borderWidth: 1, borderColor: border, padding: 20, alignItems: "center", marginBottom: 12 }}>
-                  <Text style={{ fontFamily: "Manrope-Bold", fontSize: 11, color: muted, letterSpacing: 0.8, marginBottom: 4 }}>CALORIES</Text>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: muted, letterSpacing: 0.8, marginBottom: 4 }}>CALORIES</Text>
                   <Text style={{ ...(DOT as any), fontSize: 52, color: text, lineHeight: 56 }}>{totalCal}</Text>
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: muted, marginTop: 4 }}>kcal</Text>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: muted, marginTop: 4 }}>kcal</Text>
                 </View>
 
                 {/* Macro cards */}
@@ -1559,16 +1571,16 @@ export default function FoodScreen() {
                 ] as const).map(m => (
                   <View key={m.label} style={{ backgroundColor: card, borderRadius: 16, borderWidth: 1, borderColor: border, padding: 16, marginBottom: 8 }}>
                     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                      <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: text }}>{m.label}</Text>
+                      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: text }}>{m.label}</Text>
                       <View style={{ flexDirection: "row", alignItems: "baseline", gap: 3 }}>
                         <Text style={{ ...(DOT as any), fontSize: 22, color: m.color, lineHeight: 26 }}>{m.val}</Text>
-                        <Text style={{ fontFamily: "Manrope-Bold", fontSize: 11, color: muted }}>g</Text>
+                        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: muted }}>g</Text>
                       </View>
                     </View>
-                    <View style={{ height: 5, backgroundColor: "rgba(255,255,255,0.08)", borderRadius: 3, overflow: "hidden" }}>
+                    <View style={{ height: 5, backgroundColor: inkA(0.08), borderRadius: 3, overflow: "hidden" }}>
                       <View style={{ width: `${Math.round(m.calPct * 100)}%` as any, height: "100%", backgroundColor: m.color, borderRadius: 3 }} />
                     </View>
-                    <Text style={{ fontFamily: "Manrope", fontSize: 11, color: muted, marginTop: 5 }}>
+                    <Text style={{ fontFamily: "Sora", fontSize: 11, color: muted, marginTop: 5 }}>
                       {Math.round(m.calPct * 100)}% of calories  ·  {m.kcal} kcal
                     </Text>
                   </View>
@@ -1576,30 +1588,30 @@ export default function FoodScreen() {
 
                 {/* Additional nutrients */}
                 <View style={{ backgroundColor: card, borderRadius: 16, borderWidth: 1, borderColor: border, padding: 16, marginBottom: 8 }}>
-                  <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: text, marginBottom: 4 }}>Nutrition Details</Text>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: text, marginBottom: 4 }}>Nutrition Details</Text>
                   {([
                     // Fats
-                    { label: "Saturated Fat",  val: saturatedFatG != null ? `${saturatedFatG}g`  : null, color: "#f97316" },
-                    { label: "Trans Fat",      val: transFatG     != null ? `${transFatG}g`      : null, color: "#ef4444" },
+                    { label: "Saturated Fat",  val: saturatedFatG != null ? `${saturatedFatG}g`  : null, color: C.text },
+                    { label: "Trans Fat",      val: transFatG     != null ? `${transFatG}g`      : null, color: C.danger },
                     // Cholesterol & sodium
-                    { label: "Cholesterol",    val: cholesterolMg != null ? `${cholesterolMg}mg` : null, color: "#fbbf24" },
-                    { label: "Sodium",         val: sodiumMg      != null ? `${sodiumMg}mg`      : null, color: "#94a3b8" },
+                    { label: "Cholesterol",    val: cholesterolMg != null ? `${cholesterolMg}mg` : null, color: C.text },
+                    { label: "Sodium",         val: sodiumMg      != null ? `${sodiumMg}mg`      : null, color: C.text2 },
                     // Carbs breakdown
-                    { label: "Dietary Fiber",  val: fiberG        != null ? `${fiberG}g`         : null, color: "#4ade80" },
-                    { label: "Total Sugars",   val: sugarG        != null ? `${sugarG}g`         : null, color: "#fb923c" },
+                    { label: "Dietary Fiber",  val: fiberG        != null ? `${fiberG}g`         : null, color: C.text },
+                    { label: "Total Sugars",   val: sugarG        != null ? `${sugarG}g`         : null, color: C.text },
                     // Minerals
-                    { label: "Potassium",      val: potassiumMg   != null ? `${potassiumMg}mg`   : null, color: "#a78bfa" },
-                    { label: "Calcium",        val: calciumMg     != null ? `${calciumMg}mg`     : null, color: "#67e8f9" },
-                    { label: "Iron",           val: ironMg        != null ? `${ironMg}mg`        : null, color: "#f87171" },
+                    { label: "Potassium",      val: potassiumMg   != null ? `${potassiumMg}mg`   : null, color: C.text },
+                    { label: "Calcium",        val: calciumMg     != null ? `${calciumMg}mg`     : null, color: C.text },
+                    { label: "Iron",           val: ironMg        != null ? `${ironMg}mg`        : null, color: C.danger },
                     // Vitamins
-                    { label: "Vitamin D",      val: vitaminDMcg   != null ? `${vitaminDMcg}µg`   : null, color: "#fde68a" },
-                    { label: "Vitamin C",      val: vitaminCMg    != null ? `${vitaminCMg}mg`    : null, color: "#86efac" },
+                    { label: "Vitamin D",      val: vitaminDMcg   != null ? `${vitaminDMcg}µg`   : null, color: C.text },
+                    { label: "Vitamin C",      val: vitaminCMg    != null ? `${vitaminCMg}mg`    : null, color: C.text },
                   ] as { label: string; val: string | null; color: string }[])
                     .filter(row => row.val != null) // only show fields we actually have data for
                     .map((row) => (
                       <View key={row.label} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 8, borderTopWidth: 1, borderTopColor: border }}>
-                        <Text style={{ fontFamily: "Manrope", fontSize: 13, color: muted }}>{row.label}</Text>
-                        <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: row.color }}>
+                        <Text style={{ fontFamily: "Sora", fontSize: 13, color: muted }}>{row.label}</Text>
+                        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: row.color }}>
                           {row.val}
                         </Text>
                       </View>
@@ -1609,7 +1621,7 @@ export default function FoodScreen() {
                   {[saturatedFatG, transFatG, cholesterolMg, sodiumMg, fiberG, sugarG,
                     potassiumMg, calciumMg, ironMg, vitaminDMcg, vitaminCMg].every(v => v == null) && (
                     <View style={{ paddingVertical: 8, borderTopWidth: 1, borderTopColor: border, alignItems: "center" }}>
-                      <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted }}>No additional data available</Text>
+                      <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted }}>No additional data available</Text>
                     </View>
                   )}
                 </View>
@@ -1633,7 +1645,7 @@ export default function FoodScreen() {
                     backgroundColor: "rgba(239,68,68,0.1)", opacity: pressed ? 0.7 : 1,
                   })}
                 >
-                  <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: "#ef4444" }}>Remove from Log</Text>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.danger }}>Remove from Log</Text>
                 </Pressable>
               </ScrollView>
             </View>
@@ -1650,23 +1662,23 @@ export default function FoodScreen() {
             {mealPickerPage === "item" ? (
               <Pressable onPress={() => { setMealPickerItem(null); setMealPickerServings("1"); setMealPickerPage("search"); }} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <ChevronDown size={16} color={muted} style={{ transform: [{ rotate: "90deg" }] }} />
-                <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 14, color: muted }}>Back</Text>
+                <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: muted }}>Back</Text>
               </Pressable>
             ) : mealPickerPage === "barcode" ? (
               <Pressable onPress={() => { setMealPickerBarcodeError(""); setMealPickerBarcodeManualCode(""); setMealPickerPage("search"); }} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <ChevronDown size={16} color={muted} style={{ transform: [{ rotate: "90deg" }] }} />
-                <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 14, color: muted }}>Back</Text>
+                <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: muted }}>Back</Text>
               </Pressable>
             ) : mealPickerPage === "search" ? (
-              <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 18, color: text }}>Add Ingredients</Text>
+              <Text style={{ fontFamily: "Sora-Bold", fontSize: 18, color: text }}>Add Ingredients</Text>
             ) : (
-              <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 18, color: text }}>
+              <Text style={{ fontFamily: "Sora-Bold", fontSize: 18, color: text }}>
                 {editingMeal ? "Edit Meal" : "New Saved Meal"}
               </Text>
             )}
             {mealPickerPage === "search" ? (
               <Pressable onPress={closeMealPicker} style={{ paddingHorizontal: 14, paddingVertical: 6, backgroundColor: accentActive, borderRadius: 20 }}>
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: isWhite ? "#fff" : palette.accentText }}>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: palette.accentText }}>
                   Done{newMealIngredients.length > 0 ? ` (${newMealIngredients.length})` : ""}
                 </Text>
               </Pressable>
@@ -1680,26 +1692,26 @@ export default function FoodScreen() {
           {/* ── PAGE: Meal form ── */}
           {!mealPickerPage && (
             <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-              <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: muted, letterSpacing: 0.8, marginBottom: 6 }}>MEAL NAME</Text>
+              <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: muted, letterSpacing: 0.8, marginBottom: 6 }}>MEAL NAME</Text>
               <TextInput
                 value={newMealName}
                 onChangeText={setNewMealName}
                 placeholder="e.g. My usual breakfast"
                 placeholderTextColor={muted}
-                style={{ backgroundColor: card, borderRadius: 12, padding: 13, borderWidth: 1, borderColor: border, fontFamily: "Manrope-SemiBold", fontSize: 14, color: text, marginBottom: 14 }}
+                style={{ backgroundColor: card, borderRadius: 12, padding: 13, borderWidth: 1, borderColor: border, fontFamily: "Sora-Medium", fontSize: 14, color: text, marginBottom: 14 }}
               />
 
-              <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: muted, letterSpacing: 0.8, marginBottom: 6 }}>DESCRIPTION (OPTIONAL)</Text>
+              <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: muted, letterSpacing: 0.8, marginBottom: 6 }}>DESCRIPTION (OPTIONAL)</Text>
               <TextInput
                 value={newMealDesc}
                 onChangeText={setNewMealDesc}
                 placeholder="e.g. Chicken & rice meal prep"
                 placeholderTextColor={muted}
-                style={{ backgroundColor: card, borderRadius: 12, padding: 13, borderWidth: 1, borderColor: border, fontFamily: "Manrope-SemiBold", fontSize: 14, color: text, marginBottom: 20 }}
+                style={{ backgroundColor: card, borderRadius: 12, padding: 13, borderWidth: 1, borderColor: border, fontFamily: "Sora-Medium", fontSize: 14, color: text, marginBottom: 20 }}
               />
 
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-                <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: muted, letterSpacing: 0.8 }}>
+                <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: muted, letterSpacing: 0.8 }}>
                   INGREDIENTS ({newMealIngredients.length})
                 </Text>
                 <Pressable
@@ -1707,15 +1719,15 @@ export default function FoodScreen() {
                   style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 4, opacity: pressed ? 0.7 : 1 })}
                 >
                   <Plus size={14} color={text} />
-                  <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: text }}>Add Food</Text>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: text }}>Add Food</Text>
                 </Pressable>
               </View>
 
               {newMealIngredients.map((ing, i) => (
                 <View key={i} style={{ backgroundColor: card, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: border, marginBottom: 8, flexDirection: "row", alignItems: "center" }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: text }}>{ing.foodItem.name}</Text>
-                    <Text style={{ fontFamily: "Manrope", fontSize: 11, color: muted, marginTop: 2 }}>
+                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: text }}>{ing.foodItem.name}</Text>
+                    <Text style={{ fontFamily: "Sora", fontSize: 11, color: muted, marginTop: 2 }}>
                       {ing.servings}× · {Math.round(ing.foodItem.calories * ing.servings)} kcal
                     </Text>
                   </View>
@@ -1733,7 +1745,7 @@ export default function FoodScreen() {
                   paddingVertical: 20, alignItems: "center", marginBottom: 16, opacity: pressed ? 0.7 : 1,
                 })}
               >
-                <Text style={{ fontFamily: "Manrope", fontSize: 13, color: muted }}>
+                <Text style={{ fontFamily: "Sora", fontSize: 13, color: muted }}>
                   {newMealIngredients.length === 0 ? "Tap to add ingredients" : "+ Add another ingredient"}
                 </Text>
               </Pressable>
@@ -1758,7 +1770,7 @@ export default function FoodScreen() {
                     ].map(m => (
                       <View key={m.label} style={{ alignItems: "center" }}>
                         <Text style={{ ...(DOT as any), fontSize: 18, color: m.color }}>{m.val}</Text>
-                        <Text style={{ fontFamily: "Manrope-Bold", fontSize: 9, color: muted, marginTop: 2 }}>{m.label}</Text>
+                        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 9, color: muted, marginTop: 2 }}>{m.label}</Text>
                       </View>
                     ))}
                   </View>
@@ -1773,7 +1785,7 @@ export default function FoodScreen() {
                   opacity: (pressed || createMeal.isPending || updateMeal.isPending || !newMealName.trim() || newMealIngredients.length === 0) ? 0.6 : 1,
                 })}
               >
-                <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 15, color: isWhite ? "#fff" : palette.accentText }}>
+                <Text style={{ fontFamily: "Sora-Bold", fontSize: 15, color: palette.accentText }}>
                   {(createMeal.isPending || updateMeal.isPending)
                     ? "Saving…"
                     : editingMeal ? "Update Meal" : "Save Meal"}
@@ -1793,7 +1805,7 @@ export default function FoodScreen() {
                   style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: card, borderRadius: 14, borderWidth: 1, borderColor: border, paddingVertical: 14, opacity: pressed ? 0.7 : 1 })}
                 >
                   <ScanLine size={18} color={text} />
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: text }}>Scan Barcode</Text>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: text }}>Scan Barcode</Text>
                 </Pressable>
                 <Pressable
                   onPress={mealOpenScanLabel}
@@ -1804,13 +1816,13 @@ export default function FoodScreen() {
                     ? <ActivityIndicator size="small" color={muted} />
                     : <Camera size={18} color={text} />
                   }
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: text }}>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: text }}>
                     {mealPickerScanLabelLoading ? "Reading…" : "Scan Label"}
                   </Text>
                 </Pressable>
               </View>
               {mealPickerScanLabelError ? (
-                <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: "#ef4444", marginBottom: 10 }}>{mealPickerScanLabelError}</Text>
+                <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: C.danger, marginBottom: 10 }}>{mealPickerScanLabelError}</Text>
               ) : null}
 
               {/* Search bar */}
@@ -1826,7 +1838,7 @@ export default function FoodScreen() {
                   placeholderTextColor={muted}
                   returnKeyType="search"
                   autoFocus
-                  style={{ flex: 1, color: text, fontFamily: "Manrope", fontSize: 15, padding: 0 }}
+                  style={{ flex: 1, color: text, fontFamily: "Sora", fontSize: 15, padding: 0 }}
                 />
                 {mealPickerQuery.length > 0 && (
                   <Pressable onPress={() => { setMealPickerQuery(""); setMealPickerResults([]); }} hitSlop={8}>
@@ -1836,22 +1848,22 @@ export default function FoodScreen() {
               </View>
 
               {mealPickerQuery.length >= 2 && mealPickerResults.length === 0 && !mealPickerSearching && (
-                <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted, textAlign: "center", marginTop: 10 }}>No results found</Text>
+                <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, textAlign: "center", marginTop: 10 }}>No results found</Text>
               )}
 
               {/* Recently used foods — shown when search box is empty */}
               {mealPickerQuery.length === 0 && recentFoods.length > 0 && (
                 <>
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 11, color: muted, letterSpacing: 0.8, marginBottom: 8 }}>RECENTLY USED</Text>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: muted, letterSpacing: 0.8, marginBottom: 8 }}>RECENTLY USED</Text>
                   {recentFoods.map(item => (
                     <Pressable
                       key={item.id}
                       onPress={() => { setMealPickerItem(item); setMealPickerPage("item"); }}
                       style={({ pressed }) => ({ backgroundColor: card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: border, marginBottom: 8, opacity: pressed ? 0.7 : 1 })}
                     >
-                      {item.brand && <Text style={{ fontFamily: "Manrope-Bold", fontSize: 10, color: "#aaaaaa", letterSpacing: 0.6, marginBottom: 2 }}>{item.brand.toUpperCase()}</Text>}
-                      <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 14, color: text }}>{item.name}</Text>
-                      <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted, marginTop: 2 }}>{item.calories} kcal · P {item.proteinG}g · C {item.carbsG}g · F {item.fatG}g</Text>
+                      {item.brand && <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, color: C.text2, letterSpacing: 0.6, marginBottom: 2 }}>{item.brand.toUpperCase()}</Text>}
+                      <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: text }}>{item.name}</Text>
+                      <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, marginTop: 2 }}>{item.calories} kcal · P {item.proteinG}g · C {item.carbsG}g · F {item.fatG}g</Text>
                     </Pressable>
                   ))}
                 </>
@@ -1863,9 +1875,9 @@ export default function FoodScreen() {
                   onPress={() => { setMealPickerItem(item); setMealPickerPage("item"); }}
                   style={({ pressed }) => ({ backgroundColor: card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: border, marginBottom: 8, opacity: pressed ? 0.7 : 1 })}
                 >
-                  {item.brand && <Text style={{ fontFamily: "Manrope-Bold", fontSize: 10, color: "#aaaaaa", letterSpacing: 0.6, marginBottom: 2 }}>{item.brand.toUpperCase()}</Text>}
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 14, color: text }}>{item.name}</Text>
-                  <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted, marginTop: 2 }}>{item.calories} kcal · P {item.proteinG}g · C {item.carbsG}g · F {item.fatG}g</Text>
+                  {item.brand && <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, color: C.text2, letterSpacing: 0.6, marginBottom: 2 }}>{item.brand.toUpperCase()}</Text>}
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: text }}>{item.name}</Text>
+                  <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, marginTop: 2 }}>{item.calories} kcal · P {item.proteinG}g · C {item.carbsG}g · F {item.fatG}g</Text>
                 </Pressable>
               ))}
             </ScrollView>
@@ -1877,7 +1889,7 @@ export default function FoodScreen() {
               {mealPickerBarcodeLoading ? (
                 <View style={{ alignItems: "center", paddingVertical: 48 }}>
                   <ActivityIndicator size="large" color={accentActive} />
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 14, color: muted, marginTop: 14 }}>Looking up product…</Text>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: muted, marginTop: 14 }}>Looking up product…</Text>
                 </View>
               ) : (
                 <>
@@ -1889,22 +1901,22 @@ export default function FoodScreen() {
                       gap: 10, marginBottom: 10, opacity: pressed ? 0.8 : 1,
                     })}
                   >
-                    <ScanLine size={22} color={isWhite ? "#fff" : palette.accentText} />
-                    <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 15, color: isWhite ? "#fff" : palette.accentText }}>
+                    <ScanLine size={22} color={palette.accentText} />
+                    <Text style={{ fontFamily: "Sora-Bold", fontSize: 15, color: palette.accentText }}>
                       Take Photo of Barcode
                     </Text>
                   </Pressable>
-                  <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted, textAlign: "center", marginBottom: 24 }}>
+                  <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, textAlign: "center", marginBottom: 24 }}>
                     Point your camera at the barcode on the product
                   </Text>
                   {mealPickerBarcodeError ? (
-                    <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: "#ef4444", textAlign: "center", marginBottom: 16 }}>
+                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: C.danger, textAlign: "center", marginBottom: 16 }}>
                       {mealPickerBarcodeError}
                     </Text>
                   ) : null}
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 16 }}>
                     <View style={{ flex: 1, height: 1, backgroundColor: border }} />
-                    <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 11, color: muted, letterSpacing: 1 }}>OR ENTER CODE</Text>
+                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: muted, letterSpacing: 1 }}>OR ENTER CODE</Text>
                     <View style={{ flex: 1, height: 1, backgroundColor: border }} />
                   </View>
                   <View style={{ flexDirection: "row", gap: 10 }}>
@@ -1916,7 +1928,7 @@ export default function FoodScreen() {
                       keyboardType="number-pad"
                       returnKeyType="search"
                       onSubmitEditing={() => mealLookupBarcodeCode(mealPickerBarcodeManualCode)}
-                      style={{ flex: 1, backgroundColor: card, borderRadius: 12, padding: 13, borderWidth: 1, borderColor: border, fontFamily: "Manrope-SemiBold", fontSize: 15, color: text }}
+                      style={{ flex: 1, backgroundColor: card, borderRadius: 12, padding: 13, borderWidth: 1, borderColor: border, fontFamily: "Sora-Medium", fontSize: 15, color: text }}
                     />
                     <Pressable
                       onPress={() => mealLookupBarcodeCode(mealPickerBarcodeManualCode)}
@@ -1927,7 +1939,7 @@ export default function FoodScreen() {
                         opacity: (!mealPickerBarcodeManualCode.trim() || pressed) ? 0.4 : 1,
                       })}
                     >
-                      <Search size={20} color={isWhite ? "#fff" : palette.accentText} />
+                      <Search size={20} color={palette.accentText} />
                     </Pressable>
                   </View>
                 </>
@@ -1939,19 +1951,19 @@ export default function FoodScreen() {
           {mealPickerPage === "item" && mealPickerItem && (
             <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
               <View style={{ backgroundColor: card, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: border, marginBottom: 20 }}>
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 16, color: text }}>{mealPickerItem.name}</Text>
-                {mealPickerItem.brand && <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted }}>{mealPickerItem.brand}</Text>}
-                <Text style={{ fontFamily: "Manrope", fontSize: 13, color: muted, marginTop: 4 }}>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 16, color: text }}>{mealPickerItem.name}</Text>
+                {mealPickerItem.brand && <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted }}>{mealPickerItem.brand}</Text>}
+                <Text style={{ fontFamily: "Sora", fontSize: 13, color: muted, marginTop: 4 }}>
                   Per serving: {mealPickerItem.calories} kcal · {mealPickerItem.proteinG}g protein
                 </Text>
               </View>
 
-              <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: muted, letterSpacing: 0.8, marginBottom: 8 }}>SERVINGS</Text>
+              <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: muted, letterSpacing: 0.8, marginBottom: 8 }}>SERVINGS</Text>
               <TextInput
                 value={mealPickerServings}
                 onChangeText={setMealPickerServings}
                 keyboardType="decimal-pad"
-                style={{ backgroundColor: card, borderRadius: 12, padding: 14, color: text, fontFamily: "Manrope-ExtraBold", fontSize: 24, borderWidth: 1, borderColor: border, textAlign: "center", marginBottom: 24 }}
+                style={{ backgroundColor: card, borderRadius: 12, padding: 14, color: text, fontFamily: "Sora-Bold", fontSize: 24, borderWidth: 1, borderColor: border, textAlign: "center", marginBottom: 24 }}
               />
 
               <Pressable
@@ -1959,7 +1971,7 @@ export default function FoodScreen() {
                 disabled={mealPickerAddingItem}
                 style={({ pressed }) => ({ backgroundColor: accentActive, borderRadius: 16, paddingVertical: 16, alignItems: "center", opacity: (pressed || mealPickerAddingItem) ? 0.7 : 1 })}
               >
-                <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 15, color: isWhite ? "#fff" : palette.accentText }}>
+                <Text style={{ fontFamily: "Sora-Bold", fontSize: 15, color: palette.accentText }}>
                   {mealPickerAddingItem ? "Adding…" : "Add Ingredient"}
                 </Text>
               </Pressable>
@@ -1976,7 +1988,7 @@ export default function FoodScreen() {
 
           {/* Header */}
           <View style={{ padding: 20, paddingBottom: 16, flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderBottomWidth: 1, borderBottomColor: border }}>
-            <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 20, color: text }}>
+            <Text style={{ fontFamily: "Sora-Bold", fontSize: 20, color: text }}>
               Add Food
             </Text>
             <Pressable onPress={closeAddModal} hitSlop={8}>
@@ -1991,12 +2003,12 @@ export default function FoodScreen() {
               <>
                 {/* Meal selector */}
                 <View style={{ marginBottom: 20 }}>
-                    <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 11, color: muted, letterSpacing: 0.8, marginBottom: 8 }}>MEAL</Text>
+                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: muted, letterSpacing: 0.8, marginBottom: 8 }}>MEAL</Text>
                     <Pressable
                       onPress={() => setShowMealPicker(p => !p)}
                       style={{ backgroundColor: card, borderRadius: 14, borderWidth: 1, borderColor: border, paddingHorizontal: 16, paddingVertical: 14, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}
                     >
-                      <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 16, color: text }}>{MEAL_LABELS[activeMeal]}</Text>
+                      <Text style={{ fontFamily: "Sora-Medium", fontSize: 16, color: text }}>{MEAL_LABELS[activeMeal]}</Text>
                       <ChevronDown size={18} color={muted} />
                     </Pressable>
                     {showMealPicker && (
@@ -2012,7 +2024,7 @@ export default function FoodScreen() {
                               opacity: pressed ? 0.7 : 1,
                             })}
                           >
-                            <Text style={{ fontFamily: activeMeal === m ? "Manrope-Bold" : "Manrope", fontSize: 15, color: activeMeal === m ? accentActive : text }}>
+                            <Text style={{ fontFamily: activeMeal === m ? "Sora-SemiBold" : "Sora", fontSize: 15, color: activeMeal === m ? accentActive : text }}>
                               {MEAL_LABELS[m]}
                             </Text>
                           </Pressable>
@@ -2031,7 +2043,7 @@ export default function FoodScreen() {
                     })}
                   >
                     <ScanLine size={26} color={text} />
-                    <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: text }}>Barcode</Text>
+                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: text }}>Barcode</Text>
                   </Pressable>
                   <Pressable
                     onPress={liveScanLabel}
@@ -2045,7 +2057,7 @@ export default function FoodScreen() {
                       ? <ActivityIndicator size="small" color={accentActive} />
                       : <Camera size={26} color={text} />
                     }
-                    <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: text }}>
+                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: text }}>
                       {scanLabelLoading ? "Reading…" : "Scan Label"}
                     </Text>
                   </Pressable>
@@ -2062,17 +2074,17 @@ export default function FoodScreen() {
                   })}
                 >
                   <Upload size={15} color={muted} />
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: muted }}>Upload a label image</Text>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: muted }}>Upload a label image</Text>
                 </Pressable>
 
                 {/* Scan label feedback */}
                 {scanLabelLoading && (
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: muted, textAlign: "center", marginBottom: 16 }}>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: muted, textAlign: "center", marginBottom: 16 }}>
                     Claude is reading the nutrition label…
                   </Text>
                 )}
                 {scanLabelError ? (
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: "#ef4444", textAlign: "center", marginBottom: 16 }}>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: C.danger, textAlign: "center", marginBottom: 16 }}>
                     {scanLabelError}
                   </Text>
                 ) : null}
@@ -2088,8 +2100,8 @@ export default function FoodScreen() {
                 >
                   <Sparkles size={22} color={accentActive} />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: "Manrope-Bold", fontSize: 15, color: text }}>Describe or snap a meal</Text>
-                    <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted, marginTop: 1 }}>
+                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: text }}>Describe or snap a meal</Text>
+                    <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, marginTop: 1 }}>
                       “2 eggs, toast & coffee” — AI estimates the macros
                     </Text>
                   </View>
@@ -2099,7 +2111,7 @@ export default function FoodScreen() {
                 {/* OR SEARCH divider */}
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 16 }}>
                   <View style={{ flex: 1, height: 1, backgroundColor: border }} />
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 11, color: muted, letterSpacing: 1 }}>OR SEARCH</Text>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: muted, letterSpacing: 1 }}>OR SEARCH</Text>
                   <View style={{ flex: 1, height: 1, backgroundColor: border }} />
                 </View>
 
@@ -2109,7 +2121,7 @@ export default function FoodScreen() {
                   style={{ flexDirection: "row", alignItems: "center", backgroundColor: card, borderRadius: 14, borderWidth: 1, borderColor: border, paddingHorizontal: 14, paddingVertical: 14, gap: 10, marginBottom: 16 }}
                 >
                   <Search size={18} color={muted} />
-                  <Text style={{ flex: 1, fontFamily: "Manrope", fontSize: 15, color: muted }}>Search food…</Text>
+                  <Text style={{ flex: 1, fontFamily: "Sora", fontSize: 15, color: muted }}>Search food…</Text>
                 </Pressable>
 
                 {/* Manual entry */}
@@ -2118,7 +2130,7 @@ export default function FoodScreen() {
                   style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 14, opacity: pressed ? 0.6 : 1 })}
                 >
                   <PenLine size={16} color={muted} />
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 14, color: muted }}>Manual entry</Text>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: muted }}>Manual entry</Text>
                 </Pressable>
               </>
             )}
@@ -2128,7 +2140,7 @@ export default function FoodScreen() {
               <>
                 <Pressable onPress={() => { setAddView("home"); setSearchQuery(""); setSearchResults([]); }} style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 14 }}>
                   <ChevronDown size={16} color={muted} style={{ transform: [{ rotate: "90deg" }] }} />
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: muted }}>Back</Text>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: muted }}>Back</Text>
                 </Pressable>
 
                 {/* Search bar */}
@@ -2144,7 +2156,7 @@ export default function FoodScreen() {
                     placeholderTextColor={muted}
                     returnKeyType="search"
                     autoFocus
-                    style={{ flex: 1, color: text, fontFamily: "Manrope", fontSize: 15, padding: 0 }}
+                    style={{ flex: 1, color: text, fontFamily: "Sora", fontSize: 15, padding: 0 }}
                   />
                   {searchQuery.length > 0 && (
                     <Pressable onPress={() => { setSearchQuery(""); setSearchResults([]); }} hitSlop={8}>
@@ -2158,7 +2170,7 @@ export default function FoodScreen() {
                   {(["all", "restaurant"] as const).map(f => (
                     <Pressable key={f} onPress={() => setSearchFilter(f)}
                       style={{ paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20, backgroundColor: searchFilter === f ? accentActive : card, borderWidth: 1, borderColor: searchFilter === f ? accentActive : border }}>
-                      <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: searchFilter === f ? (isWhite ? "#fff" : palette.accentText) : muted }}>
+                      <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: searchFilter === f ? (palette.accentText) : muted }}>
                         {f === "all" ? "All Foods" : "Restaurants"}
                       </Text>
                     </Pressable>
@@ -2168,16 +2180,16 @@ export default function FoodScreen() {
                 {/* My Foods — items this user has logged before, quickly selectable again */}
                 {searchQuery.length === 0 && recentFoods.length > 0 && (
                   <View style={{ marginBottom: 18 }}>
-                    <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 11, color: muted, letterSpacing: 0.8, marginBottom: 8 }}>MY FOODS</Text>
+                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: muted, letterSpacing: 0.8, marginBottom: 8 }}>MY FOODS</Text>
                     {recentFoods.map(item => (
                       <Pressable
                         key={item.id}
                         onPress={() => setSelectedItem(item)}
                         style={({ pressed }) => ({ backgroundColor: card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: border, marginBottom: 8, opacity: pressed ? 0.7 : 1 })}
                       >
-                        {item.brand && <Text style={{ fontFamily: "Manrope-Bold", fontSize: 10, color: "#aaaaaa", letterSpacing: 0.6, marginBottom: 2 }}>{item.brand.toUpperCase()}</Text>}
-                        <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 14, color: text }}>{item.name}</Text>
-                        <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted, marginTop: 2 }}>{item.calories} kcal · P {item.proteinG}g · C {item.carbsG}g · F {item.fatG}g</Text>
+                        {item.brand && <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, color: C.text2, letterSpacing: 0.6, marginBottom: 2 }}>{item.brand.toUpperCase()}</Text>}
+                        <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: text }}>{item.name}</Text>
+                        <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, marginTop: 2 }}>{item.calories} kcal · P {item.proteinG}g · C {item.carbsG}g · F {item.fatG}g</Text>
                       </Pressable>
                     ))}
                   </View>
@@ -2186,12 +2198,12 @@ export default function FoodScreen() {
                 {/* Popular restaurants */}
                 {searchQuery.length < 2 && (
                   <View style={{ marginBottom: 18 }}>
-                    <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 11, color: muted, letterSpacing: 0.8, marginBottom: 10 }}>POPULAR RESTAURANTS</Text>
+                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: muted, letterSpacing: 0.8, marginBottom: 10 }}>POPULAR RESTAURANTS</Text>
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                       {["McDonald's","Chipotle","Starbucks","Chick-fil-A","Subway","Taco Bell","Panera","Wendy's","Domino's","Olive Garden","Shake Shack","Five Guys"].map(r => (
                         <Pressable key={r} onPress={() => { setSearchFilter("restaurant"); setSearchQuery(r); }}
                           style={({ pressed }) => ({ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, backgroundColor: card, borderWidth: 1, borderColor: border, opacity: pressed ? 0.7 : 1 })}>
-                          <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: text }}>{r}</Text>
+                          <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: text }}>{r}</Text>
                         </Pressable>
                       ))}
                     </View>
@@ -2199,15 +2211,15 @@ export default function FoodScreen() {
                 )}
 
                 {searchQuery.length >= 2 && searchResults.length === 0 && !searching && (
-                  <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted, textAlign: "center", marginTop: 10 }}>No results found</Text>
+                  <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, textAlign: "center", marginTop: 10 }}>No results found</Text>
                 )}
 
                 {searchResults.map(item => (
                   <Pressable key={(item.id ?? 0) + "_" + item.name} onPress={() => setSelectedItem(item)}
                     style={({ pressed }) => ({ backgroundColor: card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: border, marginBottom: 8, opacity: pressed ? 0.7 : 1 })}>
-                    {item.brand && <Text style={{ fontFamily: "Manrope-Bold", fontSize: 10, color: "#aaaaaa", letterSpacing: 0.6, marginBottom: 2 }}>{item.brand.toUpperCase()}</Text>}
-                    <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 14, color: text }}>{item.name}</Text>
-                    <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted, marginTop: 2 }}>{item.calories} kcal · P {item.proteinG}g · C {item.carbsG}g · F {item.fatG}g</Text>
+                    {item.brand && <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, color: C.text2, letterSpacing: 0.6, marginBottom: 2 }}>{item.brand.toUpperCase()}</Text>}
+                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: text }}>{item.name}</Text>
+                    <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, marginTop: 2 }}>{item.calories} kcal · P {item.proteinG}g · C {item.carbsG}g · F {item.fatG}g</Text>
                   </Pressable>
                 ))}
               </>
@@ -2218,7 +2230,7 @@ export default function FoodScreen() {
               <>
                 <Pressable onPress={() => setAddView("home")} style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 18 }}>
                   <ChevronDown size={16} color={muted} style={{ transform: [{ rotate: "90deg" }] }} />
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: muted }}>Back</Text>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: muted }}>Back</Text>
                 </Pressable>
 
                 {[
@@ -2229,19 +2241,19 @@ export default function FoodScreen() {
                   { label: "FAT (g)", value: manualFat, set: setManualFat, placeholder: "0", keyboard: "decimal-pad" as const },
                 ].map(f => (
                   <View key={f.label} style={{ marginBottom: 14 }}>
-                    <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 11, color: muted, letterSpacing: 0.8, marginBottom: 6 }}>{f.label}</Text>
+                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: muted, letterSpacing: 0.8, marginBottom: 6 }}>{f.label}</Text>
                     <TextInput
                       value={f.value} onChangeText={f.set}
                       placeholder={f.placeholder} placeholderTextColor={muted}
                       keyboardType={f.keyboard}
-                      style={{ backgroundColor: card, borderRadius: 12, padding: 13, borderWidth: 1, borderColor: border, fontFamily: "Manrope-SemiBold", fontSize: 15, color: text }}
+                      style={{ backgroundColor: card, borderRadius: 12, padding: 13, borderWidth: 1, borderColor: border, fontFamily: "Sora-Medium", fontSize: 15, color: text }}
                     />
                   </View>
                 ))}
 
                 <Pressable onPress={() => setManualShowExtra(v => !v)} style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 14 }}>
                   <ChevronDown size={16} color={muted} style={{ transform: [{ rotate: manualShowExtra ? "180deg" : "0deg" }] }} />
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: muted }}>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: muted }}>
                     {manualShowExtra ? "Hide additional nutrition" : "Add additional nutrition (optional)"}
                   </Text>
                 </Pressable>
@@ -2256,24 +2268,24 @@ export default function FoodScreen() {
                   { label: "POTASSIUM (mg)", value: manualPotassium, set: setManualPotassium, placeholder: "0" },
                 ].map(f => (
                   <View key={f.label} style={{ marginBottom: 14 }}>
-                    <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 11, color: muted, letterSpacing: 0.8, marginBottom: 6 }}>{f.label}</Text>
+                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: muted, letterSpacing: 0.8, marginBottom: 6 }}>{f.label}</Text>
                     <TextInput
                       value={f.value} onChangeText={f.set}
                       placeholder={f.placeholder} placeholderTextColor={muted}
                       keyboardType="decimal-pad"
-                      style={{ backgroundColor: card, borderRadius: 12, padding: 13, borderWidth: 1, borderColor: border, fontFamily: "Manrope-SemiBold", fontSize: 15, color: text }}
+                      style={{ backgroundColor: card, borderRadius: 12, padding: 13, borderWidth: 1, borderColor: border, fontFamily: "Sora-Medium", fontSize: 15, color: text }}
                     />
                   </View>
                 ))}
 
                 {/* Time override */}
                 <View style={{ marginBottom: 14 }}>
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 11, color: muted, letterSpacing: 0.8, marginBottom: 6 }}>TIME</Text>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: muted, letterSpacing: 0.8, marginBottom: 6 }}>TIME</Text>
                   <TextInput
                     value={logTime} onChangeText={setLogTime}
                     placeholder="8:30 AM" placeholderTextColor={muted}
                     keyboardType="numbers-and-punctuation"
-                    style={{ backgroundColor: card, borderRadius: 12, padding: 13, borderWidth: 1, borderColor: border, fontFamily: "Manrope-SemiBold", fontSize: 15, color: text }}
+                    style={{ backgroundColor: card, borderRadius: 12, padding: 13, borderWidth: 1, borderColor: border, fontFamily: "Sora-Medium", fontSize: 15, color: text }}
                   />
                 </View>
 
@@ -2282,7 +2294,7 @@ export default function FoodScreen() {
                   disabled={addEntry.isPending || creatingItem || !manualName.trim()}
                   style={({ pressed }) => ({ backgroundColor: accentActive, borderRadius: 16, paddingVertical: 16, alignItems: "center", marginTop: 8, opacity: (pressed || addEntry.isPending || creatingItem || !manualName.trim()) ? 0.6 : 1 })}
                 >
-                  <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 15, color: isWhite ? "#fff" : palette.accentText }}>
+                  <Text style={{ fontFamily: "Sora-Bold", fontSize: 15, color: palette.accentText }}>
                     {(addEntry.isPending || creatingItem) ? "Adding…" : `Add to ${MEAL_LABELS[activeMeal]}`}
                   </Text>
                 </Pressable>
@@ -2294,20 +2306,20 @@ export default function FoodScreen() {
               <>
                 <Pressable onPress={() => { setAddView("home"); setMealText(""); setParsedItems(null); setParseError(""); }} style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 16 }}>
                   <ChevronDown size={16} color={muted} style={{ transform: [{ rotate: "90deg" }] }} />
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: muted }}>Back</Text>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: muted }}>Back</Text>
                 </Pressable>
 
                 {/* ── Review parsed items ── */}
                 {parsedItems ? (
                   <>
-                    <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 11, color: muted, letterSpacing: 0.8, marginBottom: 10 }}>
+                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: muted, letterSpacing: 0.8, marginBottom: 10 }}>
                       REVIEW · {MEAL_LABELS[activeMeal].toUpperCase()}
                     </Text>
                     {parsedItems.map((it, idx) => (
                       <View key={idx} style={{ backgroundColor: card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: border, marginBottom: 8, flexDirection: "row", alignItems: "center", gap: 10 }}>
                         <View style={{ flex: 1 }}>
-                          <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 14, color: text }}>{it.name}</Text>
-                          <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted, marginTop: 2 }}>
+                          <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: text }}>{it.name}</Text>
+                          <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, marginTop: 2 }}>
                             {it.quantity} · {Math.round(it.calories)} kcal · P {it.proteinG}g · C {it.carbsG}g · F {it.fatG}g
                           </Text>
                         </View>
@@ -2326,8 +2338,8 @@ export default function FoodScreen() {
 
                     {/* Totals */}
                     <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 4, marginBottom: 16, paddingHorizontal: 4 }}>
-                      <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: text }}>Total</Text>
-                      <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: muted }}>
+                      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: text }}>Total</Text>
+                      <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: muted }}>
                         {Math.round(parsedItems.reduce((s, it) => s + (it.calories || 0), 0))} kcal ·
                         {" "}P {Math.round(parsedItems.reduce((s, it) => s + (it.proteinG || 0), 0))}g ·
                         {" "}C {Math.round(parsedItems.reduce((s, it) => s + (it.carbsG || 0), 0))}g ·
@@ -2336,7 +2348,7 @@ export default function FoodScreen() {
                     </View>
 
                     {parseError ? (
-                      <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: "#ef4444", textAlign: "center", marginBottom: 12 }}>{parseError}</Text>
+                      <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: C.danger, textAlign: "center", marginBottom: 12 }}>{parseError}</Text>
                     ) : null}
 
                     <Pressable
@@ -2344,24 +2356,24 @@ export default function FoodScreen() {
                       disabled={loggingQuick || parsedItems.length === 0}
                       style={({ pressed }) => ({ backgroundColor: accentActive, borderRadius: 16, paddingVertical: 16, alignItems: "center", opacity: (pressed || loggingQuick) ? 0.6 : 1 })}
                     >
-                      <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 15, color: isWhite ? "#fff" : palette.accentText }}>
+                      <Text style={{ fontFamily: "Sora-Bold", fontSize: 15, color: palette.accentText }}>
                         {loggingQuick ? "Logging…" : `Log ${parsedItems.length} item${parsedItems.length === 1 ? "" : "s"} to ${MEAL_LABELS[activeMeal]}`}
                       </Text>
                     </Pressable>
                     <Pressable onPress={() => { setParsedItems(null); setParseError(""); }} style={({ pressed }) => ({ paddingVertical: 14, alignItems: "center", opacity: pressed ? 0.6 : 1 })}>
-                      <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: muted }}>Start over</Text>
+                      <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: muted }}>Start over</Text>
                     </Pressable>
                   </>
                 ) : parsing ? (
                   <View style={{ alignItems: "center", paddingVertical: 48 }}>
                     <ActivityIndicator size="large" color={accentActive} />
-                    <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 14, color: muted, marginTop: 14 }}>
+                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: muted, marginTop: 14 }}>
                       Claude is estimating the macros…
                     </Text>
                   </View>
                 ) : (
                   <>
-                    <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 11, color: muted, letterSpacing: 0.8, marginBottom: 8 }}>DESCRIBE YOUR MEAL</Text>
+                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: muted, letterSpacing: 0.8, marginBottom: 8 }}>DESCRIBE YOUR MEAL</Text>
                     <TextInput
                       value={mealText}
                       onChangeText={setMealText}
@@ -2369,11 +2381,11 @@ export default function FoodScreen() {
                       placeholderTextColor={muted}
                       multiline
                       autoFocus
-                      style={{ backgroundColor: card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: border, fontFamily: "Manrope", fontSize: 15, color: text, minHeight: 100, textAlignVertical: "top" }}
+                      style={{ backgroundColor: card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: border, fontFamily: "Sora", fontSize: 15, color: text, minHeight: 100, textAlignVertical: "top" }}
                     />
 
                     {parseError ? (
-                      <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: "#ef4444", textAlign: "center", marginTop: 12 }}>{parseError}</Text>
+                      <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: C.danger, textAlign: "center", marginTop: 12 }}>{parseError}</Text>
                     ) : null}
 
                     <Pressable
@@ -2381,15 +2393,15 @@ export default function FoodScreen() {
                       disabled={!mealText.trim()}
                       style={({ pressed }) => ({ backgroundColor: accentActive, borderRadius: 16, paddingVertical: 16, alignItems: "center", marginTop: 14, flexDirection: "row", justifyContent: "center", gap: 8, opacity: (pressed || !mealText.trim()) ? 0.6 : 1 })}
                     >
-                      <Sparkles size={18} color={isWhite ? "#fff" : palette.accentText} />
-                      <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 15, color: isWhite ? "#fff" : palette.accentText }}>Estimate macros</Text>
+                      <Sparkles size={18} color={palette.accentText} />
+                      <Text style={{ fontFamily: "Sora-Bold", fontSize: 15, color: palette.accentText }}>Estimate macros</Text>
                     </Pressable>
 
                     {Platform.OS === "web" && (
                       <>
                         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginVertical: 18 }}>
                           <View style={{ flex: 1, height: 1, backgroundColor: border }} />
-                          <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 11, color: muted, letterSpacing: 1 }}>OR</Text>
+                          <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: muted, letterSpacing: 1 }}>OR</Text>
                           <View style={{ flex: 1, height: 1, backgroundColor: border }} />
                         </View>
                         <Pressable
@@ -2397,7 +2409,7 @@ export default function FoodScreen() {
                           style={({ pressed }) => ({ backgroundColor: card, borderRadius: 16, borderWidth: 1, borderColor: border, paddingVertical: 18, alignItems: "center", gap: 8, opacity: pressed ? 0.7 : 1 })}
                         >
                           <Camera size={26} color={text} />
-                          <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: text }}>Snap a photo of your plate</Text>
+                          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: text }}>Snap a photo of your plate</Text>
                         </Pressable>
                       </>
                     )}
@@ -2411,13 +2423,13 @@ export default function FoodScreen() {
               <>
                 <Pressable onPress={() => { setAddView("home"); setBarcodeError(""); setBarcodeManualCode(""); }} style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 18 }}>
                   <ChevronDown size={16} color={muted} style={{ transform: [{ rotate: "90deg" }] }} />
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: muted }}>Back</Text>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: muted }}>Back</Text>
                 </Pressable>
 
                 {barcodeLoading ? (
                   <View style={{ alignItems: "center", paddingVertical: 48 }}>
                     <ActivityIndicator size="large" color={accentActive} />
-                    <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 14, color: muted, marginTop: 14 }}>
+                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: muted, marginTop: 14 }}>
                       Looking up product…
                     </Text>
                   </View>
@@ -2432,17 +2444,17 @@ export default function FoodScreen() {
                         gap: 10, marginBottom: 10, opacity: pressed ? 0.8 : 1,
                       })}
                     >
-                      <ScanLine size={22} color={isWhite ? "#fff" : palette.accentText} />
-                      <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 15, color: isWhite ? "#fff" : palette.accentText }}>
+                      <ScanLine size={22} color={palette.accentText} />
+                      <Text style={{ fontFamily: "Sora-Bold", fontSize: 15, color: palette.accentText }}>
                         Scan Barcode
                       </Text>
                     </Pressable>
-                    <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted, textAlign: "center", marginBottom: 24 }}>
+                    <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, textAlign: "center", marginBottom: 24 }}>
                       Hold the barcode in view — it captures automatically
                     </Text>
 
                     {barcodeError ? (
-                      <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: "#ef4444", textAlign: "center", marginBottom: 16 }}>
+                      <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: C.danger, textAlign: "center", marginBottom: 16 }}>
                         {barcodeError}
                       </Text>
                     ) : null}
@@ -2450,7 +2462,7 @@ export default function FoodScreen() {
                     {/* Divider */}
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 16 }}>
                       <View style={{ flex: 1, height: 1, backgroundColor: border }} />
-                      <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 11, color: muted, letterSpacing: 1 }}>OR ENTER CODE</Text>
+                      <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: muted, letterSpacing: 1 }}>OR ENTER CODE</Text>
                       <View style={{ flex: 1, height: 1, backgroundColor: border }} />
                     </View>
 
@@ -2464,7 +2476,7 @@ export default function FoodScreen() {
                         keyboardType="number-pad"
                         returnKeyType="search"
                         onSubmitEditing={() => lookupBarcodeCode(barcodeManualCode)}
-                        style={{ flex: 1, backgroundColor: card, borderRadius: 12, padding: 13, borderWidth: 1, borderColor: border, fontFamily: "Manrope-SemiBold", fontSize: 15, color: text }}
+                        style={{ flex: 1, backgroundColor: card, borderRadius: 12, padding: 13, borderWidth: 1, borderColor: border, fontFamily: "Sora-Medium", fontSize: 15, color: text }}
                       />
                       <Pressable
                         onPress={() => lookupBarcodeCode(barcodeManualCode)}
@@ -2475,7 +2487,7 @@ export default function FoodScreen() {
                           opacity: (!barcodeManualCode.trim() || pressed) ? 0.4 : 1,
                         })}
                       >
-                        <Search size={20} color={isWhite ? "#fff" : palette.accentText} />
+                        <Search size={20} color={palette.accentText} />
                       </Pressable>
                     </View>
                   </>
@@ -2501,19 +2513,19 @@ export default function FoodScreen() {
               return (
               <>
                 <View style={{ backgroundColor: card, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: border, marginBottom: 20 }}>
-                  <Text style={{ fontFamily: "Manrope-Bold", fontSize: 16, color: text }}>{selectedItem.name}</Text>
-                  {selectedItem.brand && <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted }}>{selectedItem.brand}</Text>}
-                  <Text style={{ fontFamily: "Manrope", fontSize: 13, color: muted, marginTop: 4 }}>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 16, color: text }}>{selectedItem.name}</Text>
+                  {selectedItem.brand && <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted }}>{selectedItem.brand}</Text>}
+                  <Text style={{ fontFamily: "Sora", fontSize: 13, color: muted, marginTop: 4 }}>
                     Per serving{showUnits ? ` (${Math.round(servG)} g)` : ""}: {selectedItem.calories} kcal · {selectedItem.proteinG}g protein
                   </Text>
                 </View>
 
-                <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: muted, letterSpacing: 0.8, marginBottom: 8 }}>AMOUNT</Text>
+                <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: muted, letterSpacing: 0.8, marginBottom: 8 }}>AMOUNT</Text>
                 <TextInput
                   value={amount}
                   onChangeText={setAmount}
                   keyboardType="decimal-pad"
-                  style={{ backgroundColor: card, borderRadius: 12, padding: 14, color: text, fontFamily: "Manrope-ExtraBold", fontSize: 24, borderWidth: 1, borderColor: border, textAlign: "center", marginBottom: 10 }}
+                  style={{ backgroundColor: card, borderRadius: 12, padding: 14, color: text, fontFamily: "Sora-Bold", fontSize: 24, borderWidth: 1, borderColor: border, textAlign: "center", marginBottom: 10 }}
                 />
 
                 {/* Unit selector */}
@@ -2529,7 +2541,7 @@ export default function FoodScreen() {
                         opacity: pressed ? 0.7 : 1,
                       })}
                     >
-                      <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: unit === u ? (isWhite ? "#fff" : palette.accentText) : muted }}>
+                      <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: unit === u ? (palette.accentText) : muted }}>
                         {u === "serving" ? (amt === 1 ? "serving" : "servings") : u}
                       </Text>
                     </Pressable>
@@ -2538,33 +2550,33 @@ export default function FoodScreen() {
 
                 {/* Live macro preview */}
                 <View style={{ backgroundColor: card, borderRadius: 12, borderWidth: 1, borderColor: border, paddingVertical: 12, paddingHorizontal: 14, marginBottom: 20 }}>
-                  <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 18, color: text }}>{pv.cal} kcal</Text>
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12.5, color: muted, marginTop: 3 }}>
+                  <Text style={{ fontFamily: "Sora-Bold", fontSize: 18, color: text }}>{pv.cal} kcal</Text>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 12.5, color: muted, marginTop: 3 }}>
                     P {pv.p}g · C {pv.c}g · F {pv.f}g
                     {unit !== "serving" && sv > 0 ? `  ·  ≈ ${sv >= 0.1 ? sv.toFixed(2).replace(/\.?0+$/, "") : sv.toFixed(3)} serving${sv === 1 ? "" : "s"}` : ""}
                   </Text>
                 </View>
 
                 <View style={{ marginBottom: 20 }}>
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: muted, letterSpacing: 0.8, marginBottom: 8 }}>TIME</Text>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: muted, letterSpacing: 0.8, marginBottom: 8 }}>TIME</Text>
                   <TextInput
                     value={logTime} onChangeText={setLogTime}
                     placeholder="8:30 AM" placeholderTextColor={muted}
                     keyboardType="numbers-and-punctuation"
-                    style={{ backgroundColor: card, borderRadius: 12, padding: 14, color: text, fontFamily: "Manrope-Bold", fontSize: 18, borderWidth: 1, borderColor: border, textAlign: "center" }}
+                    style={{ backgroundColor: card, borderRadius: 12, padding: 14, color: text, fontFamily: "Sora-SemiBold", fontSize: 18, borderWidth: 1, borderColor: border, textAlign: "center" }}
                   />
                 </View>
 
                 <View style={{ flexDirection: "row", gap: 10 }}>
                   <Pressable onPress={() => setSelectedItem(null)} style={{ flex: 1, paddingVertical: 14, borderRadius: 14, borderWidth: 1, borderColor: border, alignItems: "center" }}>
-                    <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: muted }}>Back</Text>
+                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: muted }}>Back</Text>
                   </Pressable>
                   <Pressable
                     onPress={addToLog}
                     disabled={addEntry.isPending || creatingItem || sv <= 0}
                     style={({ pressed }) => ({ flex: 2, paddingVertical: 14, borderRadius: 14, backgroundColor: accentActive, alignItems: "center", opacity: (pressed || addEntry.isPending || creatingItem || sv <= 0) ? 0.7 : 1 })}
                   >
-                    <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 14, color: isWhite ? "#fff" : palette.accentText }}>
+                    <Text style={{ fontFamily: "Sora-Bold", fontSize: 14, color: palette.accentText }}>
                       {(addEntry.isPending || creatingItem) ? "Adding…" : `Add to ${MEAL_LABELS[activeMeal]}`}
                     </Text>
                   </Pressable>

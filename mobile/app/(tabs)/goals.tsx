@@ -15,14 +15,15 @@ import {
   Sparkles, Utensils, Droplets, Calendar, Zap, ChevronDown, ChevronUp,
   Clock, RefreshCw, Wrench, PlusCircle, Check, ArrowLeft,
 } from "lucide-react-native";
+import { C } from "@/lib/theme";
 
 // ── Accent colours ────────────────────────────────────────────────
-const LIME   = "#c8e84c";
-const PINK   = "#f8c8dc";
-const BLUE   = "#9bd1ff";
-const PURPLE = "#d3a8ff";
+const LIME   = C.text;
+const PINK   = C.text;
+const BLUE   = C.text2;
+const PURPLE = C.muted;
 
-const DOT: object = { fontFamily: "Doto" };
+const DOT: object = { fontFamily: "Sora-SemiBold" };
 
 // ── Goal type config ──────────────────────────────────────────────
 const GOAL_TYPES = [
@@ -102,10 +103,10 @@ function GoalCard({
             <cfg.Icon size={18} color={cfg.color} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 14, fontFamily: "Manrope-Bold", color: text }} numberOfLines={1}>
+            <Text style={{ fontSize: 14, fontFamily: "Sora-SemiBold", color: text }} numberOfLines={1}>
               {goal.label}
             </Text>
-            <Text style={{ fontSize: 11, fontFamily: "Manrope", color: muted, marginTop: 1 }}>
+            <Text style={{ fontSize: 11, fontFamily: "Sora", color: muted, marginTop: 1 }}>
               {cfg.label}
             </Text>
           </View>
@@ -122,7 +123,7 @@ function GoalCard({
       {/* Target value */}
       {goal.targetValue > 0 && (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 12 }}>
-          <Text style={{ fontSize: 11, color: muted, fontFamily: "Manrope-Bold", letterSpacing: 0.6 }}>TARGET</Text>
+          <Text style={{ fontSize: 11, color: muted, fontFamily: "Sora-SemiBold", letterSpacing: 0.6 }}>TARGET</Text>
           <Text style={{ ...(DOT as any), fontSize: 16, color: cfg.color }}>
             {goal.unit === "lbs"
               ? `${gramsToLbs(goal.targetValue)} lbs`
@@ -134,13 +135,13 @@ function GoalCard({
       {/* Progress bar */}
       {progress > 0 && (
         <View style={{ marginTop: 10 }}>
-          <View style={{ height: 5, backgroundColor: "#2a2a2a", borderRadius: 3, overflow: "hidden" }}>
+          <View style={{ height: 5, backgroundColor: C.line, borderRadius: 3, overflow: "hidden" }}>
             <View style={{
               width: `${Math.round(progress * 100)}%`,
               height: "100%", backgroundColor: cfg.color, borderRadius: 3,
             }} />
           </View>
-          <Text style={{ fontSize: 10, color: muted, fontFamily: "Manrope-SemiBold", marginTop: 4 }}>
+          <Text style={{ fontSize: 10, color: muted, fontFamily: "Sora-Medium", marginTop: 4 }}>
             {Math.round(progress * 100)}% complete
           </Text>
         </View>
@@ -150,8 +151,8 @@ function GoalCard({
       {days !== null && (
         <View style={{ marginTop: 8, flexDirection: "row", alignItems: "center", gap: 4 }}>
           <Text style={{
-            fontSize: 11, fontFamily: "Manrope-Bold",
-            color: days < 7 ? "#ef4444" : days < 30 ? PINK : muted,
+            fontSize: 11, fontFamily: "Sora-SemiBold",
+            color: days < 7 ? C.danger : days < 30 ? PINK : muted,
           }}>
             {days === 0 ? "Due today" : `${days}d remaining`}
           </Text>
@@ -244,9 +245,9 @@ interface AdaptiveProposal {
 
 // ── Check-in status colors ───────────────────────────────────────
 function checkinStatusColor(status: CheckInResult["status"]): string {
-  if (status === "on_track") return "#22c55e";
-  if (status === "ahead") return "#c8e84c";
-  return "#f59e0b";
+  if (status === "on_track") return C.text;
+  if (status === "ahead") return C.text;
+  return C.text;
 }
 
 // ── Collapsible section helper ───────────────────────────────────
@@ -277,7 +278,7 @@ function Section({
         }}>
           {icon}
         </View>
-        <Text style={{ flex: 1, fontSize: 14, fontFamily: "Manrope-Bold", color: palette.text }}>
+        <Text style={{ flex: 1, fontSize: 14, fontFamily: "Sora-SemiBold", color: palette.text }}>
           {title}
         </Text>
         {open
@@ -295,21 +296,21 @@ function Section({
 
 // day-type → color
 function dayTypeColor(type: string): string {
-  if (type === "rest") return "#6b7280";
-  if (type === "active_recovery") return "#9bd1ff";
-  if (type === "cardio") return "#f8c8dc";
-  return "#c8e84c"; // strength
+  if (type === "rest") return C.muted;
+  if (type === "active_recovery") return C.text2;
+  if (type === "cardio") return C.text;
+  return C.text; // strength
 }
 
 // feasibility status → color + label
 function feasibilityMeta(status: AiGoalFeasibility["status"]) {
   switch (status) {
-    case "on_track":      return { color: "#22c55e", emoji: "✅", label: "On Track" };
-    case "achievable":    return { color: "#22c55e", emoji: "✅", label: "Achievable" };
-    case "tight":         return { color: "#f59e0b", emoji: "⚠️", label: "Tight" };
-    case "not_achievable":return { color: "#ef4444", emoji: "🚨", label: "Needs Adjustment" };
-    case "no_deadline":   return { color: "#6b7280", emoji: "📅", label: "No Deadline" };
-    default:              return { color: "#6b7280", emoji: "📅", label: status };
+    case "on_track":      return { color: C.text, emoji: "✅", label: "On Track" };
+    case "achievable":    return { color: C.text, emoji: "✅", label: "Achievable" };
+    case "tight":         return { color: C.text, emoji: "⚠️", label: "Tight" };
+    case "not_achievable":return { color: C.danger, emoji: "🚨", label: "Needs Adjustment" };
+    case "no_deadline":   return { color: C.muted, emoji: "📅", label: "No Deadline" };
+    default:              return { color: C.muted, emoji: "📅", label: status };
   }
 }
 
@@ -625,10 +626,10 @@ export default function GoalsScreen() {
         {/* ── Header ── */}
         <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 20, paddingTop: 4 }}>
           <View>
-            <Text style={{ fontSize: 28, fontFamily: "Manrope-ExtraBold", color: text, letterSpacing: -0.5 }}>
+            <Text style={{ fontSize: 28, fontFamily: "Sora-Bold", color: text, letterSpacing: -0.5 }}>
               Goals
             </Text>
-            <Text style={{ fontSize: 13, fontFamily: "Manrope", color: muted, marginTop: 2 }}>
+            <Text style={{ fontSize: 13, fontFamily: "Sora", color: muted, marginTop: 2 }}>
               Set targets and track your progress
             </Text>
           </View>
@@ -641,8 +642,8 @@ export default function GoalsScreen() {
               opacity: pressed ? 0.8 : 1, marginTop: 4,
             })}
           >
-            <Plus size={14} color="#0a0a0a" strokeWidth={2.5} />
-            <Text style={{ fontSize: 13, fontFamily: "Manrope-Bold", color: "#0a0a0a" }}>New Goal</Text>
+            <Plus size={14} color={C.bg} strokeWidth={2.5} />
+            <Text style={{ fontSize: 13, fontFamily: "Sora-SemiBold", color: C.bg }}>New Goal</Text>
           </Pressable>
         </View>
 
@@ -652,18 +653,18 @@ export default function GoalsScreen() {
           disabled={aiMutation.isPending}
           style={({ pressed }) => ({
             flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10,
-            backgroundColor: "#1a1a2e", borderRadius: 18,
-            borderWidth: 1.5, borderColor: "#7c3aed",
+            backgroundColor: C.card, borderRadius: 18,
+            borderWidth: 1.5, borderColor: C.text,
             paddingVertical: 16, marginBottom: 10,
             opacity: (pressed || aiMutation.isPending) ? 0.7 : 1,
           })}
         >
           {aiMutation.isPending
-            ? <ActivityIndicator size="small" color="#a78bfa" />
+            ? <ActivityIndicator size="small" color={C.text} />
             : effectivePlan
-            ? <RefreshCw size={18} color="#a78bfa" />
-            : <Sparkles size={18} color="#a78bfa" />}
-          <Text style={{ fontSize: 15, fontFamily: "Manrope-Bold", color: "#a78bfa" }}>
+            ? <RefreshCw size={18} color={C.text} />
+            : <Sparkles size={18} color={C.text} />}
+          <Text style={{ fontSize: 15, fontFamily: "Sora-SemiBold", color: C.text }}>
             {aiMutation.isPending ? "Analyzing your goals…" : effectivePlan ? "Refresh Plan" : "Get AI Coach Plan"}
           </Text>
         </Pressable>
@@ -674,16 +675,16 @@ export default function GoalsScreen() {
           disabled={checkinMutation.isPending}
           style={({ pressed }) => ({
             flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
-            backgroundColor: "#111827", borderRadius: 16,
-            borderWidth: 1, borderColor: "#374151",
+            backgroundColor: C.card, borderRadius: 16,
+            borderWidth: 1, borderColor: C.line,
             paddingVertical: 12, marginBottom: 20,
             opacity: (pressed || checkinMutation.isPending) ? 0.7 : 1,
           })}
         >
           {checkinMutation.isPending
-            ? <ActivityIndicator size="small" color="#9ca3af" />
-            : <Clock size={15} color="#9ca3af" />}
-          <Text style={{ fontSize: 13, fontFamily: "Manrope-Bold", color: "#9ca3af" }}>
+            ? <ActivityIndicator size="small" color={C.text2} />
+            : <Clock size={15} color={C.text2} />}
+          <Text style={{ fontSize: 13, fontFamily: "Sora-SemiBold", color: C.text2 }}>
             {checkinMutation.isPending ? "Checking in…" : "Quick Check-In"}
           </Text>
         </Pressable>
@@ -691,31 +692,31 @@ export default function GoalsScreen() {
         {/* ── Check-in result ── */}
         {checkInError && (
           <View style={{
-            backgroundColor: "#2a0a0a", borderRadius: 14, padding: 14,
-            borderWidth: 1, borderColor: "#7f1d1d", marginBottom: 16,
+            backgroundColor: C.card, borderRadius: 14, padding: 14,
+            borderWidth: 1, borderColor: C.danger, marginBottom: 16,
           }}>
-            <Text style={{ fontSize: 13, fontFamily: "Manrope", color: "#fca5a5" }}>{checkInError}</Text>
+            <Text style={{ fontSize: 13, fontFamily: "Sora", color: C.danger }}>{checkInError}</Text>
           </View>
         )}
         {checkIn && (
           <View style={{
-            backgroundColor: "#111827", borderRadius: 18, padding: 16,
+            backgroundColor: C.card, borderRadius: 18, padding: 16,
             borderWidth: 1.5, borderColor: checkinStatusColor(checkIn.status),
             marginBottom: 20,
           }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 }}>
               <Clock size={14} color={checkinStatusColor(checkIn.status)} />
-              <Text style={{ fontSize: 11, fontFamily: "Manrope-Bold", color: checkinStatusColor(checkIn.status), letterSpacing: 0.5 }}>
+              <Text style={{ fontSize: 11, fontFamily: "Sora-SemiBold", color: checkinStatusColor(checkIn.status), letterSpacing: 0.5 }}>
                 QUICK CHECK-IN
               </Text>
             </View>
-            <Text style={{ fontSize: 16, fontFamily: "Manrope-ExtraBold", color: "#e2e8f0", lineHeight: 22, marginBottom: 12 }}>
+            <Text style={{ fontSize: 16, fontFamily: "Sora-Bold", color: C.text, lineHeight: 22, marginBottom: 12 }}>
               {checkIn.headline}
             </Text>
             {checkIn.observations.map((obs, i) => (
               <View key={i} style={{ flexDirection: "row", gap: 8, marginBottom: 6 }}>
                 <Text style={{ fontSize: 12, color: checkinStatusColor(checkIn.status), marginTop: 1 }}>•</Text>
-                <Text style={{ fontSize: 12, fontFamily: "Manrope", color: "#e2e8f0", flex: 1, lineHeight: 18 }}>{obs}</Text>
+                <Text style={{ fontSize: 12, fontFamily: "Sora", color: C.text, flex: 1, lineHeight: 18 }}>{obs}</Text>
               </View>
             ))}
             <View style={{
@@ -723,10 +724,10 @@ export default function GoalsScreen() {
               borderRadius: 12, padding: 12, marginTop: 8,
               borderWidth: 1, borderColor: `${checkinStatusColor(checkIn.status)}44`,
             }}>
-              <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: checkinStatusColor(checkIn.status), letterSpacing: 0.5, marginBottom: 4 }}>
+              <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: checkinStatusColor(checkIn.status), letterSpacing: 0.5, marginBottom: 4 }}>
                 TOP ACTION THIS WEEK
               </Text>
-              <Text style={{ fontSize: 13, fontFamily: "Manrope-SemiBold", color: "#e2e8f0", lineHeight: 18 }}>
+              <Text style={{ fontSize: 13, fontFamily: "Sora-Medium", color: C.text, lineHeight: 18 }}>
                 {checkIn.topAction}
               </Text>
             </View>
@@ -734,23 +735,23 @@ export default function GoalsScreen() {
             {/* Nutrition adjustment suggestion */}
             {checkIn.nutritionAdjustment && (
               <View style={{
-                backgroundColor: "#0f172a", borderRadius: 12, padding: 14, marginTop: 10,
+                backgroundColor: C.card, borderRadius: 12, padding: 14, marginTop: 10,
                 borderWidth: 1, borderColor: LIME + "66",
               }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 6 }}>
                   <Utensils size={13} color={LIME} />
-                  <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: LIME, letterSpacing: 0.5 }}>
+                  <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: LIME, letterSpacing: 0.5 }}>
                     SUGGESTED NUTRITION ADJUSTMENT
                   </Text>
                 </View>
-                <Text style={{ fontSize: 12, fontFamily: "Manrope", color: "#e2e8f0", lineHeight: 17, marginBottom: 8 }}>
+                <Text style={{ fontSize: 12, fontFamily: "Sora", color: C.text, lineHeight: 17, marginBottom: 8 }}>
                   {checkIn.nutritionAdjustment.reasoning}
                 </Text>
-                <Text style={{ fontSize: 11, fontFamily: "Manrope-SemiBold", color: muted, marginBottom: 10 }}>
+                <Text style={{ fontSize: 11, fontFamily: "Sora-Medium", color: muted, marginBottom: 10 }}>
                   {checkIn.nutritionAdjustment.calories} kcal · {checkIn.nutritionAdjustment.proteinG}g protein · {checkIn.nutritionAdjustment.carbsG}g carbs · {checkIn.nutritionAdjustment.fatG}g fat
                 </Text>
                 {checkInNutritionApplied ? (
-                  <Text style={{ fontSize: 12, fontFamily: "Manrope-Bold", color: LIME }}>✓ Applied to daily targets</Text>
+                  <Text style={{ fontSize: 12, fontFamily: "Sora-SemiBold", color: LIME }}>✓ Applied to daily targets</Text>
                 ) : (
                   <Pressable
                     onPress={() => adjustNutrition.mutate({ ...checkIn.nutritionAdjustment!, __source: "ai_checkin", __reason: checkIn.nutritionAdjustment!.reasoning } as any)}
@@ -761,7 +762,7 @@ export default function GoalsScreen() {
                       opacity: (pressed || adjustNutrition.isPending) ? 0.6 : 1,
                     })}
                   >
-                    <Text style={{ fontSize: 13, fontFamily: "Manrope-Bold", color: LIME }}>
+                    <Text style={{ fontSize: 13, fontFamily: "Sora-SemiBold", color: LIME }}>
                       {adjustNutrition.isPending ? "Applying…" : "Apply Adjustment"}
                     </Text>
                   </Pressable>
@@ -774,10 +775,10 @@ export default function GoalsScreen() {
         {/* ── AI error ── */}
         {aiError && (
           <View style={{
-            backgroundColor: "#2a0a0a", borderRadius: 14, padding: 14,
-            borderWidth: 1, borderColor: "#7f1d1d", marginBottom: 16,
+            backgroundColor: C.card, borderRadius: 14, padding: 14,
+            borderWidth: 1, borderColor: C.danger, marginBottom: 16,
           }}>
-            <Text style={{ fontSize: 13, fontFamily: "Manrope", color: "#fca5a5" }}>{aiError}</Text>
+            <Text style={{ fontSize: 13, fontFamily: "Sora", color: C.danger }}>{aiError}</Text>
           </View>
         )}
 
@@ -787,21 +788,21 @@ export default function GoalsScreen() {
 
             {/* Summary banner */}
             <View style={{
-              backgroundColor: "#1a1a2e", borderRadius: 18,
-              borderWidth: 1.5, borderColor: "#7c3aed",
+              backgroundColor: C.card, borderRadius: 18,
+              borderWidth: 1.5, borderColor: C.text,
               padding: 16, marginBottom: 12,
             }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                <Sparkles size={16} color="#a78bfa" />
-                <Text style={{ fontSize: 13, fontFamily: "Manrope-Bold", color: "#a78bfa", letterSpacing: 0.5 }}>
+                <Sparkles size={16} color={C.text} />
+                <Text style={{ fontSize: 13, fontFamily: "Sora-SemiBold", color: C.text, letterSpacing: 0.5 }}>
                   AI COACH PLAN
                 </Text>
               </View>
-              <Text style={{ fontSize: 14, fontFamily: "Manrope", color: "#e2e8f0", lineHeight: 20 }}>
+              <Text style={{ fontSize: 14, fontFamily: "Sora", color: C.text, lineHeight: 20 }}>
                 {effectivePlan.summary}
               </Text>
               {effectivePlan.goalNotes ? (
-                <Text style={{ fontSize: 12, fontFamily: "Manrope", color: "#a78bfa", marginTop: 8, lineHeight: 18, fontStyle: "italic" }}>
+                <Text style={{ fontSize: 12, fontFamily: "Sora", color: C.text, marginTop: 8, lineHeight: 18, fontStyle: "italic" }}>
                   {effectivePlan.goalNotes}
                 </Text>
               ) : null}
@@ -820,37 +821,37 @@ export default function GoalsScreen() {
                     }}>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 }}>
                         <Text style={{ fontSize: 13 }}>{meta.emoji}</Text>
-                        <Text style={{ fontSize: 13, fontFamily: "Manrope-Bold", color: meta.color, flex: 1 }}>
+                        <Text style={{ fontSize: 13, fontFamily: "Sora-SemiBold", color: meta.color, flex: 1 }}>
                           {f.goalLabel}
                         </Text>
                         <View style={{
                           backgroundColor: `${meta.color}22`, borderRadius: 8,
                           paddingHorizontal: 8, paddingVertical: 3,
                         }}>
-                          <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: meta.color }}>
+                          <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: meta.color }}>
                             {meta.label}
                           </Text>
                         </View>
                       </View>
-                      <Text style={{ fontSize: 12, fontFamily: "Manrope", color: text, lineHeight: 18, marginBottom: 6 }}>
+                      <Text style={{ fontSize: 12, fontFamily: "Sora", color: text, lineHeight: 18, marginBottom: 6 }}>
                         {f.assessment}
                       </Text>
                       {(f.requiredRatePerWeek || f.currentRate) && (
                         <View style={{ flexDirection: "row", gap: 12 }}>
                           {f.requiredRatePerWeek && (
-                            <Text style={{ fontSize: 11, fontFamily: "Manrope-SemiBold", color: muted }}>
+                            <Text style={{ fontSize: 11, fontFamily: "Sora-Medium", color: muted }}>
                               Required: <Text style={{ color: text }}>{f.requiredRatePerWeek}</Text>
                             </Text>
                           )}
                           {f.currentRate && (
-                            <Text style={{ fontSize: 11, fontFamily: "Manrope-SemiBold", color: muted }}>
+                            <Text style={{ fontSize: 11, fontFamily: "Sora-Medium", color: muted }}>
                               Actual: <Text style={{ color: text }}>{f.currentRate}</Text>
                             </Text>
                           )}
                         </View>
                       )}
                       {f.suggestedDeadline && (
-                        <Text style={{ fontSize: 11, fontFamily: "Manrope-SemiBold", color: "#f59e0b", marginTop: 4 }}>
+                        <Text style={{ fontSize: 11, fontFamily: "Sora-Medium", color: C.text, marginTop: 4 }}>
                           Suggested deadline: {f.suggestedDeadline}
                           {f.recommendedAdditionalDays ? ` (+${f.recommendedAdditionalDays} days)` : ""}
                         </Text>
@@ -864,36 +865,36 @@ export default function GoalsScreen() {
             {/* Progress Adjustment section */}
             {effectivePlan.progressAdjustment?.needed && effectivePlan.progressAdjustment.options.length > 0 && (
               <View style={{
-                backgroundColor: "#1c1007", borderRadius: 18,
-                borderWidth: 1.5, borderColor: "#f59e0b",
+                backgroundColor: C.card, borderRadius: 18,
+                borderWidth: 1.5, borderColor: C.text,
                 padding: 16, marginBottom: 12,
               }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
                   <Text style={{ fontSize: 16 }}>⚡</Text>
-                  <Text style={{ fontSize: 14, fontFamily: "Manrope-Bold", color: "#f59e0b" }}>
+                  <Text style={{ fontSize: 14, fontFamily: "Sora-SemiBold", color: C.text }}>
                     Adjustment Recommended
                   </Text>
                 </View>
-                <Text style={{ fontSize: 13, fontFamily: "Manrope", color: "#fef3c7", lineHeight: 19, marginBottom: 14 }}>
+                <Text style={{ fontSize: 13, fontFamily: "Sora", color: C.text, lineHeight: 19, marginBottom: 14 }}>
                   {effectivePlan.progressAdjustment.observation}
                 </Text>
 
                 {adjustChosen ? (
                   <View style={{
-                    backgroundColor: "#052e16", borderRadius: 12, padding: 14,
-                    borderWidth: 1, borderColor: "#22c55e", alignItems: "center",
+                    backgroundColor: C.card, borderRadius: 12, padding: 14,
+                    borderWidth: 1, borderColor: C.text, alignItems: "center",
                   }}>
-                    <Text style={{ fontSize: 13, fontFamily: "Manrope-Bold", color: "#22c55e" }}>
+                    <Text style={{ fontSize: 13, fontFamily: "Sora-SemiBold", color: C.text }}>
                       {adjustChosen === "extend_deadline" ? "✅ Deadline updated" : "✅ Nutrition targets updated"}
                     </Text>
-                    <Text style={{ fontSize: 11, fontFamily: "Manrope", color: "#86efac", marginTop: 4, textAlign: "center" }}>
+                    <Text style={{ fontSize: 11, fontFamily: "Sora", color: C.text, marginTop: 4, textAlign: "center" }}>
                       {adjustChosen === "extend_deadline"
                         ? "Your goal deadline has been extended. Keep going!"
                         : "Your daily targets have been adjusted. Check the Nutrition section above."}
                     </Text>
                   </View>
                 ) : (
-                  <Text style={{ fontSize: 12, fontFamily: "Manrope-Bold", color: "#fbbf24", marginBottom: 10, letterSpacing: 0.4 }}>
+                  <Text style={{ fontSize: 12, fontFamily: "Sora-SemiBold", color: C.text, marginBottom: 10, letterSpacing: 0.4 }}>
                     WHAT WOULD YOU LIKE TO DO?
                   </Text>
                 )}
@@ -901,7 +902,7 @@ export default function GoalsScreen() {
                 {!adjustChosen && effectivePlan.progressAdjustment.options.map((opt, i) => {
                   const isDeadline  = opt.type === "extend_deadline";
                   const isPending   = isDeadline ? extendDeadline.isPending : adjustNutrition.isPending;
-                  const optColor    = isDeadline ? "#9bd1ff" : "#f8c8dc";
+                  const optColor    = isDeadline ? C.text2 : C.text;
                   return (
                     <Pressable
                       key={i}
@@ -925,19 +926,19 @@ export default function GoalsScreen() {
                         opacity: (pressed || isPending) ? 0.6 : 1,
                       })}
                     >
-                      <Text style={{ fontSize: 14, fontFamily: "Manrope-Bold", color: optColor, marginBottom: 4 }}>
+                      <Text style={{ fontSize: 14, fontFamily: "Sora-SemiBold", color: optColor, marginBottom: 4 }}>
                         {isPending ? "Applying…" : opt.label}
                       </Text>
-                      <Text style={{ fontSize: 12, fontFamily: "Manrope", color: text, lineHeight: 17 }}>
+                      <Text style={{ fontSize: 12, fontFamily: "Sora", color: text, lineHeight: 17 }}>
                         {opt.description}
                       </Text>
                       {!isDeadline && opt.newCalories != null && (
-                        <Text style={{ fontSize: 11, fontFamily: "Manrope-SemiBold", color: muted, marginTop: 6 }}>
+                        <Text style={{ fontSize: 11, fontFamily: "Sora-Medium", color: muted, marginTop: 6 }}>
                           {opt.newCalories} kcal · {opt.newProteinG}g protein · {opt.newCarbsG}g carbs · {opt.newFatG}g fat
                         </Text>
                       )}
                       {isDeadline && opt.newDeadline && (
-                        <Text style={{ fontSize: 11, fontFamily: "Manrope-SemiBold", color: muted, marginTop: 6 }}>
+                        <Text style={{ fontSize: 11, fontFamily: "Sora-Medium", color: muted, marginTop: 6 }}>
                           New deadline: {opt.newDeadline}
                         </Text>
                       )}
@@ -951,18 +952,18 @@ export default function GoalsScreen() {
             <Section icon={<Droplets size={16} color={BLUE} />} title="Hydration" color={BLUE} palette={palette}>
               <View style={{ flexDirection: "row", alignItems: "baseline", gap: 6, marginBottom: 8 }}>
                 <Text style={{ ...(DOT as any), fontSize: 32, color: BLUE }}>{effectivePlan.hydration.dailyOz}</Text>
-                <Text style={{ fontSize: 14, fontFamily: "Manrope-Bold", color: muted }}>oz / day</Text>
-                <Text style={{ fontSize: 12, fontFamily: "Manrope", color: muted }}>
+                <Text style={{ fontSize: 14, fontFamily: "Sora-SemiBold", color: muted }}>oz / day</Text>
+                <Text style={{ fontSize: 12, fontFamily: "Sora", color: muted }}>
                   ({Math.round(effectivePlan.hydration.dailyOz * 29.57)} ml)
                 </Text>
               </View>
-              <Text style={{ fontSize: 12, fontFamily: "Manrope", color: muted, lineHeight: 18, marginBottom: 10 }}>
+              <Text style={{ fontSize: 12, fontFamily: "Sora", color: muted, lineHeight: 18, marginBottom: 10 }}>
                 {effectivePlan.hydration.reasoning}
               </Text>
               {effectivePlan.hydration.tips.map((tip, i) => (
                 <View key={i} style={{ flexDirection: "row", gap: 8, marginBottom: 4 }}>
                   <Text style={{ fontSize: 12, color: BLUE }}>•</Text>
-                  <Text style={{ fontSize: 12, fontFamily: "Manrope", color: text, flex: 1, lineHeight: 18 }}>{tip}</Text>
+                  <Text style={{ fontSize: 12, fontFamily: "Sora", color: text, flex: 1, lineHeight: 18 }}>{tip}</Text>
                 </View>
               ))}
               {(() => {
@@ -972,7 +973,7 @@ export default function GoalsScreen() {
                 if (alreadySet) {
                   return (
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 }}>
-                      <Text style={{ fontSize: 12, fontFamily: "Manrope-Bold", color: BLUE }}>✓ Water goal matches this plan</Text>
+                      <Text style={{ fontSize: 12, fontFamily: "Sora-SemiBold", color: BLUE }}>✓ Water goal matches this plan</Text>
                     </View>
                   );
                 }
@@ -988,7 +989,7 @@ export default function GoalsScreen() {
                     })}
                   >
                     <Droplets size={14} color={BLUE} />
-                    <Text style={{ fontSize: 13, fontFamily: "Manrope-Bold", color: BLUE }}>
+                    <Text style={{ fontSize: 13, fontFamily: "Sora-SemiBold", color: BLUE }}>
                       {adjustNutrition.isPending ? "Applying…" : "Apply as Daily Water Goal"}
                     </Text>
                   </Pressable>
@@ -1001,13 +1002,13 @@ export default function GoalsScreen() {
               <View style={{ flexDirection: "row", gap: 16, marginBottom: 12 }}>
                 <View style={{ alignItems: "center" }}>
                   <Text style={{ ...(DOT as any), fontSize: 28, color: PINK }}>{effectivePlan.training.daysPerWeek}</Text>
-                  <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: muted }}>training</Text>
-                  <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: muted }}>days/wk</Text>
+                  <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: muted }}>training</Text>
+                  <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: muted }}>days/wk</Text>
                 </View>
                 <View style={{ alignItems: "center" }}>
-                  <Text style={{ ...(DOT as any), fontSize: 28, color: "#6b7280" }}>{effectivePlan.training.restDays}</Text>
-                  <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: muted }}>rest</Text>
-                  <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: muted }}>days/wk</Text>
+                  <Text style={{ ...(DOT as any), fontSize: 28, color: C.muted }}>{effectivePlan.training.restDays}</Text>
+                  <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: muted }}>rest</Text>
+                  <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: muted }}>days/wk</Text>
                 </View>
               </View>
               {/* Weekly schedule */}
@@ -1032,10 +1033,10 @@ export default function GoalsScreen() {
                           opacity: pressed ? 0.8 : 1,
                         })}
                       >
-                        <Text style={{ fontSize: 11, fontFamily: "Manrope-Bold", color: dayTypeColor(d.type), width: 32 }}>
+                        <Text style={{ fontSize: 11, fontFamily: "Sora-SemiBold", color: dayTypeColor(d.type), width: 32 }}>
                           {d.day.slice(0, 3).toUpperCase()}
                         </Text>
-                        <Text style={{ fontSize: 12, fontFamily: "Manrope", color: text, flex: 1, lineHeight: 16 }}>
+                        <Text style={{ fontSize: 12, fontFamily: "Sora", color: text, flex: 1, lineHeight: 16 }}>
                           {d.focus}
                         </Text>
                         {hasExercises && (
@@ -1059,15 +1060,15 @@ export default function GoalsScreen() {
                                   width: 4, height: 4, borderRadius: 2,
                                   backgroundColor: dayTypeColor(d.type), opacity: 0.7,
                                 }} />
-                                <Text style={{ fontSize: 12, fontFamily: "Manrope-SemiBold", color: text, flex: 1 }}>
+                                <Text style={{ fontSize: 12, fontFamily: "Sora-Medium", color: text, flex: 1 }}>
                                   {ex.name}
                                 </Text>
-                                <Text style={{ fontSize: 11, fontFamily: "Manrope", color: muted }}>
+                                <Text style={{ fontSize: 11, fontFamily: "Sora", color: muted }}>
                                   {ex.sets}×{ex.reps}
                                 </Text>
                               </View>
                               {(ex as any).weightNote ? (
-                                <Text style={{ fontSize: 11, fontFamily: "Manrope", color: "#a78bfa", marginLeft: 12, lineHeight: 15 }}>
+                                <Text style={{ fontSize: 11, fontFamily: "Sora", color: C.text, marginLeft: 12, lineHeight: 15 }}>
                                   💡 {(ex as any).weightNote}
                                 </Text>
                               ) : null}
@@ -1079,13 +1080,13 @@ export default function GoalsScreen() {
                   );
                 })}
               </View>
-              <Text style={{ fontSize: 12, fontFamily: "Manrope", color: muted, lineHeight: 18, marginBottom: 10 }}>
+              <Text style={{ fontSize: 12, fontFamily: "Sora", color: muted, lineHeight: 18, marginBottom: 10 }}>
                 {effectivePlan.training.reasoning}
               </Text>
               {effectivePlan.training.tips.map((tip, i) => (
                 <View key={i} style={{ flexDirection: "row", gap: 8, marginBottom: 4 }}>
                   <Text style={{ fontSize: 12, color: PINK }}>•</Text>
-                  <Text style={{ fontSize: 12, fontFamily: "Manrope", color: text, flex: 1, lineHeight: 18 }}>{tip}</Text>
+                  <Text style={{ fontSize: 12, fontFamily: "Sora", color: text, flex: 1, lineHeight: 18 }}>{tip}</Text>
                 </View>
               ))}
 
@@ -1101,7 +1102,7 @@ export default function GoalsScreen() {
                   })}
                 >
                   <CheckCircle2 size={14} color={PINK} />
-                  <Text style={{ fontSize: 12, fontFamily: "Manrope-Bold", color: PINK }}>
+                  <Text style={{ fontSize: 12, fontFamily: "Sora-SemiBold", color: PINK }}>
                     {stopRoutineMutation.isPending ? "Stopping…" : "Following this plan — stop"}
                   </Text>
                 </Pressable>
@@ -1116,15 +1117,15 @@ export default function GoalsScreen() {
                   })}
                 >
                   {applyRoutineMutation.isPending
-                    ? <ActivityIndicator size="small" color="#1a1a1a" />
-                    : <Calendar size={14} color="#1a1a1a" />}
-                  <Text style={{ fontSize: 12, fontFamily: "Manrope-Bold", color: "#1a1a1a" }}>
+                    ? <ActivityIndicator size="small" color={C.card} />
+                    : <Calendar size={14} color={C.card} />}
+                  <Text style={{ fontSize: 12, fontFamily: "Sora-SemiBold", color: C.card }}>
                     {applyRoutineMutation.isPending ? "Applying…" : "Apply this plan as my routine"}
                   </Text>
                 </Pressable>
               )}
               {activeRoutine && (
-                <Text style={{ fontSize: 11, fontFamily: "Manrope", color: muted, marginTop: 6, textAlign: "center", lineHeight: 16 }}>
+                <Text style={{ fontSize: 11, fontFamily: "Sora", color: muted, marginTop: 6, textAlign: "center", lineHeight: 16 }}>
                   Missed days roll forward automatically — check the Train tab for what's next.
                 </Text>
               )}
@@ -1134,7 +1135,7 @@ export default function GoalsScreen() {
             <Section icon={<Wrench size={16} color={PURPLE} />} title="AI Routine Coach" color={PURPLE} palette={palette}>
               {adjustMode === "idle" && (
                 <View style={{ gap: 10 }}>
-                  <Text style={{ fontSize: 12, fontFamily: "Manrope", color: muted, lineHeight: 18, marginBottom: 4 }}>
+                  <Text style={{ fontSize: 12, fontFamily: "Sora", color: muted, lineHeight: 18, marginBottom: 4 }}>
                     Let AI adjust an existing routine based on your performance, or create a brand new one.
                   </Text>
                   <Pressable
@@ -1147,7 +1148,7 @@ export default function GoalsScreen() {
                     })}
                   >
                     <Wrench size={14} color={PURPLE} />
-                    <Text style={{ fontSize: 13, fontFamily: "Manrope-Bold", color: PURPLE }}>Adjust Existing Routine</Text>
+                    <Text style={{ fontSize: 13, fontFamily: "Sora-SemiBold", color: PURPLE }}>Adjust Existing Routine</Text>
                   </Pressable>
                   <Pressable
                     onPress={() => router.push("/(tabs)/workouts")}
@@ -1159,7 +1160,7 @@ export default function GoalsScreen() {
                     })}
                   >
                     <PlusCircle size={14} color={LIME} />
-                    <Text style={{ fontSize: 13, fontFamily: "Manrope-Bold", color: LIME }}>Create New Routine with AI</Text>
+                    <Text style={{ fontSize: 13, fontFamily: "Sora-SemiBold", color: LIME }}>Create New Routine with AI</Text>
                   </Pressable>
                 </View>
               )}
@@ -1170,10 +1171,10 @@ export default function GoalsScreen() {
                     <Pressable onPress={() => setAdjustMode("idle")} style={{ marginRight: 10 }}>
                       <ArrowLeft size={18} color={muted} />
                     </Pressable>
-                    <Text style={{ fontSize: 13, fontFamily: "Manrope-Bold", color: text }}>Select a routine to adjust</Text>
+                    <Text style={{ fontSize: 13, fontFamily: "Sora-SemiBold", color: text }}>Select a routine to adjust</Text>
                   </View>
                   {myTemplates.length === 0 ? (
-                    <Text style={{ fontSize: 12, fontFamily: "Manrope", color: muted, textAlign: "center", paddingVertical: 16 }}>
+                    <Text style={{ fontSize: 12, fontFamily: "Sora", color: muted, textAlign: "center", paddingVertical: 16 }}>
                       No routines yet — create one first on the Workouts tab.
                     </Text>
                   ) : (
@@ -1189,7 +1190,7 @@ export default function GoalsScreen() {
                         })}
                       >
                         <Dumbbell size={16} color={PURPLE} />
-                        <Text style={{ flex: 1, fontSize: 14, fontFamily: "Manrope-SemiBold", color: text }}>{t.name}</Text>
+                        <Text style={{ flex: 1, fontSize: 14, fontFamily: "Sora-Medium", color: text }}>{t.name}</Text>
                         <ChevronRight size={16} color={muted} />
                       </Pressable>
                     ))
@@ -1203,29 +1204,29 @@ export default function GoalsScreen() {
                     <Pressable onPress={() => setAdjustMode("pick")} style={{ marginRight: 10 }}>
                       <ArrowLeft size={18} color={muted} />
                     </Pressable>
-                    <Text style={{ flex: 1, fontSize: 13, fontFamily: "Manrope-Bold", color: text }} numberOfLines={1}>
+                    <Text style={{ flex: 1, fontSize: 13, fontFamily: "Sora-SemiBold", color: text }} numberOfLines={1}>
                       Adjusting: {myTemplates.find((t: any) => t.id === adjustTemplateId)?.name}
                     </Text>
                   </View>
-                  <Text style={{ fontSize: 12, fontFamily: "Manrope", color: muted, lineHeight: 18, marginBottom: 10 }}>
+                  <Text style={{ fontSize: 12, fontFamily: "Sora", color: muted, lineHeight: 18, marginBottom: 10 }}>
                     Describe what you'd like changed, or leave blank for AI to suggest improvements based on your performance.
                   </Text>
                   <TextInput
                     value={adjustInstruction}
                     onChangeText={setAdjustInstruction}
                     placeholder="e.g. Add more back exercises, increase weight on squats, swap bench for dumbbell press..."
-                    placeholderTextColor="#555"
+                    placeholderTextColor={C.faint}
                     multiline
                     style={{
-                      backgroundColor: "#1a1a1a", borderRadius: 12, padding: 14,
-                      color: text, fontFamily: "Manrope", fontSize: 14,
+                      backgroundColor: C.card, borderRadius: 12, padding: 14,
+                      color: text, fontFamily: "Sora", fontSize: 14,
                       borderWidth: 1, borderColor: `${PURPLE}44`,
                       minHeight: 80, textAlignVertical: "top",
                       marginBottom: 12,
                     }}
                   />
                   {adjustError && (
-                    <Text style={{ fontSize: 12, fontFamily: "Manrope", color: "#ef4444", marginBottom: 10 }}>{adjustError}</Text>
+                    <Text style={{ fontSize: 12, fontFamily: "Sora", color: C.danger, marginBottom: 10 }}>{adjustError}</Text>
                   )}
                   <Pressable
                     onPress={() => adjustTemplateId && aiAdjustMutation.mutate({ templateId: adjustTemplateId, instruction: adjustInstruction })}
@@ -1237,9 +1238,9 @@ export default function GoalsScreen() {
                     })}
                   >
                     {aiAdjustMutation.isPending
-                      ? <ActivityIndicator size="small" color="#1a1a1a" />
-                      : <Sparkles size={14} color="#1a1a1a" />}
-                    <Text style={{ fontSize: 13, fontFamily: "Manrope-Bold", color: "#1a1a1a" }}>
+                      ? <ActivityIndicator size="small" color={C.card} />
+                      : <Sparkles size={14} color={C.card} />}
+                    <Text style={{ fontSize: 13, fontFamily: "Sora-SemiBold", color: C.card }}>
                       {aiAdjustMutation.isPending ? "Analyzing…" : "Generate Adjustments"}
                     </Text>
                   </Pressable>
@@ -1252,7 +1253,7 @@ export default function GoalsScreen() {
                     <Pressable onPress={() => { setAdjustMode("instruct"); setAdjustResult(null); }} style={{ marginRight: 10 }}>
                       <ArrowLeft size={18} color={muted} />
                     </Pressable>
-                    <Text style={{ fontSize: 13, fontFamily: "Manrope-Bold", color: text }}>Review Changes</Text>
+                    <Text style={{ fontSize: 13, fontFamily: "Sora-SemiBold", color: text }}>Review Changes</Text>
                   </View>
 
                   {adjustResult.changes.length > 0 && (
@@ -1260,14 +1261,14 @@ export default function GoalsScreen() {
                       {adjustResult.changes.map((c, i) => (
                         <View key={i} style={{ flexDirection: "row", gap: 6, marginBottom: 4 }}>
                           <Text style={{ fontSize: 12, color: PURPLE }}>•</Text>
-                          <Text style={{ fontSize: 12, fontFamily: "Manrope", color: text, flex: 1, lineHeight: 18 }}>{c}</Text>
+                          <Text style={{ fontSize: 12, fontFamily: "Sora", color: text, flex: 1, lineHeight: 18 }}>{c}</Text>
                         </View>
                       ))}
                     </View>
                   )}
 
                   {adjustResult.proposedExercises.map((ex, i) => {
-                    const actionColor = ex.action === "added" ? LIME : ex.action === "removed" ? "#ef4444" : ex.action === "modified" ? BLUE : muted;
+                    const actionColor = ex.action === "added" ? LIME : ex.action === "removed" ? C.danger : ex.action === "modified" ? BLUE : muted;
                     const actionLabel = ex.action === "added" ? "NEW" : ex.action === "removed" ? "REMOVED" : ex.action === "modified" ? "MODIFIED" : "KEPT";
                     return (
                       <View key={i} style={{
@@ -1278,23 +1279,23 @@ export default function GoalsScreen() {
                       }}>
                         <View style={{ flex: 1 }}>
                           <Text style={{
-                            fontSize: 13, fontFamily: "Manrope-SemiBold", color: text,
+                            fontSize: 13, fontFamily: "Sora-Medium", color: text,
                             textDecorationLine: ex.action === "removed" ? "line-through" : "none",
                           }}>{ex.name}</Text>
-                          <Text style={{ fontSize: 11, fontFamily: "Manrope", color: muted }}>{ex.sets}×{ex.reps}</Text>
+                          <Text style={{ fontSize: 11, fontFamily: "Sora", color: muted }}>{ex.sets}×{ex.reps}</Text>
                           {ex.weightNote && (
-                            <Text style={{ fontSize: 11, fontFamily: "Manrope", color: PURPLE, marginTop: 2 }}>{ex.weightNote}</Text>
+                            <Text style={{ fontSize: 11, fontFamily: "Sora", color: PURPLE, marginTop: 2 }}>{ex.weightNote}</Text>
                           )}
                         </View>
                         <View style={{ backgroundColor: `${actionColor}22`, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
-                          <Text style={{ fontSize: 9, fontFamily: "Manrope-Bold", color: actionColor, letterSpacing: 0.5 }}>{actionLabel}</Text>
+                          <Text style={{ fontSize: 9, fontFamily: "Sora-SemiBold", color: actionColor, letterSpacing: 0.5 }}>{actionLabel}</Text>
                         </View>
                       </View>
                     );
                   })}
 
                   {adjustError && (
-                    <Text style={{ fontSize: 12, fontFamily: "Manrope", color: "#ef4444", marginTop: 8 }}>{adjustError}</Text>
+                    <Text style={{ fontSize: 12, fontFamily: "Sora", color: C.danger, marginTop: 8 }}>{adjustError}</Text>
                   )}
 
                   <View style={{ flexDirection: "row", gap: 10, marginTop: 14 }}>
@@ -1305,7 +1306,7 @@ export default function GoalsScreen() {
                         backgroundColor: `${muted}22`, opacity: pressed ? 0.6 : 1,
                       })}
                     >
-                      <Text style={{ fontSize: 13, fontFamily: "Manrope-Bold", color: muted }}>Back</Text>
+                      <Text style={{ fontSize: 13, fontFamily: "Sora-SemiBold", color: muted }}>Back</Text>
                     </Pressable>
                     <Pressable
                       onPress={() => adjustTemplateId && applyAdjustMutation.mutate({ templateId: adjustTemplateId, exercises: adjustResult.proposedExercises })}
@@ -1317,9 +1318,9 @@ export default function GoalsScreen() {
                       })}
                     >
                       {applyAdjustMutation.isPending
-                        ? <ActivityIndicator size="small" color="#1a1a1a" />
-                        : <Check size={14} color="#1a1a1a" />}
-                      <Text style={{ fontSize: 13, fontFamily: "Manrope-Bold", color: "#1a1a1a" }}>
+                        ? <ActivityIndicator size="small" color={C.card} />
+                        : <Check size={14} color={C.card} />}
+                      <Text style={{ fontSize: 13, fontFamily: "Sora-SemiBold", color: C.card }}>
                         {applyAdjustMutation.isPending ? "Applying…" : "Apply Changes"}
                       </Text>
                     </Pressable>
@@ -1343,19 +1344,19 @@ export default function GoalsScreen() {
                   {adaptMutation.isPending
                     ? <ActivityIndicator size="small" color={BLUE} />
                     : <RefreshCw size={14} color={BLUE} />}
-                  <Text style={{ fontSize: 12, fontFamily: "Manrope-Bold", color: BLUE }}>
+                  <Text style={{ fontSize: 12, fontFamily: "Sora-SemiBold", color: BLUE }}>
                     {adaptMutation.isPending ? "Checking…" : "Check for plan updates"}
                   </Text>
                 </Pressable>
 
                 {adaptError && (
-                  <Text style={{ fontSize: 12, fontFamily: "Manrope", color: "#ef4444", marginTop: 10, textAlign: "center" }}>
+                  <Text style={{ fontSize: 12, fontFamily: "Sora", color: C.danger, marginTop: 10, textAlign: "center" }}>
                     {adaptError}
                   </Text>
                 )}
 
                 {adaptProposals !== null && adaptProposals.length === 0 && (
-                  <Text style={{ fontSize: 12, fontFamily: "Manrope", color: muted, marginTop: 10, textAlign: "center", lineHeight: 18 }}>
+                  <Text style={{ fontSize: 12, fontFamily: "Sora", color: muted, marginTop: 10, textAlign: "center", lineHeight: 18 }}>
                     No suggested changes right now — keep up the good work!
                   </Text>
                 )}
@@ -1364,17 +1365,17 @@ export default function GoalsScreen() {
                   <View key={p.templateExerciseId} style={{
                     backgroundColor: `${BLUE}11`, borderRadius: 12, padding: 12, marginTop: 10,
                   }}>
-                    <Text style={{ fontSize: 13, fontFamily: "Manrope-Bold", color: text }}>
+                    <Text style={{ fontSize: 13, fontFamily: "Sora-SemiBold", color: text }}>
                       {p.exerciseName}
                     </Text>
-                    <Text style={{ fontSize: 11, fontFamily: "Manrope", color: muted, marginBottom: 4 }}>
+                    <Text style={{ fontSize: 11, fontFamily: "Sora", color: muted, marginBottom: 4 }}>
                       {p.templateName}
                     </Text>
-                    <Text style={{ fontSize: 12, fontFamily: "Manrope", color: text, marginBottom: 6 }}>
+                    <Text style={{ fontSize: 12, fontFamily: "Sora", color: text, marginBottom: 6 }}>
                       {p.currentValue != null ? `${gramsToLbs(p.currentValue)} lbs → ` : ""}
-                      <Text style={{ fontFamily: "Manrope-Bold", color: BLUE }}>{gramsToLbs(p.proposedValue)} lbs</Text>
+                      <Text style={{ fontFamily: "Sora-SemiBold", color: BLUE }}>{gramsToLbs(p.proposedValue)} lbs</Text>
                     </Text>
-                    <Text style={{ fontSize: 12, fontFamily: "Manrope", color: muted, lineHeight: 17, marginBottom: 10 }}>
+                    <Text style={{ fontSize: 12, fontFamily: "Sora", color: muted, lineHeight: 17, marginBottom: 10 }}>
                       {p.reason}
                     </Text>
                     <View style={{ flexDirection: "row", gap: 8 }}>
@@ -1387,7 +1388,7 @@ export default function GoalsScreen() {
                           opacity: (pressed || approveAdaptMutation.isPending) ? 0.6 : 1,
                         })}
                       >
-                        <Text style={{ fontSize: 12, fontFamily: "Manrope-Bold", color: "#1a1a1a" }}>Approve</Text>
+                        <Text style={{ fontSize: 12, fontFamily: "Sora-SemiBold", color: C.card }}>Approve</Text>
                       </Pressable>
                       <Pressable
                         onPress={() => setAdaptProposals(prev => prev?.filter(x => x.templateExerciseId !== p.templateExerciseId) ?? null)}
@@ -1397,7 +1398,7 @@ export default function GoalsScreen() {
                           opacity: pressed ? 0.6 : 1,
                         })}
                       >
-                        <Text style={{ fontSize: 12, fontFamily: "Manrope-Bold", color: muted }}>Dismiss</Text>
+                        <Text style={{ fontSize: 12, fontFamily: "Sora-SemiBold", color: muted }}>Dismiss</Text>
                       </Pressable>
                     </View>
                   </View>
@@ -1406,7 +1407,7 @@ export default function GoalsScreen() {
                 {adaptNotes.length > 0 && (
                   <View style={{ marginTop: 10, gap: 4 }}>
                     {adaptNotes.map((note, i) => (
-                      <Text key={i} style={{ fontSize: 12, fontFamily: "Manrope", color: muted, lineHeight: 17 }}>
+                      <Text key={i} style={{ fontSize: 12, fontFamily: "Sora", color: muted, lineHeight: 17 }}>
                         💡 {note}
                       </Text>
                     ))}
@@ -1427,9 +1428,9 @@ export default function GoalsScreen() {
                     backgroundColor: `${PURPLE}33`,
                     alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 1,
                   }}>
-                    <Text style={{ fontSize: 11, fontFamily: "Manrope-Bold", color: PURPLE }}>{i + 1}</Text>
+                    <Text style={{ fontSize: 11, fontFamily: "Sora-SemiBold", color: PURPLE }}>{i + 1}</Text>
                   </View>
-                  <Text style={{ fontSize: 13, fontFamily: "Manrope", color: text, flex: 1, lineHeight: 19 }}>
+                  <Text style={{ fontSize: 13, fontFamily: "Sora", color: text, flex: 1, lineHeight: 19 }}>
                     {action}
                   </Text>
                 </View>
@@ -1445,7 +1446,7 @@ export default function GoalsScreen() {
                 opacity: (pressed || aiMutation.isPending) ? 0.5 : 1,
               })}
             >
-              <Text style={{ fontSize: 12, fontFamily: "Manrope-SemiBold", color: "#7c3aed" }}>
+              <Text style={{ fontSize: 12, fontFamily: "Sora-Medium", color: C.text }}>
                 Regenerate Plan
               </Text>
             </Pressable>
@@ -1460,7 +1461,7 @@ export default function GoalsScreen() {
           }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 }}>
               <Target size={16} color={LIME} />
-              <Text style={{ flex: 1, fontSize: 14, fontFamily: "Manrope-Bold", color: text }}>
+              <Text style={{ flex: 1, fontSize: 14, fontFamily: "Sora-SemiBold", color: text }}>
                 Daily Targets
               </Text>
               {editingTargets ? (
@@ -1469,7 +1470,7 @@ export default function GoalsScreen() {
                     onPress={() => setEditingTargets(false)}
                     style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
                   >
-                    <Text style={{ fontSize: 13, fontFamily: "Manrope-Bold", color: muted }}>Cancel</Text>
+                    <Text style={{ fontSize: 13, fontFamily: "Sora-SemiBold", color: muted }}>Cancel</Text>
                   </Pressable>
                   <Pressable
                     onPress={saveTargets}
@@ -1479,14 +1480,14 @@ export default function GoalsScreen() {
                       opacity: (pressed || adjustNutrition.isPending) ? 0.7 : 1,
                     })}
                   >
-                    <Text style={{ fontSize: 13, fontFamily: "Manrope-Bold", color: "#0a0a0a" }}>
+                    <Text style={{ fontSize: 13, fontFamily: "Sora-SemiBold", color: C.bg }}>
                       {adjustNutrition.isPending ? "…" : "Save"}
                     </Text>
                   </Pressable>
                 </View>
               ) : (
                 <Pressable onPress={openTargetEditor} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-                  <Text style={{ fontSize: 13, fontFamily: "Manrope-Bold", color: LIME }}>Edit</Text>
+                  <Text style={{ fontSize: 13, fontFamily: "Sora-SemiBold", color: LIME }}>Edit</Text>
                 </Pressable>
               )}
             </View>
@@ -1500,19 +1501,19 @@ export default function GoalsScreen() {
                   { label: "Fat",      unit: "g",    value: draftFat,  set: setDraftFat,  color: PURPLE },
                 ].map(f => (
                   <View key={f.label} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                    <Text style={{ width: 64, fontSize: 12, fontFamily: "Manrope-Bold", color: f.color }}>{f.label}</Text>
+                    <Text style={{ width: 64, fontSize: 12, fontFamily: "Sora-SemiBold", color: f.color }}>{f.label}</Text>
                     <TextInput
                       value={f.value}
                       onChangeText={f.set}
                       keyboardType="numeric"
                       style={{
-                        flex: 1, backgroundColor: "#1a1a1a", borderRadius: 10,
+                        flex: 1, backgroundColor: C.card, borderRadius: 10,
                         paddingHorizontal: 12, paddingVertical: 8,
-                        fontSize: 16, fontFamily: "Manrope-Bold", color: f.color,
+                        fontSize: 16, fontFamily: "Sora-SemiBold", color: f.color,
                         borderWidth: 1, borderColor: f.color + "44",
                       }}
                     />
-                    <Text style={{ width: 32, fontSize: 11, fontFamily: "Manrope", color: muted }}>{f.unit}</Text>
+                    <Text style={{ width: 32, fontSize: 11, fontFamily: "Sora", color: muted }}>{f.unit}</Text>
                   </View>
                 ))}
               </View>
@@ -1531,14 +1532,14 @@ export default function GoalsScreen() {
                         <Text style={{ ...(DOT as any), fontSize: 26, color: m.color, lineHeight: 30 }}>
                           {m.value}
                         </Text>
-                        <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: muted, marginTop: 2 }}>
+                        <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: muted, marginTop: 2 }}>
                           {m.unit}
                         </Text>
-                        <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: muted }}>
+                        <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: muted }}>
                           {m.label}
                         </Text>
                         {m.pct != null && (
-                          <Text style={{ fontSize: 10, fontFamily: "Manrope-Bold", color: m.color, marginTop: 2 }}>{m.pct}%</Text>
+                          <Text style={{ fontSize: 10, fontFamily: "Sora-SemiBold", color: m.color, marginTop: 2 }}>{m.pct}%</Text>
                         )}
                       </View>
                     ))}
@@ -1553,7 +1554,7 @@ export default function GoalsScreen() {
               const planReasoning = effectivePlan?.nutrition?.reasoning;
               if (reason) {
                 return (
-                  <Text style={{ fontSize: 11, fontFamily: "Manrope", color: muted, marginTop: 14, lineHeight: 16 }}>
+                  <Text style={{ fontSize: 11, fontFamily: "Sora", color: muted, marginTop: 14, lineHeight: 16 }}>
                     {reason}
                   </Text>
                 );
@@ -1561,20 +1562,20 @@ export default function GoalsScreen() {
               if (planReasoning) {
                 return (
                   <View style={{ marginTop: 14 }}>
-                    <Text style={{ fontSize: 11, fontFamily: "Manrope", color: muted, lineHeight: 16, marginBottom: 6 }}>
+                    <Text style={{ fontSize: 11, fontFamily: "Sora", color: muted, lineHeight: 16, marginBottom: 6 }}>
                       {planReasoning}
                     </Text>
                     {planTips?.map((tip: string, i: number) => (
                       <View key={i} style={{ flexDirection: "row", gap: 6, marginBottom: 3 }}>
                         <Text style={{ fontSize: 11, color: LIME }}>•</Text>
-                        <Text style={{ fontSize: 11, fontFamily: "Manrope", color: text, flex: 1, lineHeight: 16 }}>{tip}</Text>
+                        <Text style={{ fontSize: 11, fontFamily: "Sora", color: text, flex: 1, lineHeight: 16 }}>{tip}</Text>
                       </View>
                     ))}
                   </View>
                 );
               }
               return (
-                <Text style={{ fontSize: 11, fontFamily: "Manrope", color: muted, marginTop: 14, lineHeight: 16 }}>
+                <Text style={{ fontSize: 11, fontFamily: "Sora", color: muted, marginTop: 14, lineHeight: 16 }}>
                   Auto-calculated from your goals. Tap Edit to set manually.
                 </Text>
               );
@@ -1583,7 +1584,7 @@ export default function GoalsScreen() {
         )}
 
         {/* ── Active Goals ── */}
-        <Text style={{ fontSize: 11, fontFamily: "Manrope-Bold", letterSpacing: 0.8, color: muted, marginBottom: 10 }}>
+        <Text style={{ fontSize: 11, fontFamily: "Sora-SemiBold", letterSpacing: 0.8, color: muted, marginBottom: 10 }}>
           ACTIVE GOALS
         </Text>
 
@@ -1594,7 +1595,7 @@ export default function GoalsScreen() {
             alignItems: "center", justifyContent: "center", gap: 10, marginBottom: 20,
           }}>
             <Target size={32} color={muted} strokeWidth={1.5} />
-            <Text style={{ fontSize: 14, fontFamily: "Manrope-SemiBold", color: muted, textAlign: "center" }}>
+            <Text style={{ fontSize: 14, fontFamily: "Sora-Medium", color: muted, textAlign: "center" }}>
               No active goals. Add one to get started!
             </Text>
           </View>
@@ -1615,7 +1616,7 @@ export default function GoalsScreen() {
         {/* ── Past Goals ── */}
         {pastGoals.length > 0 && (
           <>
-            <Text style={{ fontSize: 11, fontFamily: "Manrope-Bold", letterSpacing: 0.8, color: muted, marginBottom: 10 }}>
+            <Text style={{ fontSize: 11, fontFamily: "Sora-SemiBold", letterSpacing: 0.8, color: muted, marginBottom: 10 }}>
               COMPLETED
             </Text>
             {pastGoals.map((g: any) => (
@@ -1625,7 +1626,7 @@ export default function GoalsScreen() {
                 flexDirection: "row", alignItems: "center", gap: 10,
               }}>
                 <CheckCircle2 size={16} color={LIME} />
-                <Text style={{ fontSize: 13, fontFamily: "Manrope-SemiBold", color: text, flex: 1 }} numberOfLines={1}>
+                <Text style={{ fontSize: 13, fontFamily: "Sora-Medium", color: text, flex: 1 }} numberOfLines={1}>
                   {g.label}
                 </Text>
               </View>
@@ -1657,7 +1658,7 @@ export default function GoalsScreen() {
           >
             {/* Modal header */}
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
-              <Text style={{ fontSize: 20, fontFamily: "Manrope-ExtraBold", color: text }}>New Goal</Text>
+              <Text style={{ fontSize: 20, fontFamily: "Sora-Bold", color: text }}>New Goal</Text>
               <Pressable onPress={() => setModalOpen(false)} hitSlop={8}
                 style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
               >
@@ -1666,7 +1667,7 @@ export default function GoalsScreen() {
             </View>
 
             {/* Goal type grid */}
-            <Text style={{ fontSize: 12, fontFamily: "Manrope-Bold", color: text, marginBottom: 10 }}>
+            <Text style={{ fontSize: 12, fontFamily: "Sora-SemiBold", color: text, marginBottom: 10 }}>
               Goal Type
             </Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 20 }}>
@@ -1680,16 +1681,16 @@ export default function GoalsScreen() {
                       flexDirection: "row", alignItems: "center", gap: 6,
                       borderRadius: 20, paddingHorizontal: 14, paddingVertical: 10,
                       width: "47%",
-                      backgroundColor: selected ? "#ffffff" : "transparent",
+                      backgroundColor: selected ? C.text : "transparent",
                       borderWidth: 1.5,
-                      borderColor: selected ? "#ffffff" : border,
+                      borderColor: selected ? C.text : border,
                       opacity: pressed ? 0.8 : 1,
                     })}
                   >
-                    <t.Icon size={14} color={selected ? "#0a0a0a" : t.color} />
+                    <t.Icon size={14} color={selected ? C.bg : t.color} />
                     <Text style={{
-                      fontSize: 13, fontFamily: "Manrope-Bold",
-                      color: selected ? "#0a0a0a" : text,
+                      fontSize: 13, fontFamily: "Sora-SemiBold",
+                      color: selected ? C.bg : text,
                     }}>
                       {t.label}
                     </Text>
@@ -1699,8 +1700,8 @@ export default function GoalsScreen() {
             </View>
 
             {/* Label */}
-            <Text style={{ fontSize: 12, fontFamily: "Manrope-Bold", color: text, marginBottom: 8 }}>
-              Label <Text style={{ color: muted, fontFamily: "Manrope" }}>(optional)</Text>
+            <Text style={{ fontSize: 12, fontFamily: "Sora-SemiBold", color: text, marginBottom: 8 }}>
+              Label <Text style={{ color: muted, fontFamily: "Sora" }}>(optional)</Text>
             </Text>
             <TextInput
               value={labelText}
@@ -1708,8 +1709,8 @@ export default function GoalsScreen() {
               placeholder={goalTypeConfig(selectedType).label + " Goal"}
               placeholderTextColor={muted}
               style={{
-                backgroundColor: "#1a1a1a", borderRadius: 14, padding: 14,
-                color: text, fontFamily: "Manrope", fontSize: 14,
+                backgroundColor: C.card, borderRadius: 14, padding: 14,
+                color: text, fontFamily: "Sora", fontSize: 14,
                 marginBottom: 16, borderWidth: 1, borderColor: border,
               }}
             />
@@ -1717,7 +1718,7 @@ export default function GoalsScreen() {
             {/* Target value + date */}
             <View style={{ flexDirection: "row", gap: 10, marginBottom: 24 }}>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 12, fontFamily: "Manrope-Bold", color: text, marginBottom: 8 }}>
+                <Text style={{ fontSize: 12, fontFamily: "Sora-SemiBold", color: text, marginBottom: 8 }}>
                   {selectedType === "body_comp"
                     ? "Target Body Fat (%)"
                     : selectedType === "strength"
@@ -1731,15 +1732,15 @@ export default function GoalsScreen() {
                   placeholderTextColor={muted}
                   keyboardType="decimal-pad"
                   style={{
-                    backgroundColor: "#1a1a1a", borderRadius: 14, padding: 14,
-                    color: text, fontFamily: "Manrope", fontSize: 14,
+                    backgroundColor: C.card, borderRadius: 14, padding: 14,
+                    color: text, fontFamily: "Sora", fontSize: 14,
                     borderWidth: 1, borderColor: border,
                   }}
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 12, fontFamily: "Manrope-Bold", color: text, marginBottom: 8 }}>
-                  Target Date <Text style={{ color: muted, fontFamily: "Manrope" }}>(optional)</Text>
+                <Text style={{ fontSize: 12, fontFamily: "Sora-SemiBold", color: text, marginBottom: 8 }}>
+                  Target Date <Text style={{ color: muted, fontFamily: "Sora" }}>(optional)</Text>
                 </Text>
                 <TextInput
                   value={deadlineText}
@@ -1748,8 +1749,8 @@ export default function GoalsScreen() {
                   placeholderTextColor={muted}
                   keyboardType={Platform.OS === "web" ? "default" : "numbers-and-punctuation"}
                   style={{
-                    backgroundColor: "#1a1a1a", borderRadius: 14, padding: 14,
-                    color: text, fontFamily: "Manrope", fontSize: 14,
+                    backgroundColor: C.card, borderRadius: 14, padding: 14,
+                    color: text, fontFamily: "Sora", fontSize: 14,
                     borderWidth: 1, borderColor: border,
                   }}
                 />
@@ -1761,12 +1762,12 @@ export default function GoalsScreen() {
               onPress={handleCreate}
               disabled={createGoal.isPending}
               style={({ pressed }) => ({
-                backgroundColor: "#2a2a2a", borderRadius: 16, paddingVertical: 16,
+                backgroundColor: C.line, borderRadius: 16, paddingVertical: 16,
                 alignItems: "center",
                 opacity: (pressed || createGoal.isPending) ? 0.7 : 1,
               })}
             >
-              <Text style={{ fontSize: 15, fontFamily: "Manrope-ExtraBold", color: text }}>
+              <Text style={{ fontSize: 15, fontFamily: "Sora-Bold", color: text }}>
                 {createGoal.isPending ? "Saving…" : "Create Goal"}
               </Text>
             </Pressable>
@@ -1778,23 +1779,23 @@ export default function GoalsScreen() {
       <Modal visible={showPrefs} transparent animationType="slide" onRequestClose={() => setShowPrefs(false)}>
         <Pressable onPress={() => setShowPrefs(false)} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.65)" }} />
         <View style={{
-          backgroundColor: "#141414", borderTopLeftRadius: 28, borderTopRightRadius: 28,
-          borderWidth: 1, borderColor: "#2a2a2a",
+          backgroundColor: C.card, borderTopLeftRadius: 28, borderTopRightRadius: 28,
+          borderWidth: 1, borderColor: C.line,
           paddingHorizontal: 20, paddingTop: 20, paddingBottom: 44,
         }}>
           {/* Header */}
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-            <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 20, color: "#f4f4f4" }}>Personalize Your Plan</Text>
+            <Text style={{ fontFamily: "Sora-Bold", fontSize: 20, color: C.text }}>Personalize Your Plan</Text>
             <Pressable onPress={() => setShowPrefs(false)} hitSlop={8} style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>
-              <X size={22} color="#666" />
+              <X size={22} color={C.muted} />
             </Pressable>
           </View>
-          <Text style={{ fontFamily: "Manrope", fontSize: 13, color: "#888", marginBottom: 20 }}>
+          <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.muted, marginBottom: 20 }}>
             Tell the AI a few things so it can tailor workouts and macros specifically for you.
           </Text>
 
           {/* Experience level */}
-          <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: "#aaa", letterSpacing: 0.6, marginBottom: 10 }}>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.text2, letterSpacing: 0.6, marginBottom: 10 }}>
             TRAINING EXPERIENCE
           </Text>
           <View style={{ flexDirection: "row", gap: 8, marginBottom: 18 }}>
@@ -1808,19 +1809,19 @@ export default function GoalsScreen() {
                 <Pressable key={opt.key} onPress={() => setPrefExperience(opt.key)}
                   style={({ pressed }) => ({
                     flex: 1, borderRadius: 14, padding: 12, alignItems: "center",
-                    backgroundColor: sel ? "#1a1a2e" : "#1e1e1e",
-                    borderWidth: 1.5, borderColor: sel ? "#a78bfa" : "#2a2a2a",
+                    backgroundColor: sel ? C.card : C.card,
+                    borderWidth: 1.5, borderColor: sel ? C.text : C.line,
                     opacity: pressed ? 0.8 : 1,
                   })}>
-                  <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: sel ? "#a78bfa" : "#f4f4f4" }}>{opt.label}</Text>
-                  <Text style={{ fontFamily: "Manrope", fontSize: 11, color: "#666", marginTop: 2 }}>{opt.sub}</Text>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: sel ? C.text : C.text }}>{opt.label}</Text>
+                  <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted, marginTop: 2 }}>{opt.sub}</Text>
                 </Pressable>
               );
             })}
           </View>
 
           {/* Workout duration */}
-          <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: "#aaa", letterSpacing: 0.6, marginBottom: 10 }}>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.text2, letterSpacing: 0.6, marginBottom: 10 }}>
             WORKOUT DURATION
           </Text>
           <View style={{ flexDirection: "row", gap: 8, marginBottom: 18 }}>
@@ -1830,19 +1831,19 @@ export default function GoalsScreen() {
                 <Pressable key={mins} onPress={() => setPrefDuration(mins)}
                   style={({ pressed }) => ({
                     flex: 1, borderRadius: 14, paddingVertical: 12, alignItems: "center",
-                    backgroundColor: sel ? "#1a1a2e" : "#1e1e1e",
-                    borderWidth: 1.5, borderColor: sel ? "#a78bfa" : "#2a2a2a",
+                    backgroundColor: sel ? C.card : C.card,
+                    borderWidth: 1.5, borderColor: sel ? C.text : C.line,
                     opacity: pressed ? 0.8 : 1,
                   })}>
-                  <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: sel ? "#a78bfa" : "#f4f4f4" }}>{mins}</Text>
-                  <Text style={{ fontFamily: "Manrope", fontSize: 10, color: "#666" }}>min</Text>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: sel ? C.text : C.text }}>{mins}</Text>
+                  <Text style={{ fontFamily: "Sora", fontSize: 10, color: C.muted }}>min</Text>
                 </Pressable>
               );
             })}
           </View>
 
           {/* Equipment */}
-          <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: "#aaa", letterSpacing: 0.6, marginBottom: 10 }}>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.text2, letterSpacing: 0.6, marginBottom: 10 }}>
             AVAILABLE EQUIPMENT
           </Text>
           <View style={{ gap: 8, marginBottom: 18 }}>
@@ -1858,21 +1859,21 @@ export default function GoalsScreen() {
                   style={({ pressed }) => ({
                     flexDirection: "row", alignItems: "center", gap: 12,
                     borderRadius: 14, padding: 13,
-                    backgroundColor: sel ? "#1a1a2e" : "#1e1e1e",
-                    borderWidth: 1.5, borderColor: sel ? "#a78bfa" : "#2a2a2a",
+                    backgroundColor: sel ? C.card : C.card,
+                    borderWidth: 1.5, borderColor: sel ? C.text : C.line,
                     opacity: pressed ? 0.8 : 1,
                   })}>
                   <View style={{
                     width: 18, height: 18, borderRadius: 9,
-                    borderWidth: 2, borderColor: sel ? "#a78bfa" : "#555",
-                    backgroundColor: sel ? "#a78bfa" : "transparent",
+                    borderWidth: 2, borderColor: sel ? C.text : C.faint,
+                    backgroundColor: sel ? C.text : "transparent",
                     alignItems: "center", justifyContent: "center",
                   }}>
-                    {sel && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "#141414" }} />}
+                    {sel && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.card }} />}
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: sel ? "#a78bfa" : "#f4f4f4" }}>{opt.label}</Text>
-                    <Text style={{ fontFamily: "Manrope", fontSize: 11, color: "#666", marginTop: 1 }}>{opt.sub}</Text>
+                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: sel ? C.text : C.text }}>{opt.label}</Text>
+                    <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted, marginTop: 1 }}>{opt.sub}</Text>
                   </View>
                 </Pressable>
               );
@@ -1880,19 +1881,19 @@ export default function GoalsScreen() {
           </View>
 
           {/* Injuries / limitations (optional) */}
-          <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: "#aaa", letterSpacing: 0.6, marginBottom: 8 }}>
-            INJURIES OR LIMITATIONS <Text style={{ fontFamily: "Manrope", color: "#555" }}>(optional)</Text>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.text2, letterSpacing: 0.6, marginBottom: 8 }}>
+            INJURIES OR LIMITATIONS <Text style={{ fontFamily: "Sora", color: C.faint }}>(optional)</Text>
           </Text>
           <TextInput
             value={prefLimitations}
             onChangeText={setPrefLimitations}
             placeholder="e.g. bad lower back, no heavy squats, recovering from shoulder surgery…"
-            placeholderTextColor="#444"
+            placeholderTextColor={C.faint}
             multiline
             style={{
-              backgroundColor: "#1e1e1e", borderRadius: 14, padding: 13,
-              fontFamily: "Manrope", fontSize: 13, color: "#f4f4f4",
-              borderWidth: 1, borderColor: "#2a2a2a",
+              backgroundColor: C.card, borderRadius: 14, padding: 13,
+              fontFamily: "Sora", fontSize: 13, color: C.text,
+              borderWidth: 1, borderColor: C.line,
               minHeight: 60, textAlignVertical: "top", marginBottom: 20,
             }}
           />
@@ -1902,15 +1903,15 @@ export default function GoalsScreen() {
             onPress={() => aiMutation.mutate(currentPrefs)}
             disabled={aiMutation.isPending}
             style={({ pressed }) => ({
-              backgroundColor: "#a78bfa", borderRadius: 16, paddingVertical: 16,
+              backgroundColor: C.text, borderRadius: 16, paddingVertical: 16,
               flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10,
               opacity: (pressed || aiMutation.isPending) ? 0.7 : 1,
             })}
           >
             {aiMutation.isPending
-              ? <ActivityIndicator size="small" color="#fff" />
-              : <Sparkles size={18} color="#fff" />}
-            <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 16, color: "#fff" }}>
+              ? <ActivityIndicator size="small" color={C.bg} />
+              : <Sparkles size={18} color={C.bg} />}
+            <Text style={{ fontFamily: "Sora-Bold", fontSize: 16, color: C.bg }}>
               {aiMutation.isPending ? "Generating your plan…" : "Generate My Plan"}
             </Text>
           </Pressable>

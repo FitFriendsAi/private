@@ -7,15 +7,10 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import * as SplashScreen from "expo-splash-screen";
 import {
   useFonts,
-  Manrope_400Regular,
-  Manrope_500Medium,
-  Manrope_600SemiBold,
-  Manrope_700Bold,
-  Manrope_800ExtraBold,
-} from "@expo-google-fonts/manrope";
-import { Doto_900Black } from "@expo-google-fonts/doto";
-import { Sora_400Regular, Sora_500Medium, Sora_600SemiBold, Sora_700Bold } from "@expo-google-fonts/sora";
+  Sora_400Regular, Sora_500Medium, Sora_600SemiBold, Sora_700Bold,
+} from "@expo-google-fonts/sora";
 import { BrandSplash } from "@/components/brand/BrandSplash";
+import { isDark } from "@/lib/theme";
 import { queryClient } from "@/lib/queryClient";
 import { StatusBar } from "expo-status-bar";
 
@@ -23,12 +18,6 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
-    Manrope: Manrope_400Regular,
-    "Manrope-Medium": Manrope_500Medium,
-    "Manrope-SemiBold": Manrope_600SemiBold,
-    "Manrope-Bold": Manrope_700Bold,
-    "Manrope-ExtraBold": Manrope_800ExtraBold,
-    Doto: Doto_900Black,
     Sora: Sora_400Regular,
     "Sora-Medium": Sora_500Medium,
     "Sora-SemiBold": Sora_600SemiBold,
@@ -51,7 +40,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
-          <StatusBar style="auto" />
+          <StatusBar style={isDark ? "light" : "dark"} />
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="login" options={{ headerShown: false }} />

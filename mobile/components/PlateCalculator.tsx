@@ -9,11 +9,12 @@ import { useState, useMemo } from "react";
 import { View, Text, Pressable, Modal, TextInput, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { X, Minus, Plus } from "lucide-react-native";
+import { C, inkA, paperA } from "@/lib/theme";
 
-const LIME = "#c8e84c";
-const DARK = "#111111";
-const CARD = "#1a1a1a";
-const MUTED = "#888888";
+const LIME = C.text;
+const DARK = C.card;
+const CARD = C.card;
+const MUTED = C.muted;
 
 const BAR_WEIGHTS = [45, 25] as const;
 type BarWeight = (typeof BAR_WEIGHTS)[number];
@@ -61,7 +62,7 @@ function PlateStack({ plates, side }: { plates: number[]; side: "left" | "right"
             width: 15, height: PLATE_HEIGHT[w], borderRadius: 3,
             backgroundColor: PLATE_COLOR[w],
             marginLeft: i === 0 ? 0 : 2,
-            borderWidth: 1, borderColor: "rgba(0,0,0,0.3)",
+            borderWidth: 1, borderColor: paperA(0.3),
           }}
         />
       ))}
@@ -107,19 +108,19 @@ export function PlateCalculator({ visible, onClose }: Props) {
           <View style={{
             flexDirection: "row", alignItems: "center", justifyContent: "space-between",
             paddingHorizontal: 20, paddingVertical: 14,
-            borderBottomWidth: 1, borderBottomColor: "#222",
+            borderBottomWidth: 1, borderBottomColor: C.line,
           }}>
-            <Text style={{ fontFamily: "Manrope-Bold", fontSize: 17, color: "#fff" }}>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 17, color: C.text }}>
               Plate Calculator
             </Text>
             <Pressable onPress={onClose} hitSlop={10} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-              <X size={22} color="#fff" />
+              <X size={22} color={C.text} />
             </Pressable>
           </View>
 
           <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
             {/* Bar weight toggle */}
-            <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: MUTED, marginBottom: 8 }}>
+            <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: MUTED, marginBottom: 8 }}>
               BAR WEIGHT
             </Text>
             <View style={{ flexDirection: "row", gap: 8, marginBottom: 24 }}>
@@ -132,12 +133,12 @@ export function PlateCalculator({ visible, onClose }: Props) {
                     style={{
                       flex: 1, paddingVertical: 12, borderRadius: 14, alignItems: "center",
                       backgroundColor: active ? LIME : CARD,
-                      borderWidth: 1, borderColor: active ? LIME : "#2a2a2a",
+                      borderWidth: 1, borderColor: active ? LIME : C.line,
                     }}
                   >
                     <Text style={{
-                      fontFamily: "Manrope-Bold", fontSize: 15,
-                      color: active ? "#0a0a0a" : "#fff",
+                      fontFamily: "Sora-SemiBold", fontSize: 15,
+                      color: active ? C.bg : C.text,
                     }}>
                       {w} lb bar
                     </Text>
@@ -147,13 +148,13 @@ export function PlateCalculator({ visible, onClose }: Props) {
             </View>
 
             {/* Target weight input */}
-            <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: MUTED, marginBottom: 8 }}>
+            <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: MUTED, marginBottom: 8 }}>
               TARGET WEIGHT
             </Text>
             <View style={{
               flexDirection: "row", alignItems: "center", justifyContent: "center",
               backgroundColor: CARD, borderRadius: 16, paddingVertical: 14,
-              borderWidth: 1, borderColor: "#2a2a2a", marginBottom: 10,
+              borderWidth: 1, borderColor: C.line, marginBottom: 10,
             }}>
               <TextInput
                 value={targetText}
@@ -161,11 +162,11 @@ export function PlateCalculator({ visible, onClose }: Props) {
                 keyboardType="decimal-pad"
                 selectTextOnFocus
                 style={{
-                  fontFamily: "Manrope-ExtraBold", fontSize: 40, color: "#fff",
+                  fontFamily: "Sora-Bold", fontSize: 40, color: C.text,
                   textAlign: "center", minWidth: 120,
                 }}
               />
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 16, color: MUTED, marginLeft: 4 }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 16, color: MUTED, marginLeft: 4 }}>
                 lbs
               </Text>
             </View>
@@ -179,12 +180,12 @@ export function PlateCalculator({ visible, onClose }: Props) {
                   style={({ pressed }) => ({
                     flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 2,
                     paddingVertical: 9, borderRadius: 10,
-                    backgroundColor: "rgba(255,255,255,0.06)",
+                    backgroundColor: inkA(0.06),
                     opacity: pressed ? 0.6 : 1,
                   })}
                 >
-                  {d > 0 ? <Plus size={11} color={LIME} /> : <Minus size={11} color="#ff8a8a" />}
-                  <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: d > 0 ? LIME : "#ff8a8a" }}>
+                  {d > 0 ? <Plus size={11} color={LIME} /> : <Minus size={11} color={C.danger} />}
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: d > 0 ? LIME : C.danger }}>
                     {Math.abs(d)}
                   </Text>
                 </Pressable>
@@ -194,18 +195,18 @@ export function PlateCalculator({ visible, onClose }: Props) {
             {/* Barbell visual */}
             <View style={{
               backgroundColor: CARD, borderRadius: 20, paddingVertical: 32,
-              borderWidth: 1, borderColor: "#2a2a2a", marginBottom: 16,
+              borderWidth: 1, borderColor: C.line, marginBottom: 16,
               alignItems: "center",
             }}>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
                 <View style={{ flexDirection: "row", alignItems: "center" }}>
                   {/* left collar */}
-                  <View style={{ width: 6, height: 20, backgroundColor: "#555", borderRadius: 2 }} />
+                  <View style={{ width: 6, height: 20, backgroundColor: C.faint, borderRadius: 2 }} />
                   <PlateStack plates={plates} side="left" />
                   {/* bar */}
-                  <View style={{ width: 90, height: 10, backgroundColor: "#777", marginHorizontal: 2 }} />
+                  <View style={{ width: 90, height: 10, backgroundColor: C.muted, marginHorizontal: 2 }} />
                   <PlateStack plates={plates} side="right" />
-                  <View style={{ width: 6, height: 20, backgroundColor: "#555", borderRadius: 2 }} />
+                  <View style={{ width: 6, height: 20, backgroundColor: C.faint, borderRadius: 2 }} />
                 </View>
               </ScrollView>
             </View>
@@ -213,33 +214,33 @@ export function PlateCalculator({ visible, onClose }: Props) {
             {/* Breakdown */}
             <View style={{
               backgroundColor: CARD, borderRadius: 16, padding: 16,
-              borderWidth: 1, borderColor: "#2a2a2a",
+              borderWidth: 1, borderColor: C.line,
             }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: plates.length > 0 ? 10 : 0 }}>
-                <Text style={{ fontFamily: "Manrope", fontSize: 13, color: MUTED }}>
+                <Text style={{ fontFamily: "Sora", fontSize: 13, color: MUTED }}>
                   Each side ({barWeight} lb bar)
                 </Text>
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: "#fff" }}>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text }}>
                   {perSide.toFixed(perSide % 1 === 0 ? 0 : 1)} lbs
                 </Text>
               </View>
               {plates.length > 0 && (
-                <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: LIME, marginBottom: 10 }}>
+                <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: LIME, marginBottom: 10 }}>
                   {plateSummary(plates)}
                 </Text>
               )}
               {target === barWeight && (
-                <Text style={{ fontFamily: "Manrope", fontSize: 12, color: MUTED }}>
+                <Text style={{ fontFamily: "Sora", fontSize: 12, color: MUTED }}>
                   That's just the bar — no plates needed.
                 </Text>
               )}
               {target > 0 && target < barWeight && (
-                <Text style={{ fontFamily: "Manrope", fontSize: 12, color: "#f8c86a" }}>
+                <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.text }}>
                   Can't go below the bar's own weight ({barWeight} lbs).
                 </Text>
               )}
               {target > barWeight && !exact && (
-                <Text style={{ fontFamily: "Manrope", fontSize: 12, color: "#f8c86a" }}>
+                <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.text }}>
                   Closest achievable with standard plates: {achievedTotal.toFixed(1)} lbs
                 </Text>
               )}

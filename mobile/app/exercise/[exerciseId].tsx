@@ -11,15 +11,16 @@ import Svg, { Polyline } from "react-native-svg";
 import { ChevronLeft, Dumbbell, TrendingUp, ListOrdered } from "lucide-react-native";
 import { apiRequest } from "@/lib/api";
 import { gramsToLbs } from "@/lib/utils";
+import { C, inkA } from "@/lib/theme";
 
 // Animated SVG polyline for the glow line
 const AnimatedPolyline = Animated.createAnimatedComponent(Polyline);
 
 // ── Theme ──────────────────────────────────────────────────────────────────────
-const LIME  = "#C8E84C";
-const DARK  = "#111111";
-const CARD  = "#1A1A1A";
-const MUTED = "#888888";
+const LIME  = C.text;
+const DARK  = C.card;
+const CARD  = C.card;
+const MUTED = C.muted;
 
 // ── Metric definitions ─────────────────────────────────────────────────────────
 type Metric = "heaviest" | "e1rm" | "bestSetVol" | "sessionVol" | "totalReps";
@@ -51,18 +52,7 @@ function formatMetricValue(val: number, metric: Metric): string {
   return `${val} lbs`;
 }
 
-function muscleColor(muscle: string): string {
-  const m = (muscle || "").toLowerCase();
-  if (m.includes("chest"))                     return "#E84C4C";
-  if (m.includes("back") || m.includes("lat")) return "#4C8CE8";
-  if (m.includes("quad") || m.includes("leg")) return "#E8C84C";
-  if (m.includes("hamstring"))                 return "#E87C4C";
-  if (m.includes("shoulder") || m.includes("delt")) return "#8CE84C";
-  if (m.includes("bicep"))                     return "#4CE8C8";
-  if (m.includes("tricep"))                    return "#C84CE8";
-  if (m.includes("glute"))                     return "#E84C8C";
-  if (m.includes("core") || m.includes("abs")) return "#4CE84C";
-  if (m.includes("calf"))                      return "#E8E84C";
+function muscleColor(_muscle: string): string {
   return LIME;
 }
 
@@ -145,9 +135,9 @@ function BarChart({
             backgroundColor: CARD, borderRadius: 8, paddingHorizontal: 12,
             paddingVertical: 6, borderWidth: 1, borderColor: LIME + "40",
           }}>
-            <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: LIME }}>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: LIME }}>
               {formatMetricValue(selVal, metric)}
-              <Text style={{ color: MUTED, fontFamily: "Manrope", fontSize: 11 }}>
+              <Text style={{ color: MUTED, fontFamily: "Sora", fontSize: 11 }}>
                 {"  "}{selDate}
               </Text>
             </Text>
@@ -161,7 +151,7 @@ function BarChart({
         <View style={{ width: Y_AXIS_W, height: CHART_H, justifyContent: "space-between", paddingBottom: 2 }}>
           {[axisMax, axisMin + axisRange / 2, axisMin].map((v, i) => (
             <Text key={i} style={{
-              fontFamily: "Manrope", fontSize: 10, color: MUTED,
+              fontFamily: "Sora", fontSize: 10, color: MUTED,
               textAlign: "right", paddingRight: 6,
             }}>{formatAxis(v)}</Text>
           ))}
@@ -241,15 +231,15 @@ function BarChart({
       {/* X-axis labels — first / middle / last */}
       {data.length > 0 && (
         <View style={{ flexDirection: "row", marginLeft: Y_AXIS_W, marginTop: 4 }}>
-          <Text style={{ fontFamily: "Manrope", fontSize: 10, color: MUTED, flex: 1 }}>
+          <Text style={{ fontFamily: "Sora", fontSize: 10, color: MUTED, flex: 1 }}>
             {data[0].date.slice(5)}
           </Text>
           {data.length > 2 && (
-            <Text style={{ fontFamily: "Manrope", fontSize: 10, color: MUTED, textAlign: "center", flex: 1 }}>
+            <Text style={{ fontFamily: "Sora", fontSize: 10, color: MUTED, textAlign: "center", flex: 1 }}>
               {data[Math.floor(data.length / 2)].date.slice(5)}
             </Text>
           )}
-          <Text style={{ fontFamily: "Manrope", fontSize: 10, color: MUTED, textAlign: "right", flex: 1 }}>
+          <Text style={{ fontFamily: "Sora", fontSize: 10, color: MUTED, textAlign: "right", flex: 1 }}>
             {data[data.length - 1].date.slice(5)}
           </Text>
         </View>
@@ -271,11 +261,11 @@ function InstructionsCard({ instructions }: { instructions: string[] }) {
   return (
     <View style={{
       backgroundColor: CARD, borderRadius: 16, padding: 16,
-      marginBottom: 20, borderWidth: 1, borderColor: "#2a2a2a",
+      marginBottom: 20, borderWidth: 1, borderColor: C.line,
     }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 }}>
         <ListOrdered size={14} color={LIME} />
-        <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: "#fff" }}>
+        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text }}>
           How To
         </Text>
       </View>
@@ -287,11 +277,11 @@ function InstructionsCard({ instructions }: { instructions: string[] }) {
               backgroundColor: LIME + "22", alignItems: "center", justifyContent: "center",
               marginTop: 1,
             }}>
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 10, color: LIME }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, color: LIME }}>
                 {i + 1}
               </Text>
             </View>
-            <Text style={{ flex: 1, fontFamily: "Manrope", fontSize: 13, color: "#ddd", lineHeight: 19 }}>
+            <Text style={{ flex: 1, fontFamily: "Sora", fontSize: 13, color: C.text, lineHeight: 19 }}>
               {step}
             </Text>
           </View>
@@ -302,7 +292,7 @@ function InstructionsCard({ instructions }: { instructions: string[] }) {
           onPress={() => setExpanded(e => !e)}
           style={({ pressed }) => ({ marginTop: 12, opacity: pressed ? 0.6 : 1 })}
         >
-          <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: LIME }}>
+          <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: LIME }}>
             {expanded ? "Show less" : `Show ${instructions.length - COLLAPSED_COUNT} more steps`}
           </Text>
         </Pressable>
@@ -331,10 +321,10 @@ function PRBanner({ history }: { history: any[] }) {
           padding: 12, alignItems: "center",
           borderWidth: 1, borderColor: LIME + "20",
         }}>
-          <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: LIME }}>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: LIME }}>
             {pr.value}
           </Text>
-          <Text style={{ fontFamily: "Manrope", fontSize: 10, color: MUTED, marginTop: 2 }}>
+          <Text style={{ fontFamily: "Sora", fontSize: 10, color: MUTED, marginTop: 2 }}>
             {pr.label}
           </Text>
         </View>
@@ -353,7 +343,7 @@ function Badge({ label, color }: { label: string; color: string }) {
       backgroundColor: color + "22",
       borderWidth: 1, borderColor: color + "60",
     }}>
-      <Text style={{ fontFamily: "Manrope-Bold", fontSize: 10, color }}>
+      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, color }}>
         {label}
       </Text>
     </View>
@@ -380,7 +370,7 @@ function SessionList({ history }: { history: any[] }) {
 
   return (
     <View>
-      <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: "#fff", marginBottom: 10 }}>
+      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text, marginBottom: 10 }}>
         Recent Sessions
       </Text>
       {recent.map((row) => {
@@ -394,16 +384,16 @@ function SessionList({ history }: { history: any[] }) {
             backgroundColor: CARD, borderRadius: 14, padding: 14,
             marginBottom: 10,
             borderWidth: 1,
-            borderColor: hasBadge ? LIME + "30" : "#222",
+            borderColor: hasBadge ? LIME + "30" : C.line,
           }}>
             {/* Date + badges row */}
             <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 10, gap: 8, flexWrap: "wrap" }}>
-              <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: "#fff" }}>
+              <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: C.text }}>
                 {row.date}
               </Text>
               {isWeightPR && <Badge label="🏋️ Weight PR" color={LIME} />}
-              {isE1rmPR   && <Badge label="💪 1RM PR"    color="#9bd1ff" />}
-              {isVolumePR && <Badge label="📈 Vol PR"    color="#d3a8ff" />}
+              {isE1rmPR   && <Badge label="💪 1RM PR"    color={C.text2} />}
+              {isVolumePR && <Badge label="📈 Vol PR"    color={C.muted} />}
             </View>
 
             {/* Per-set chips */}
@@ -413,10 +403,10 @@ function SessionList({ history }: { history: any[] }) {
                   <View key={si} style={{
                     paddingHorizontal: 9, paddingVertical: 4,
                     borderRadius: 8,
-                    backgroundColor: "#252525",
-                    borderWidth: 1, borderColor: "#333",
+                    backgroundColor: C.line,
+                    borderWidth: 1, borderColor: C.line,
                   }}>
-                    <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: "#fff" }}>
+                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: C.text }}>
                       <Text style={{ color: LIME }}>{s.reps}</Text>
                       <Text style={{ color: MUTED }}> × </Text>
                       <Text>{gToLbs(s.weightGrams)} lbs</Text>
@@ -426,17 +416,17 @@ function SessionList({ history }: { history: any[] }) {
               </View>
             ) : (
               /* Fallback if setsData not yet available */
-              <Text style={{ fontFamily: "Manrope", fontSize: 12, color: MUTED }}>
+              <Text style={{ fontFamily: "Sora", fontSize: 12, color: MUTED }}>
                 {row.sets} sets · {row.totalReps} reps
               </Text>
             )}
 
             {/* Summary line */}
             <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 10 }}>
-              <Text style={{ fontFamily: "Manrope", fontSize: 11, color: MUTED }}>
+              <Text style={{ fontFamily: "Sora", fontSize: 11, color: MUTED }}>
                 {row.sets} sets · {row.totalReps} total reps
               </Text>
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: LIME }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: LIME }}>
                 {gToLbs(row.maxWeightGrams)} lbs best
               </Text>
             </View>
@@ -448,9 +438,9 @@ function SessionList({ history }: { history: any[] }) {
 }
 
 // ── Strength level constants ───────────────────────────────────────────────────
-const LEVEL_COLORS = ["#555", "#888", "#E89C4C", "#E8C84C", "#4CE87C", LIME] as const;
+const LEVEL_COLORS = [C.faint, C.muted, "#E89C4C", "#E8C84C", "#4CE87C", LIME] as const;
 const LEVEL_LABELS = ["Untrained", "Beginner", "Novice", "Intermediate", "Advanced", "Elite"] as const;
-const BAR_ZONE_COLORS = ["#2a2a2a", "#3a3020", "#3a3320", "#1a3a28", "#2a4a20", LIME + "30"] as const;
+const BAR_ZONE_COLORS = [C.line, C.card, C.card, C.card, C.card, LIME + "30"] as const;
 
 // ── Strength level card ────────────────────────────────────────────────────────
 function StrengthLevelCard({
@@ -545,10 +535,10 @@ function StrengthLevelCard({
       {/* Header */}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: perArm ? 10 : 12 }}>
         <TrendingUp size={14} color={color} />
-        <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: "#fff" }}>
+        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text }}>
           How You Compare
         </Text>
-        <Text style={{ fontFamily: "Manrope", fontSize: 11, color: MUTED, marginLeft: "auto" as any }}>
+        <Text style={{ fontFamily: "Sora", fontSize: 11, color: MUTED, marginLeft: "auto" as any }}>
           vs. general population
         </Text>
       </View>
@@ -556,12 +546,12 @@ function StrengthLevelCard({
       {/* Per-arm / combined toggle — only for dumbbell exercises */}
       {perArm && (
         <View style={{ marginBottom: 14 }}>
-          <Text style={{ fontFamily: "Manrope", fontSize: 11, color: MUTED, marginBottom: 6 }}>
+          <Text style={{ fontFamily: "Sora", fontSize: 11, color: MUTED, marginBottom: 6 }}>
             How do you log this exercise?
           </Text>
           <View style={{
             flexDirection: "row",
-            backgroundColor: "#222",
+            backgroundColor: C.line,
             borderRadius: 10,
             padding: 3,
           }}>
@@ -574,13 +564,13 @@ function StrengthLevelCard({
                   style={{
                     flex: 1, paddingVertical: 7, borderRadius: 8,
                     alignItems: "center",
-                    backgroundColor: active ? "#333" : "transparent",
+                    backgroundColor: active ? C.line : "transparent",
                   }}
                 >
                   <Text style={{
-                    fontFamily: active ? "Manrope-Bold" : "Manrope",
+                    fontFamily: active ? "Sora-SemiBold" : "Sora",
                     fontSize: 12,
-                    color: active ? "#fff" : MUTED,
+                    color: active ? C.text : MUTED,
                   }}>
                     {mode === "per_arm" ? "Per arm (one dumbbell)" : "Combined (both arms)"}
                   </Text>
@@ -599,15 +589,15 @@ function StrengthLevelCard({
           borderWidth: 1, borderColor: color + "60",
           marginBottom: 4,
         }}>
-          <Text style={{ fontFamily: "Manrope-Bold", fontSize: 18, color }}>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 18, color }}>
             {levelName}
           </Text>
         </View>
-        <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: "#fff" }}>
+        <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: C.text }}>
           {lbs(rawE1rm)} lbs est. 1RM{perArm && logMode === "combined" ? " (combined)" : perArm ? " (per arm)" : ""}
         </Text>
         {nextLevelName && toGo > 0 && (
-          <Text style={{ fontFamily: "Manrope", fontSize: 11, color: MUTED, marginTop: 2 }}>
+          <Text style={{ fontFamily: "Sora", fontSize: 11, color: MUTED, marginTop: 2 }}>
             {lbs(toGo)} lbs to {nextLevelName}
           </Text>
         )}
@@ -643,7 +633,7 @@ function StrengthLevelCard({
                 top: 12,
                 width: 1,
                 height: BAR_H + 4,
-                backgroundColor: "rgba(255,255,255,0.25)",
+                backgroundColor: inkA(0.25),
               }}
             />
           );
@@ -662,9 +652,9 @@ function StrengthLevelCard({
             width: 0, height: 0,
             borderLeftWidth: 5, borderRightWidth: 5, borderTopWidth: 9,
             borderLeftColor: "transparent", borderRightColor: "transparent",
-            borderTopColor: "#fff",
+            borderTopColor: C.text,
           }} />
-          <View style={{ width: 2, height: BAR_H + 4, backgroundColor: "#fff" }} />
+          <View style={{ width: 2, height: BAR_H + 4, backgroundColor: C.text }} />
         </View>
 
         {/* Tick labels */}
@@ -677,7 +667,7 @@ function StrengthLevelCard({
                 key={t.label}
                 style={{ position: "absolute", left: x - 12, width: 26, alignItems: "center" }}
               >
-                <Text style={{ fontFamily: "Manrope", fontSize: 9, color: MUTED }}>
+                <Text style={{ fontFamily: "Sora", fontSize: 9, color: MUTED }}>
                   {SHORT[i]}
                 </Text>
               </View>
@@ -706,20 +696,20 @@ function StrengthLevelCard({
                   backgroundColor: isCurrentLevel ? color : MUTED + "40",
                 }} />
                 <Text style={{
-                  fontFamily: isCurrentLevel ? "Manrope-Bold" : "Manrope",
+                  fontFamily: isCurrentLevel ? "Sora-SemiBold" : "Sora",
                   fontSize: 11,
                   color: isCurrentLevel ? color : MUTED,
                 }}>
                   {t.label}
                 </Text>
                 {isNextLevel && (
-                  <Text style={{ fontFamily: "Manrope", fontSize: 9, color: MUTED + "80" }}>← next</Text>
+                  <Text style={{ fontFamily: "Sora", fontSize: 9, color: MUTED + "80" }}>← next</Text>
                 )}
               </View>
               <Text style={{
-                fontFamily: isCurrentLevel ? "Manrope-Bold" : "Manrope",
+                fontFamily: isCurrentLevel ? "Sora-SemiBold" : "Sora",
                 fontSize: 11,
-                color: isCurrentLevel ? "#fff" : MUTED,
+                color: isCurrentLevel ? C.text : MUTED,
               }}>
                 {lbs(t.g)} lbs
               </Text>
@@ -779,20 +769,20 @@ export default function ExerciseDetailPage() {
       <View style={{
         flexDirection: "row", alignItems: "center",
         paddingHorizontal: 16, paddingVertical: 12,
-        borderBottomWidth: 1, borderBottomColor: "#222",
+        borderBottomWidth: 1, borderBottomColor: C.line,
       }}>
         <Pressable
           onPress={() => router.back()}
           style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1, marginRight: 12 })}
         >
-          <ChevronLeft size={24} color="#fff" />
+          <ChevronLeft size={24} color={C.text} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: "Manrope-Bold", fontSize: 18, color: "#fff" }} numberOfLines={1}>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 18, color: C.text }} numberOfLines={1}>
             {exercise?.name ?? "Exercise"}
           </Text>
           {exercise?.primaryMuscle && (
-            <Text style={{ fontFamily: "Manrope", fontSize: 12, color: mColor, marginTop: 1 }}>
+            <Text style={{ fontFamily: "Sora", fontSize: 12, color: mColor, marginTop: 1 }}>
               {exercise.primaryMuscle}
               {exercise.category ? ` · ${exercise.category}` : ""}
             </Text>
@@ -803,10 +793,10 @@ export default function ExerciseDetailPage() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40 }}>
         {/* Exercise image / GIF */}
         <View style={{
-          backgroundColor: gifData?.gifUrl ? "#ffffff" : CARD, borderRadius: 16, overflow: "hidden",
+          backgroundColor: gifData?.gifUrl ? C.text : CARD, borderRadius: 16, overflow: "hidden",
           marginBottom: 20, height: 220,
           alignItems: "center", justifyContent: "center",
-          borderWidth: 1, borderColor: gifData?.gifUrl ? "#e8e8e8" : "#2a2a2a",
+          borderWidth: 1, borderColor: gifData?.gifUrl ? C.line : C.line,
         }}>
           {gifData?.gifUrl ? (
             <Image
@@ -823,7 +813,7 @@ export default function ExerciseDetailPage() {
               }}>
                 <Dumbbell size={32} color={mColor} />
               </View>
-              <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 14, color: MUTED }}>
+              <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: MUTED }}>
                 {exercise?.primaryMuscle ?? "Exercise"}
               </Text>
             </View>
@@ -859,11 +849,11 @@ export default function ExerciseDetailPage() {
                   borderRadius: 20,
                   backgroundColor: active ? LIME : CARD,
                   borderWidth: 1,
-                  borderColor: active ? LIME : "#333",
+                  borderColor: active ? LIME : C.line,
                 }}
               >
                 <Text style={{
-                  fontFamily: "Manrope-SemiBold", fontSize: 13,
+                  fontFamily: "Sora-Medium", fontSize: 13,
                   color: active ? DARK : MUTED,
                 }}>
                   {m.short}
@@ -882,25 +872,25 @@ export default function ExerciseDetailPage() {
           <View style={{
             height: CHART_H + 60, alignItems: "center", justifyContent: "center",
             backgroundColor: CARD, borderRadius: 16,
-            borderWidth: 1, borderColor: "#222", marginBottom: 20,
+            borderWidth: 1, borderColor: C.line, marginBottom: 20,
           }}>
             <Dumbbell size={36} color={MUTED} />
-            <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 14, color: MUTED, marginTop: 12 }}>
+            <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: MUTED, marginTop: 12 }}>
               No sessions logged yet
             </Text>
-            <Text style={{ fontFamily: "Manrope", fontSize: 12, color: MUTED + "99", marginTop: 4 }}>
+            <Text style={{ fontFamily: "Sora", fontSize: 12, color: MUTED + "99", marginTop: 4 }}>
               Complete a workout to see your progress
             </Text>
           </View>
         ) : (
           <View style={{
             backgroundColor: CARD, borderRadius: 16, padding: 16,
-            borderWidth: 1, borderColor: "#222", marginBottom: 20,
+            borderWidth: 1, borderColor: C.line, marginBottom: 20,
           }}>
-            <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: "#fff", marginBottom: 4 }}>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text, marginBottom: 4 }}>
               {METRICS.find(m => m.key === metric)?.label}
             </Text>
-            <Text style={{ fontFamily: "Manrope", fontSize: 11, color: MUTED, marginBottom: 12 }}>
+            <Text style={{ fontFamily: "Sora", fontSize: 11, color: MUTED, marginBottom: 12 }}>
               {isReps ? "reps per session" : "lbs per session"}
               {" · "}{history.length} session{history.length !== 1 ? "s" : ""}
             </Text>

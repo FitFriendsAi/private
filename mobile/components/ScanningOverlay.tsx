@@ -95,9 +95,9 @@ export function ScanningOverlay({
         {/* Status */}
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 18 }}>
           <Animated.View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: accent, opacity: dotOpacity }} />
-          <Text style={{ fontFamily: "Manrope-Bold", fontSize: 15, color: text }}>{label}</Text>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: text }}>{label}</Text>
         </View>
-        <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: muted, textAlign: "center", marginTop: 6 }}>
+        <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: muted, textAlign: "center", marginTop: 6 }}>
           Powered by Claude Vision
         </Text>
       </View>

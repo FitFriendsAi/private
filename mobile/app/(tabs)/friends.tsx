@@ -13,9 +13,10 @@ import {
   Plus, Heart, MessageCircle, Flame, Dumbbell,
   Target, Zap, Check, UserPlus, Trophy, X, Mail, Smartphone, Send, Search,
 } from "lucide-react-native";
+import { C, inkA, paperA } from "@/lib/theme";
 
-const LIME  = "#c8e84c";
-const DOT: object = { fontFamily: "Doto" };
+const LIME  = C.text;
+const DOT: object = { fontFamily: "Sora-SemiBold" };
 
 // ── Mock feed posts (kept until real social posts are built) ────────
 const FEED_POSTS = [
@@ -23,14 +24,14 @@ const FEED_POSTS = [
     id: 1, timeAgo: "2h ago",
     title: "Push Day PR! 🔥",
     body: "Finally hit 225 on bench. Months of work paying off!",
-    stat: { label: "BENCH PRESS", value: "225", unit: "lbs", bg: "#ffffff", labelColor: "#555", valueColor: "#0a0a0a" },
+    stat: { label: "BENCH PRESS", value: "225", unit: "lbs", bg: C.text, labelColor: C.faint, valueColor: C.bg },
     likes: 12, comments: 3, reactions: ["🔥", "💪", "🤩"],
   },
   {
     id: 2, timeAgo: "5h ago",
     title: "Meal prepped for the week",
     body: "Hit 185g protein every single day this week. Clean eating is a superpower.",
-    stat: { label: "WEEKLY PROTEIN", value: "185", unit: "g avg", bg: LIME, labelColor: "rgba(0,0,0,0.55)", valueColor: "#0a0a0a" },
+    stat: { label: "WEEKLY PROTEIN", value: "185", unit: "g avg", bg: LIME, labelColor: paperA(0.55), valueColor: C.bg },
     likes: 8, comments: 1, reactions: ["💚", "🥗"],
   },
   {
@@ -63,7 +64,7 @@ function Avatar({
       borderWidth, borderColor,
       alignItems: "center", justifyContent: "center",
     }}>
-      <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: size * 0.36, color: "#0a0a0a" }}>
+      <Text style={{ fontFamily: "Sora-Bold", fontSize: size * 0.36, color: C.bg }}>
         {initials}
       </Text>
     </View>
@@ -194,7 +195,7 @@ export default function FriendsScreen() {
   // Leaderboard: real friends + me
   const leaderboard = [
     ...friends,
-    { id: user?.id ?? 0, name: user?.name ?? "You", initials: myInitial, color: "#ffffff", streak: MY_STREAK, points: MY_PTS, isMe: true },
+    { id: user?.id ?? 0, name: user?.name ?? "You", initials: myInitial, color: C.text, streak: MY_STREAK, points: MY_PTS, isMe: true },
   ].sort((a: any, b: any) => (b.points ?? 0) - (a.points ?? 0));
 
   const myRank     = leaderboard.findIndex((e: any) => e.isMe) + 1;
@@ -217,8 +218,8 @@ export default function FriendsScreen() {
         paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12,
       }}>
         <View>
-          <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 28, color: text }}>Friends</Text>
-          <Text style={{ fontFamily: "Manrope", fontSize: 13, color: muted, marginTop: 1 }}>
+          <Text style={{ fontFamily: "Sora-Bold", fontSize: 28, color: text }}>Friends</Text>
+          <Text style={{ fontFamily: "Sora", fontSize: 13, color: muted, marginTop: 1 }}>
             Stay motivated together
           </Text>
         </View>
@@ -226,7 +227,7 @@ export default function FriendsScreen() {
           onPress={() => openModal("add")}
           style={({ pressed }) => ({
             width: 40, height: 40, borderRadius: 20,
-            backgroundColor: "#1e1e1e", borderWidth: 1, borderColor: border,
+            backgroundColor: C.card, borderWidth: 1, borderColor: border,
             alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1,
           })}
         >
@@ -236,17 +237,17 @@ export default function FriendsScreen() {
 
       {/* ── Pending requests banner ── */}
       {pendingRequests.length > 0 && (
-        <View style={{ marginHorizontal: 16, marginBottom: 12, backgroundColor: "#1a1a1a", borderRadius: 14, borderWidth: 1, borderColor: LIME, padding: 12, gap: 8 }}>
-          <Text style={{ fontFamily: "Manrope-Bold", fontSize: 11, color: LIME, letterSpacing: 0.8 }}>
+        <View style={{ marginHorizontal: 16, marginBottom: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: LIME, padding: 12, gap: 8 }}>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: LIME, letterSpacing: 0.8 }}>
             FRIEND REQUESTS ({pendingRequests.length})
           </Text>
           {pendingRequests.map((req: any) => (
             <View key={req.id} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
               <Avatar initials={req.initials} color={req.color} size={36} />
-              <Text style={{ flex: 1, fontFamily: "Manrope-SemiBold", fontSize: 14, color: text }}>{req.senderName}</Text>
+              <Text style={{ flex: 1, fontFamily: "Sora-Medium", fontSize: 14, color: text }}>{req.senderName}</Text>
               <Pressable onPress={() => acceptMutation.mutate(req.id)}
                 style={({ pressed }) => ({ backgroundColor: LIME, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 6, opacity: pressed ? 0.7 : 1 })}>
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: "#0a0a0a" }}>Accept</Text>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.bg }}>Accept</Text>
               </Pressable>
             </View>
           ))}
@@ -255,7 +256,7 @@ export default function FriendsScreen() {
 
       {/* ── 3-tab toggle ── */}
       <View style={{
-        flexDirection: "row", backgroundColor: "#1a1a1a",
+        flexDirection: "row", backgroundColor: C.card,
         borderRadius: 16, padding: 4,
         marginHorizontal: 16, marginBottom: 16,
       }}>
@@ -265,13 +266,13 @@ export default function FriendsScreen() {
             onPress={() => setTab(t)}
             style={({ pressed }) => ({
               flex: 1, paddingVertical: 9, borderRadius: 12, alignItems: "center",
-              backgroundColor: tab === t ? "#ffffff" : "transparent",
+              backgroundColor: tab === t ? C.text : "transparent",
               opacity: pressed ? 0.8 : 1,
             })}
           >
             <Text style={{
-              fontFamily: "Manrope-Bold", fontSize: 13,
-              color: tab === t ? "#0a0a0a" : "#777777",
+              fontFamily: "Sora-SemiBold", fontSize: 13,
+              color: tab === t ? C.bg : C.muted,
             }}>
               {t}
             </Text>
@@ -297,19 +298,19 @@ export default function FriendsScreen() {
               <View style={{ alignItems: "center", gap: 6 }}>
                 <View style={{
                   width: 60, height: 60, borderRadius: 30,
-                  borderWidth: 1.5, borderStyle: "dashed", borderColor: "#444444",
+                  borderWidth: 1.5, borderStyle: "dashed", borderColor: C.faint,
                   alignItems: "center", justifyContent: "center",
                 }}>
-                  <Plus size={22} color="#666666" />
+                  <Plus size={22} color={C.muted} />
                 </View>
-                <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 11, color: muted }}>Share</Text>
+                <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: muted }}>Share</Text>
               </View>
 
               {loadingFriends ? (
                 <ActivityIndicator color={LIME} style={{ alignSelf: "center" }} />
               ) : friends.length === 0 ? (
                 <View style={{ justifyContent: "center", paddingHorizontal: 16 }}>
-                  <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted }}>Add friends to see their activity</Text>
+                  <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted }}>Add friends to see their activity</Text>
                 </View>
               ) : (
                 friends.map((f: any) => (
@@ -321,7 +322,7 @@ export default function FriendsScreen() {
                     }}>
                       <Avatar initials={f.initials} color={f.color} size={54} />
                     </View>
-                    <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 11, color: text }}>
+                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: text }}>
                       {f.name.split(" ")[0]}
                     </Text>
                   </Pressable>
@@ -337,16 +338,16 @@ export default function FriendsScreen() {
                   <View style={{ alignItems: "center", marginBottom: 20 }}>
                     <View style={{
                       width: 56, height: 56, borderRadius: 28,
-                      backgroundColor: "#1e1e1e", borderWidth: 1, borderColor: border,
+                      backgroundColor: C.card, borderWidth: 1, borderColor: border,
                       alignItems: "center", justifyContent: "center", marginBottom: 12,
                     }}>
                       <UserPlus size={24} color={muted} strokeWidth={1.5} />
                     </View>
-                    <Text style={{ fontFamily: "Manrope-Bold", fontSize: 15, color: text, marginBottom: 4 }}>
+                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: text, marginBottom: 4 }}>
                       No friends yet
                     </Text>
-                    <Text style={{ fontFamily: "Manrope", fontSize: 13, color: muted, textAlign: "center" }}>
-                      Add people already on Fit Friends or invite someone new
+                    <Text style={{ fontFamily: "Sora", fontSize: 13, color: muted, textAlign: "center" }}>
+                      Add people already on Balunce or invite someone new
                     </Text>
                   </View>
                   {/* Buttons — full width row */}
@@ -354,7 +355,7 @@ export default function FriendsScreen() {
                     <Pressable
                       onPress={() => openModal("add")}
                       style={({ pressed }) => ({
-                        flex: 1, backgroundColor: "#1e1e1e", borderRadius: 14,
+                        flex: 1, backgroundColor: C.card, borderRadius: 14,
                         borderWidth: 1, borderColor: border,
                         paddingVertical: 13, alignItems: "center", justifyContent: "center",
                         flexDirection: "row", gap: 6,
@@ -362,7 +363,7 @@ export default function FriendsScreen() {
                       })}
                     >
                       <UserPlus size={14} color={text} />
-                      <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: text }}>Add Friend</Text>
+                      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: text }}>Add Friend</Text>
                     </Pressable>
                     <Pressable
                       onPress={() => openModal("invite")}
@@ -373,8 +374,8 @@ export default function FriendsScreen() {
                         opacity: pressed ? 0.7 : 1,
                       })}
                     >
-                      <Send size={14} color="#0a0a0a" />
-                      <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: "#0a0a0a" }}>Invite Friends</Text>
+                      <Send size={14} color={C.bg} />
+                      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.bg }}>Invite Friends</Text>
                     </Pressable>
                   </View>
                 </View>
@@ -387,15 +388,15 @@ export default function FriendsScreen() {
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 }}>
                         <Avatar initials={friend.initials} color={friend.color} size={40} />
                         <View>
-                          <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: text }}>{friend.name}</Text>
-                          <Text style={{ fontFamily: "Manrope", fontSize: 11, color: muted }}>{post.timeAgo}</Text>
+                          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: text }}>{friend.name}</Text>
+                          <Text style={{ fontFamily: "Sora", fontSize: 11, color: muted }}>{post.timeAgo}</Text>
                         </View>
                       </View>
 
-                      <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 15, color: text, marginBottom: 4 }}>
+                      <Text style={{ fontFamily: "Sora-Bold", fontSize: 15, color: text, marginBottom: 4 }}>
                         {post.title}
                       </Text>
-                      <Text style={{ fontFamily: "Manrope", fontSize: 13, color: muted, lineHeight: 19, marginBottom: 12 }}>
+                      <Text style={{ fontFamily: "Sora", fontSize: 13, color: muted, lineHeight: 19, marginBottom: 12 }}>
                         {post.body}
                       </Text>
 
@@ -406,14 +407,14 @@ export default function FriendsScreen() {
                           flexDirection: "row", alignItems: "center",
                           justifyContent: "space-between", marginBottom: 14,
                         }}>
-                          <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 10, color: post.stat.labelColor, letterSpacing: 0.8 }}>
+                          <Text style={{ fontFamily: "Sora-Bold", fontSize: 10, color: post.stat.labelColor, letterSpacing: 0.8 }}>
                             {post.stat.label}
                           </Text>
                           <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
                             <Text style={{ ...(DOT as any), fontSize: 28, color: post.stat.valueColor }}>
                               {post.stat.value}
                             </Text>
-                            <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: post.stat.labelColor }}>
+                            <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: post.stat.labelColor }}>
                               {post.stat.unit}
                             </Text>
                           </View>
@@ -424,11 +425,11 @@ export default function FriendsScreen() {
                         <View style={{ flexDirection: "row", gap: 16 }}>
                           <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
                             <Heart size={16} color={muted} />
-                            <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: muted }}>{post.likes}</Text>
+                            <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: muted }}>{post.likes}</Text>
                           </View>
                           <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
                             <MessageCircle size={16} color={muted} />
-                            <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: muted }}>{post.comments}</Text>
+                            <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: muted }}>{post.comments}</Text>
                           </View>
                         </View>
                         <View style={{ flexDirection: "row", gap: 4 }}>
@@ -450,40 +451,40 @@ export default function FriendsScreen() {
           <View style={{ paddingHorizontal: 16, gap: 12 }}>
 
             {/* Your rank card */}
-            <View style={{ backgroundColor: "#ffffff", borderRadius: 20, padding: 18 }}>
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 11, color: "#666666", letterSpacing: 0.8 }}>
+            <View style={{ backgroundColor: C.text, borderRadius: 20, padding: 18 }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: C.muted, letterSpacing: 0.8 }}>
                 YOUR RANK
               </Text>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 4 }}>
                 <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
-                  <Text style={{ ...(DOT as any), fontSize: 48, color: "#0a0a0a", lineHeight: 54 }}>
+                  <Text style={{ ...(DOT as any), fontSize: 48, color: C.bg, lineHeight: 54 }}>
                     #{myRank}
                   </Text>
-                  <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 14, color: "#444444" }}>
+                  <Text style={{ fontFamily: "Sora-Bold", fontSize: 14, color: C.faint }}>
                     THIS WEEK
                   </Text>
                 </View>
                 {ptsToNext > 0 && (
-                  <View style={{ backgroundColor: "#eeeeee", borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 }}>
-                    <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: "#444444" }}>
+                  <View style={{ backgroundColor: C.line, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 }}>
+                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.faint }}>
                       {ptsToNext.toLocaleString()} pts to #{myRank - 1}
                     </Text>
                   </View>
                 )}
               </View>
               <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4, marginTop: 2 }}>
-                <Text style={{ ...(DOT as any), fontSize: 24, color: "#0a0a0a" }}>{MY_PTS.toLocaleString()}</Text>
-                <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: "#666666" }}>pts</Text>
+                <Text style={{ ...(DOT as any), fontSize: 24, color: C.bg }}>{MY_PTS.toLocaleString()}</Text>
+                <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: C.muted }}>pts</Text>
               </View>
               <View style={{ marginTop: 12 }}>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 5 }}>
-                  <Text style={{ fontFamily: "Manrope", fontSize: 11, color: "#888888" }}>Progress to next rank</Text>
-                  <Text style={{ fontFamily: "Manrope-Bold", fontSize: 11, color: "#333333" }}>
+                  <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted }}>Progress to next rank</Text>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: C.line }}>
                     {Math.round(ptsProgress * 100)}%
                   </Text>
                 </View>
-                <View style={{ height: 6, backgroundColor: "#e0e0e0", borderRadius: 3 }}>
-                  <View style={{ height: 6, borderRadius: 3, backgroundColor: "#0a0a0a", width: `${Math.min(ptsProgress * 100, 100)}%` as any }} />
+                <View style={{ height: 6, backgroundColor: paperA(0.2), borderRadius: 3 }}>
+                  <View style={{ height: 6, borderRadius: 3, backgroundColor: C.bg, width: `${Math.min(ptsProgress * 100, 100)}%` as any }} />
                 </View>
               </View>
             </View>
@@ -498,7 +499,7 @@ export default function FriendsScreen() {
                     onPress={() => !entry.isMe && goToProfile(entry.id)}
                     style={({ pressed }) => ({
                       flexDirection: "row", alignItems: "center", padding: 14, gap: 12,
-                      backgroundColor: entry.isMe ? "rgba(255,255,255,0.06)" : pressed ? "rgba(255,255,255,0.03)" : "transparent",
+                      backgroundColor: entry.isMe ? inkA(0.06) : pressed ? inkA(0.03) : "transparent",
                       borderBottomWidth: i < leaderboard.length - 1 ? 1 : 0,
                       borderBottomColor: border,
                     })}
@@ -507,22 +508,22 @@ export default function FriendsScreen() {
                       {i < 3 ? (
                         <Text style={{ fontSize: 20 }}>{MEDAL[i]}</Text>
                       ) : (
-                        <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 16, color: entry.isMe ? text : muted }}>
+                        <Text style={{ fontFamily: "Sora-Bold", fontSize: 16, color: entry.isMe ? text : muted }}>
                           {i + 1}
                         </Text>
                       )}
                     </View>
 
                     <Avatar initials={entry.initials} color={entry.color} size={44}
-                      borderWidth={entry.isMe ? 2 : 0} borderColor="#ffffff" />
+                      borderWidth={entry.isMe ? 2 : 0} borderColor={C.text} />
 
                     <View style={{ flex: 1 }}>
-                      <Text style={{ fontFamily: entry.isMe ? "Manrope-ExtraBold" : "Manrope-SemiBold", fontSize: 15, color: text }}>
+                      <Text style={{ fontFamily: entry.isMe ? "Sora-Bold" : "Sora-Medium", fontSize: 15, color: text }}>
                         {entry.isMe ? `${entry.name} (you)` : entry.name}
                       </Text>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 }}>
-                        <Flame size={11} color="#f97316" />
-                        <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted }}>
+                        <Flame size={11} color={C.text} />
+                        <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted }}>
                           {entry.streak ?? 0} day streak
                         </Text>
                       </View>
@@ -532,14 +533,14 @@ export default function FriendsScreen() {
                       <Text style={{ ...(DOT as any), fontSize: 20, color: text }}>
                         {(entry.points ?? 0).toLocaleString()}
                       </Text>
-                      <Text style={{ fontFamily: "Manrope", fontSize: 10, color: muted }}>pts</Text>
+                      <Text style={{ fontFamily: "Sora", fontSize: 10, color: muted }}>pts</Text>
                     </View>
                   </Pressable>
                 ))}
                 {leaderboard.length <= 1 && (
                   <View style={{ padding: 32, alignItems: "center", gap: 8 }}>
                     <Trophy size={28} color={muted} strokeWidth={1.5} />
-                    <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: muted, textAlign: "center" }}>
+                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: muted, textAlign: "center" }}>
                       Add friends to compete on the leaderboard
                     </Text>
                   </View>
@@ -549,7 +550,7 @@ export default function FriendsScreen() {
 
             {/* How points work */}
             <View style={{ backgroundColor: card, borderRadius: 20, borderWidth: 1, borderColor: border, padding: 16 }}>
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 11, color: muted, letterSpacing: 0.8, marginBottom: 12 }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: muted, letterSpacing: 0.8, marginBottom: 12 }}>
                 HOW POINTS WORK
               </Text>
               {HOW_POINTS.map((row, i) => (
@@ -559,9 +560,9 @@ export default function FriendsScreen() {
                 }}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                     <row.icon size={15} color={muted} />
-                    <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: text }}>{row.label}</Text>
+                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: text }}>{row.label}</Text>
                   </View>
-                  <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 13, color: LIME }}>{row.pts} pts</Text>
+                  <Text style={{ fontFamily: "Sora-Bold", fontSize: 13, color: LIME }}>{row.pts} pts</Text>
                 </View>
               ))}
             </View>
@@ -574,21 +575,21 @@ export default function FriendsScreen() {
             <Pressable
               onPress={() => Alert.alert("Start a Challenge", "Coming soon!")}
               style={({ pressed }) => ({
-                borderWidth: 1.5, borderStyle: "dashed", borderColor: "#333333",
+                borderWidth: 1.5, borderStyle: "dashed", borderColor: C.line,
                 borderRadius: 18, paddingVertical: 16,
                 flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
                 opacity: pressed ? 0.7 : 1,
               })}
             >
               <Plus size={16} color={muted} />
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: muted }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: muted }}>
                 Start a challenge with friends
               </Text>
             </Pressable>
 
             <View style={{ backgroundColor: card, borderRadius: 20, borderWidth: 1, borderColor: border, padding: 32, alignItems: "center", gap: 10 }}>
               <Trophy size={32} color={muted} strokeWidth={1.5} />
-              <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 14, color: muted, textAlign: "center" }}>
+              <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: muted, textAlign: "center" }}>
                 Challenges coming soon!{"\n"}Add friends to get started.
               </Text>
             </View>
@@ -602,13 +603,13 @@ export default function FriendsScreen() {
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
           <Pressable onPress={closeModal} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.65)" }} />
           <View style={{
-            backgroundColor: "#141414", borderTopLeftRadius: 28, borderTopRightRadius: 28,
+            backgroundColor: C.card, borderTopLeftRadius: 28, borderTopRightRadius: 28,
             borderWidth: 1, borderColor: border, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 40,
           }}>
             {/* Header */}
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
-              <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 20, color: text }}>
-                {modalTab === "add" ? "Add Friend" : "Invite to Fit Friends"}
+              <Text style={{ fontFamily: "Sora-Bold", fontSize: 20, color: text }}>
+                {modalTab === "add" ? "Add Friend" : "Invite to Balunce"}
               </Text>
               <Pressable onPress={closeModal} hitSlop={8} style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>
                 <X size={22} color={muted} />
@@ -617,7 +618,7 @@ export default function FriendsScreen() {
 
             {/* Tab switcher */}
             <View style={{
-              flexDirection: "row", backgroundColor: "#1e1e1e", borderRadius: 14,
+              flexDirection: "row", backgroundColor: C.card, borderRadius: 14,
               padding: 4, marginBottom: 20,
             }}>
               {(["add", "invite"] as const).map(t => (
@@ -629,13 +630,13 @@ export default function FriendsScreen() {
                   }}
                   style={({ pressed }) => ({
                     flex: 1, paddingVertical: 10, borderRadius: 11, alignItems: "center",
-                    backgroundColor: modalTab === t ? "#ffffff" : "transparent",
+                    backgroundColor: modalTab === t ? C.text : "transparent",
                     opacity: pressed ? 0.8 : 1,
                   })}
                 >
                   <Text style={{
-                    fontFamily: "Manrope-Bold", fontSize: 13,
-                    color: modalTab === t ? "#0a0a0a" : muted,
+                    fontFamily: "Sora-SemiBold", fontSize: 13,
+                    color: modalTab === t ? C.bg : muted,
                   }}>
                     {t === "add" ? "Add Friend" : "Invite"}
                   </Text>
@@ -647,18 +648,18 @@ export default function FriendsScreen() {
             {modalTab === "add" && (
               <>
                 {/* Search / Email toggle */}
-                <View style={{ flexDirection: "row", backgroundColor: "#1a1a1a", borderRadius: 12, padding: 3, marginBottom: 16 }}>
+                <View style={{ flexDirection: "row", backgroundColor: C.card, borderRadius: 12, padding: 3, marginBottom: 16 }}>
                   {(["search", "email"] as const).map(m => (
                     <Pressable
                       key={m}
                       onPress={() => { setAddMode(m); setAddError(""); }}
                       style={({ pressed }) => ({
                         flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: "center",
-                        backgroundColor: addMode === m ? "#2a2a2a" : "transparent",
+                        backgroundColor: addMode === m ? C.line : "transparent",
                         opacity: pressed ? 0.8 : 1,
                       })}
                     >
-                      <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: addMode === m ? text : muted }}>
+                      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: addMode === m ? text : muted }}>
                         {m === "search" ? "Browse Users" : "By Email"}
                       </Text>
                     </Pressable>
@@ -671,7 +672,7 @@ export default function FriendsScreen() {
                     {/* Search input */}
                     <View style={{
                       flexDirection: "row", alignItems: "center",
-                      backgroundColor: "#1a1a1a", borderRadius: 14,
+                      backgroundColor: C.card, borderRadius: 14,
                       borderWidth: 1, borderColor: border, paddingHorizontal: 14,
                       marginBottom: 12, gap: 10,
                     }}>
@@ -680,18 +681,18 @@ export default function FriendsScreen() {
                         value={searchQuery}
                         onChangeText={t => { setSearchQuery(t); setAddError(""); }}
                         placeholder="Search by name or email…"
-                        placeholderTextColor="#555"
+                        placeholderTextColor={C.faint}
                         autoCapitalize="none"
                         style={{
                           flex: 1, paddingVertical: 14,
-                          fontFamily: "Manrope", fontSize: 15, color: text,
+                          fontFamily: "Sora", fontSize: 15, color: text,
                         }}
                       />
                       {searchLoading && <ActivityIndicator size="small" color={muted} />}
                     </View>
 
                     {addError ? (
-                      <Text style={{ fontFamily: "Manrope", fontSize: 12, color: "#ef4444", marginBottom: 10 }}>{addError}</Text>
+                      <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.danger, marginBottom: 10 }}>{addError}</Text>
                     ) : null}
 
                     {/* Results list — scrollable, shown immediately */}
@@ -699,10 +700,10 @@ export default function FriendsScreen() {
                       <ActivityIndicator color={LIME} style={{ paddingVertical: 32 }} />
                     ) : searchResults.length === 0 ? (
                       <View style={{ alignItems: "center", paddingVertical: 24, gap: 8 }}>
-                        <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 14, color: muted }}>No users found</Text>
+                        <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: muted }}>No users found</Text>
                         <Pressable onPress={() => setAddMode("email")}>
-                          <Text style={{ fontFamily: "Manrope", fontSize: 13, color: muted }}>
-                            Know their email? <Text style={{ color: LIME, fontFamily: "Manrope-Bold" }}>Try adding by email →</Text>
+                          <Text style={{ fontFamily: "Sora", fontSize: 13, color: muted }}>
+                            Know their email? <Text style={{ color: LIME, fontFamily: "Sora-SemiBold" }}>Try adding by email →</Text>
                           </Text>
                         </Pressable>
                       </View>
@@ -720,17 +721,17 @@ export default function FriendsScreen() {
                             borderBottomColor: border,
                           }}>
                             <Avatar initials={u.initials} color={u.color} size={42} />
-                            <Text style={{ flex: 1, fontFamily: "Manrope-SemiBold", fontSize: 15, color: text }}>
+                            <Text style={{ flex: 1, fontFamily: "Sora-Medium", fontSize: 15, color: text }}>
                               {u.name}
                             </Text>
                             {u.friendshipStatus === "friends" ? (
-                              <View style={{ flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: "#1a2e1a", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}>
-                                <Check size={12} color="#22c55e" />
-                                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: "#22c55e" }}>Friends</Text>
+                              <View style={{ flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: C.card, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}>
+                                <Check size={12} color={C.text} />
+                                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.text }}>Friends</Text>
                               </View>
                             ) : u.friendshipStatus === "pending_sent" ? (
-                              <View style={{ backgroundColor: "#1a1a2e", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}>
-                                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: "#9bd1ff" }}>Pending</Text>
+                              <View style={{ backgroundColor: C.card, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}>
+                                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.text2 }}>Pending</Text>
                               </View>
                             ) : u.friendshipStatus === "pending_received" ? (
                               <Pressable
@@ -740,14 +741,14 @@ export default function FriendsScreen() {
                                   opacity: pressed ? 0.7 : 1,
                                 })}
                               >
-                                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: "#0a0a0a" }}>Accept</Text>
+                                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.bg }}>Accept</Text>
                               </Pressable>
                             ) : (
                               <Pressable
                                 onPress={() => sendByIdMutation.mutate(u.id)}
                                 disabled={sendByIdMutation.isPending}
                                 style={({ pressed }) => ({
-                                  backgroundColor: "#1e1e1e", borderRadius: 10,
+                                  backgroundColor: C.card, borderRadius: 10,
                                   borderWidth: 1, borderColor: border,
                                   paddingHorizontal: 10, paddingVertical: 6,
                                   flexDirection: "row", alignItems: "center", gap: 5,
@@ -755,7 +756,7 @@ export default function FriendsScreen() {
                                 })}
                               >
                                 <UserPlus size={12} color={text} />
-                                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: text }}>Add</Text>
+                                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: text }}>Add</Text>
                               </Pressable>
                             )}
                           </View>
@@ -764,31 +765,31 @@ export default function FriendsScreen() {
                     )}
 
                     <Pressable onPress={() => setModalTab("invite")} style={{ marginTop: 16, alignItems: "center" }}>
-                      <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted }}>
-                        Not on Fit Friends yet? <Text style={{ color: LIME, fontFamily: "Manrope-Bold" }}>Send an invite →</Text>
+                      <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted }}>
+                        Not on Balunce yet? <Text style={{ color: LIME, fontFamily: "Sora-SemiBold" }}>Send an invite →</Text>
                       </Text>
                     </Pressable>
                   </>
                 ) : (
                   /* ── EMAIL MODE ── */
                   <>
-                    <Text style={{ fontFamily: "Manrope", fontSize: 13, color: muted, marginBottom: 12 }}>
-                      Enter the email address of someone already on Fit Friends.
+                    <Text style={{ fontFamily: "Sora", fontSize: 13, color: muted, marginBottom: 12 }}>
+                      Enter the email address of someone already on Balunce.
                     </Text>
                     <TextInput
                       value={addEmail}
                       onChangeText={t => { setAddEmail(t); setAddError(""); }}
                       placeholder="friend@email.com"
-                      placeholderTextColor="#555"
+                      placeholderTextColor={C.faint}
                       autoCapitalize="none"
                       keyboardType="email-address"
                       style={{
-                        backgroundColor: "#1a1a1a", borderRadius: 14, padding: 14,
-                        fontFamily: "Manrope", fontSize: 15, color: text,
-                        borderWidth: 1, borderColor: addError ? "#ef4444" : border, marginBottom: 8,
+                        backgroundColor: C.card, borderRadius: 14, padding: 14,
+                        fontFamily: "Sora", fontSize: 15, color: text,
+                        borderWidth: 1, borderColor: addError ? C.danger : border, marginBottom: 8,
                       }}
                     />
-                    {addError ? <Text style={{ fontFamily: "Manrope", fontSize: 12, color: "#ef4444", marginBottom: 10 }}>{addError}</Text> : null}
+                    {addError ? <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.danger, marginBottom: 10 }}>{addError}</Text> : null}
                     <Pressable
                       onPress={() => {
                         if (!addEmail.trim()) { setAddError("Enter an email address"); return; }
@@ -802,12 +803,12 @@ export default function FriendsScreen() {
                       })}
                     >
                       {sendRequestMutation.isPending
-                        ? <ActivityIndicator color="#0a0a0a" />
-                        : <Text style={{ fontFamily: "Manrope-Bold", fontSize: 15, color: "#0a0a0a" }}>Send Friend Request</Text>}
+                        ? <ActivityIndicator color={C.bg} />
+                        : <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.bg }}>Send Friend Request</Text>}
                     </Pressable>
                     <Pressable onPress={() => setModalTab("invite")} style={{ marginTop: 14, alignItems: "center" }}>
-                      <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted }}>
-                        Not on Fit Friends yet? <Text style={{ color: LIME, fontFamily: "Manrope-Bold" }}>Send an invite →</Text>
+                      <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted }}>
+                        Not on Balunce yet? <Text style={{ color: LIME, fontFamily: "Sora-SemiBold" }}>Send an invite →</Text>
                       </Text>
                     </Pressable>
                   </>
@@ -823,31 +824,31 @@ export default function FriendsScreen() {
                   <View style={{ alignItems: "center", paddingVertical: 24, gap: 12 }}>
                     <View style={{
                       width: 64, height: 64, borderRadius: 32,
-                      backgroundColor: "#052e16", borderWidth: 1.5, borderColor: "#22c55e",
+                      backgroundColor: C.card, borderWidth: 1.5, borderColor: C.text,
                       alignItems: "center", justifyContent: "center",
                     }}>
-                      <Send size={28} color="#22c55e" />
+                      <Send size={28} color={C.text} />
                     </View>
-                    <Text style={{ fontFamily: "Manrope-Bold", fontSize: 18, color: "#22c55e" }}>Invitation sent!</Text>
-                    <Text style={{ fontFamily: "Manrope", fontSize: 13, color: muted, textAlign: "center" }}>
+                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 18, color: C.text }}>Invitation sent!</Text>
+                    <Text style={{ fontFamily: "Sora", fontSize: 13, color: muted, textAlign: "center" }}>
                       Your invite was sent to {inviteContact}.
-                      They'll get a link to join Fit Friends.
+                      They'll get a link to join Balunce.
                     </Text>
                     <Pressable
                       onPress={() => { setInviteContact(""); setInviteNote(""); setInviteSent(false); }}
                       style={({ pressed }) => ({
-                        backgroundColor: "#1e1e1e", borderRadius: 14, paddingVertical: 12, paddingHorizontal: 24,
+                        backgroundColor: C.card, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 24,
                         borderWidth: 1, borderColor: border, marginTop: 8,
                         opacity: pressed ? 0.7 : 1,
                       })}
                     >
-                      <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: text }}>Send another</Text>
+                      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: text }}>Send another</Text>
                     </Pressable>
                   </View>
                 ) : (
                   <>
-                    <Text style={{ fontFamily: "Manrope", fontSize: 13, color: muted, marginBottom: 14 }}>
-                      Invite someone who isn't on Fit Friends yet. They'll receive a link to create an account.
+                    <Text style={{ fontFamily: "Sora", fontSize: 13, color: muted, marginBottom: 14 }}>
+                      Invite someone who isn't on Balunce yet. They'll receive a link to create an account.
                     </Text>
 
                     {/* Email / SMS toggle */}
@@ -864,13 +865,13 @@ export default function FriendsScreen() {
                             style={({ pressed }) => ({
                               flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center",
                               gap: 7, paddingVertical: 11, borderRadius: 14,
-                              backgroundColor: selected ? "#1e3a5f" : "#1a1a1a",
-                              borderWidth: 1.5, borderColor: selected ? "#9bd1ff" : border,
+                              backgroundColor: selected ? C.line : C.card,
+                              borderWidth: 1.5, borderColor: selected ? C.text2 : border,
                               opacity: pressed ? 0.8 : 1,
                             })}
                           >
-                            <Icon size={15} color={selected ? "#9bd1ff" : muted} />
-                            <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: selected ? "#9bd1ff" : muted }}>
+                            <Icon size={15} color={selected ? C.text2 : muted} />
+                            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: selected ? C.text2 : muted }}>
                               {m === "email" ? "Email" : "Text (SMS)"}
                             </Text>
                           </Pressable>
@@ -883,13 +884,13 @@ export default function FriendsScreen() {
                       value={inviteContact}
                       onChangeText={t => { setInviteContact(t); setInviteError(""); }}
                       placeholder={inviteMethod === "email" ? "friend@email.com" : "555-867-5309"}
-                      placeholderTextColor="#555"
+                      placeholderTextColor={C.faint}
                       autoCapitalize="none"
                       keyboardType={inviteMethod === "email" ? "email-address" : "phone-pad"}
                       style={{
-                        backgroundColor: "#1a1a1a", borderRadius: 14, padding: 14,
-                        fontFamily: "Manrope", fontSize: 15, color: text,
-                        borderWidth: 1, borderColor: inviteError ? "#ef4444" : border, marginBottom: 8,
+                        backgroundColor: C.card, borderRadius: 14, padding: 14,
+                        fontFamily: "Sora", fontSize: 15, color: text,
+                        borderWidth: 1, borderColor: inviteError ? C.danger : border, marginBottom: 8,
                       }}
                     />
 
@@ -898,22 +899,22 @@ export default function FriendsScreen() {
                       value={inviteNote}
                       onChangeText={setInviteNote}
                       placeholder="Add a personal note… (optional)"
-                      placeholderTextColor="#555"
+                      placeholderTextColor={C.faint}
                       multiline
                       maxLength={280}
                       style={{
-                        backgroundColor: "#1a1a1a", borderRadius: 14, padding: 14,
-                        fontFamily: "Manrope", fontSize: 14, color: text,
+                        backgroundColor: C.card, borderRadius: 14, padding: 14,
+                        fontFamily: "Sora", fontSize: 14, color: text,
                         borderWidth: 1, borderColor: border, marginBottom: 8,
                         minHeight: 72, textAlignVertical: "top",
                       }}
                     />
-                    <Text style={{ fontFamily: "Manrope", fontSize: 11, color: muted, textAlign: "right", marginBottom: 12 }}>
+                    <Text style={{ fontFamily: "Sora", fontSize: 11, color: muted, textAlign: "right", marginBottom: 12 }}>
                       {inviteNote.length}/280
                     </Text>
 
                     {inviteError ? (
-                      <Text style={{ fontFamily: "Manrope", fontSize: 12, color: "#ef4444", marginBottom: 10 }}>{inviteError}</Text>
+                      <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.danger, marginBottom: 10 }}>{inviteError}</Text>
                     ) : null}
 
                     <Pressable
@@ -934,10 +935,10 @@ export default function FriendsScreen() {
                       })}
                     >
                       {sendInviteMutation.isPending
-                        ? <ActivityIndicator color="#0a0a0a" />
+                        ? <ActivityIndicator color={C.bg} />
                         : <>
-                            <Send size={16} color="#0a0a0a" />
-                            <Text style={{ fontFamily: "Manrope-Bold", fontSize: 15, color: "#0a0a0a" }}>
+                            <Send size={16} color={C.bg} />
+                            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.bg }}>
                               Send {inviteMethod === "email" ? "Email" : "Text"} Invite
                             </Text>
                           </>}

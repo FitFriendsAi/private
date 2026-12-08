@@ -4,8 +4,9 @@
  */
 import { useRef, useEffect } from "react";
 import { View, Text, Pressable, Modal, Animated } from "react-native";
+import { C, inkA } from "@/lib/theme";
 
-const LIME = "#C8E84C";
+const LIME = C.text;
 
 interface Props {
   visible: boolean;
@@ -34,18 +35,18 @@ export function CelebrationModal({ visible, title, lines, onDismiss }: Props) {
       <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.75)", alignItems: "center", justifyContent: "center", padding: 32 }}>
         <Animated.View style={{
           width: "100%", maxWidth: 360,
-          backgroundColor: "#1a1a1a", borderRadius: 24, padding: 28,
-          borderWidth: 1, borderColor: "rgba(200,232,76,0.3)",
+          backgroundColor: C.card, borderRadius: 24, padding: 28,
+          borderWidth: 1, borderColor: inkA(0.3),
           alignItems: "center",
           transform: [{ scale: scaleAnim }],
           opacity: opacityAnim,
         }}>
-          <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 22, color: LIME, marginBottom: 16, textAlign: "center" }}>
+          <Text style={{ fontFamily: "Sora-Bold", fontSize: 22, color: LIME, marginBottom: 16, textAlign: "center" }}>
             {title}
           </Text>
           {lines.map((line, i) => (
             <Text key={i} style={{
-              fontFamily: "Manrope-SemiBold", fontSize: 15, color: "#ffffff",
+              fontFamily: "Sora-Medium", fontSize: 15, color: C.text,
               textAlign: "center", marginBottom: 6, lineHeight: 22,
             }}>
               {line}
@@ -59,7 +60,7 @@ export function CelebrationModal({ visible, title, lines, onDismiss }: Props) {
               opacity: pressed ? 0.8 : 1,
             })}
           >
-            <Text style={{ fontFamily: "Manrope-Bold", fontSize: 15, color: "#0a0a0a" }}>Nice!</Text>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.bg }}>Nice!</Text>
           </Pressable>
         </Animated.View>
       </View>

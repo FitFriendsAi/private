@@ -17,19 +17,20 @@ import {
   Calculator, Trophy,
 } from "lucide-react-native";
 import { PlateCalculator } from "@/components/PlateCalculator";
+import { C, inkA, paperA } from "@/lib/theme";
 
-const LIME   = "#c8e84c";
-const PURPLE = "#a78bfa";
-const DOT: object = { fontFamily: "Doto" };
+const LIME   = C.text;
+const PURPLE = C.text;
+const DOT: object = { fontFamily: "Sora-SemiBold" };
 
 // ── Arc circle for routine cards ─────────────────────────────────────────────
 function RoutineRing({ pct, size = 52 }: { pct: number; size?: number }) {
   const sw = 3, r = (size - sw) / 2, circ = 2 * Math.PI * r, dash = Math.min(pct, 1) * circ;
   return (
     <Svg width={size} height={size} style={{ position: "absolute" }}>
-      <Circle cx={size/2} cy={size/2} r={r} stroke="rgba(255,255,255,0.1)" strokeWidth={sw} fill="none" />
+      <Circle cx={size/2} cy={size/2} r={r} stroke={inkA(0.1)} strokeWidth={sw} fill="none" />
       {pct > 0 && (
-        <Circle cx={size/2} cy={size/2} r={r} stroke="#ffffff" strokeWidth={sw} fill="none"
+        <Circle cx={size/2} cy={size/2} r={r} stroke={C.text} strokeWidth={sw} fill="none"
           strokeDasharray={`${dash} ${circ-dash}`} strokeLinecap="round"
           transform={`rotate(-90 ${size/2} ${size/2})`} />
       )}
@@ -44,14 +45,14 @@ function DurationDonut({ minutes, size = 52 }: { minutes: number; size?: number 
   return (
     <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
       <Svg width={size} height={size} style={{ position: "absolute" }}>
-        <Circle cx={size/2} cy={size/2} r={r} stroke="rgba(255,255,255,0.08)" strokeWidth={sw} fill="none" />
+        <Circle cx={size/2} cy={size/2} r={r} stroke={inkA(0.08)} strokeWidth={sw} fill="none" />
         {pct > 0 && (
           <Circle cx={size/2} cy={size/2} r={r} stroke={LIME} strokeWidth={sw} fill="none"
             strokeDasharray={`${dash} ${circ-dash}`} strokeLinecap="round"
             transform={`rotate(-90 ${size/2} ${size/2})`} />
         )}
       </Svg>
-      <Text style={{ fontFamily: "Manrope-Bold", fontSize: 11, color: "#ffffff" }}>
+      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: C.text }}>
         {minutes > 0 ? `${minutes}m` : "—"}
       </Text>
     </View>
@@ -63,7 +64,7 @@ function EmptyRing({ size = 52 }: { size?: number }) {
   return (
     <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
       <Svg width={size} height={size} style={{ position: "absolute" }}>
-        <Circle cx={size/2} cy={size/2} r={r} stroke="rgba(255,255,255,0.08)" strokeWidth={sw} fill="none" />
+        <Circle cx={size/2} cy={size/2} r={r} stroke={inkA(0.08)} strokeWidth={sw} fill="none" />
       </Svg>
     </View>
   );
@@ -256,10 +257,10 @@ export default function WorkoutsScreen() {
 
         {/* Header */}
         <View style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 }}>
-          <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 32, color: text }}>Train</Text>
+          <Text style={{ fontFamily: "Sora-Bold", fontSize: 32, color: text }}>Train</Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 3 }}>
             <Zap size={13} color={LIME} fill={LIME} />
-            <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 13, color: muted }}>
+            <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: muted }}>
               {sessionCount7d} session{sessionCount7d !== 1 ? "s" : ""} last 7 days
             </Text>
           </View>
@@ -268,17 +269,17 @@ export default function WorkoutsScreen() {
         {/* Stats */}
         <View style={{ flexDirection: "row", gap: 10, paddingHorizontal: 16, marginTop: 14, marginBottom: 22 }}>
           <View style={{ flex: 1, backgroundColor: card, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: border }}>
-            <Text style={{ fontFamily: "Manrope-Bold", fontSize: 10, color: muted, letterSpacing: 0.8 }}>VOLUME · 7D</Text>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, color: muted, letterSpacing: 0.8 }}>VOLUME · 7D</Text>
             <Text style={{ ...(DOT as any), fontSize: 30, color: text, marginTop: 6, lineHeight: 34 }}>—</Text>
-            <Text style={{ fontFamily: "Manrope-Bold", fontSize: 11, color: muted, letterSpacing: 0.5, marginTop: 2 }}>K LBS</Text>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: muted, letterSpacing: 0.5, marginTop: 2 }}>K LBS</Text>
           </View>
-          <View style={{ flex: 1, backgroundColor: "#ffffff", borderRadius: 18, padding: 16 }}>
-            <Text style={{ fontFamily: "Manrope-Bold", fontSize: 10, color: "#666666", letterSpacing: 0.8 }}>SESSIONS · 7D</Text>
+          <View style={{ flex: 1, backgroundColor: C.text, borderRadius: 18, padding: 16 }}>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, color: C.muted, letterSpacing: 0.8 }}>SESSIONS · 7D</Text>
             <View style={{ flexDirection: "row", alignItems: "baseline", gap: 6, marginTop: 4 }}>
-              <Text style={{ ...(DOT as any), fontSize: 32, color: "#0a0a0a", lineHeight: 36 }}>{sessionCount7d}</Text>
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 11, color: "#0a0a0a", letterSpacing: 0.5 }}>SESSIONS</Text>
+              <Text style={{ ...(DOT as any), fontSize: 32, color: C.bg, lineHeight: 36 }}>{sessionCount7d}</Text>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: C.bg, letterSpacing: 0.5 }}>SESSIONS</Text>
             </View>
-            {totalHours7d ? <Text style={{ fontFamily: "Manrope", fontSize: 12, color: "#666666", marginTop: 2 }}>{totalHours7d}</Text> : null}
+            {totalHours7d ? <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted, marginTop: 2 }}>{totalHours7d}</Text> : null}
           </View>
         </View>
 
@@ -293,7 +294,7 @@ export default function WorkoutsScreen() {
             })}
           >
             <Calculator size={15} color={LIME} />
-            <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: text }}>Plate Calculator</Text>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: text }}>Plate Calculator</Text>
           </Pressable>
           <Pressable
             onPress={() => router.push("/badges")}
@@ -303,8 +304,8 @@ export default function WorkoutsScreen() {
               borderWidth: 1, borderColor: border, opacity: pressed ? 0.7 : 1,
             })}
           >
-            <Trophy size={15} color="#f8c86a" />
-            <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: text }}>Trophy Case</Text>
+            <Trophy size={15} color={C.text} />
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: text }}>Trophy Case</Text>
           </Pressable>
         </View>
 
@@ -320,24 +321,24 @@ export default function WorkoutsScreen() {
             }}>
               <View style={{
                 width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center",
-                backgroundColor: isRest ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.1)",
+                backgroundColor: isRest ? inkA(0.06) : paperA(0.1),
               }}>
-                {isRest ? <Moon size={20} color={muted} /> : <Dumbbell size={20} color="#1a1a1a" />}
+                {isRest ? <Moon size={20} color={muted} /> : <Dumbbell size={20} color={C.card} />}
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 10, letterSpacing: 0.8, color: isRest ? muted : "#1a1a1a99" }}>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, letterSpacing: 0.8, color: isRest ? muted : paperA(0.6) }}>
                   NEXT UP · {day.dayLabel?.toUpperCase()}
                 </Text>
-                <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 16, color: isRest ? text : "#1a1a1a", marginTop: 2 }}>
+                <Text style={{ fontFamily: "Sora-Bold", fontSize: 16, color: isRest ? text : C.card, marginTop: 2 }}>
                   {isRest ? "Rest Day" : day.focus}
                 </Text>
                 {isRest && (
-                  <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted, marginTop: 2 }}>
+                  <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, marginTop: 2 }}>
                     Recover up — this rolls to the next day automatically.
                   </Text>
                 )}
               </View>
-              {!isRest && <ChevronRight size={18} color="#1a1a1a" />}
+              {!isRest && <ChevronRight size={18} color={C.card} />}
             </View>
           );
           return (
@@ -358,14 +359,14 @@ export default function WorkoutsScreen() {
         {shareSuccess && (
           <View style={{ marginHorizontal: 16, marginBottom: 10, backgroundColor: LIME + "22", borderRadius: 14, padding: 12, flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderColor: LIME + "44" }}>
             <Check size={16} color={LIME} />
-            <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: LIME, flex: 1 }}>{shareSuccess}</Text>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: LIME, flex: 1 }}>{shareSuccess}</Text>
           </View>
         )}
 
         {/* MY ROUTINES */}
         <View style={{ paddingHorizontal: 16 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-            <Text style={{ fontFamily: "Manrope-Bold", fontSize: 11, color: muted, letterSpacing: 0.8 }}>MY ROUTINES</Text>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: muted, letterSpacing: 0.8 }}>MY ROUTINES</Text>
             <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
               {/* AI Generate */}
               <Pressable
@@ -374,11 +375,11 @@ export default function WorkoutsScreen() {
                   flexDirection: "row", alignItems: "center", gap: 5,
                   borderWidth: 1, borderColor: PURPLE, borderRadius: 18,
                   paddingHorizontal: 12, paddingVertical: 6, opacity: pressed ? 0.7 : 1,
-                  backgroundColor: "#1a1a2e",
+                  backgroundColor: C.card,
                 })}
               >
                 <Sparkles size={11} color={PURPLE} />
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: PURPLE }}>AI Generate</Text>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: PURPLE }}>AI Generate</Text>
               </Pressable>
               {/* New Routine */}
               <Pressable
@@ -386,7 +387,7 @@ export default function WorkoutsScreen() {
                 style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 4, opacity: pressed ? 0.7 : 1 })}
               >
                 <Plus size={13} color={muted} />
-                <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: muted }}>New</Text>
+                <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: muted }}>New</Text>
               </Pressable>
             </View>
           </View>
@@ -394,22 +395,22 @@ export default function WorkoutsScreen() {
           {/* ── Coach Feedback card (shows after AI generation) ── */}
           {coachFeedback.length > 0 && (
             <View style={{
-              backgroundColor: "#1a1a2e", borderRadius: 18, padding: 16, marginBottom: 12,
+              backgroundColor: C.card, borderRadius: 18, padding: 16, marginBottom: 12,
               borderWidth: 1.5, borderColor: PURPLE,
             }}>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
                   <Sparkles size={14} color={PURPLE} />
-                  <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: PURPLE }}>Coach Observations</Text>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: PURPLE }}>Coach Observations</Text>
                 </View>
                 <Pressable onPress={() => setCoachFeedback([])} hitSlop={8}>
-                  <X size={16} color="#555" />
+                  <X size={16} color={C.faint} />
                 </Pressable>
               </View>
               {coachFeedback.map((fb, i) => (
                 <View key={i} style={{ flexDirection: "row", gap: 8, marginBottom: i < coachFeedback.length - 1 ? 8 : 0 }}>
                   <Text style={{ fontSize: 13, color: PURPLE, marginTop: 1 }}>•</Text>
-                  <Text style={{ fontFamily: "Manrope", fontSize: 13, color: "#d4c4ff", flex: 1, lineHeight: 19 }}>{fb}</Text>
+                  <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.text, flex: 1, lineHeight: 19 }}>{fb}</Text>
                 </View>
               ))}
               {pendingNavId !== null && (
@@ -426,7 +427,7 @@ export default function WorkoutsScreen() {
                     opacity: pressed ? 0.8 : 1,
                   })}
                 >
-                  <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 13, color: "#fff" }}>
+                  <Text style={{ fontFamily: "Sora-Bold", fontSize: 13, color: C.text }}>
                     View New Routine →
                   </Text>
                 </Pressable>
@@ -436,8 +437,8 @@ export default function WorkoutsScreen() {
 
           {templates.length === 0 ? (
             <View style={{ backgroundColor: card, borderRadius: 18, padding: 28, alignItems: "center", borderWidth: 1, borderColor: border, marginBottom: 20 }}>
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: muted }}>No routines yet</Text>
-              <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted, marginTop: 4 }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: muted }}>No routines yet</Text>
+              <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, marginTop: 4 }}>
                 Tap AI Generate or New to get started
               </Text>
             </View>
@@ -450,26 +451,26 @@ export default function WorkoutsScreen() {
               if (isConfirmingDelete) {
                 return (
                   <View key={t.id} style={{
-                    backgroundColor: "#fee2e2", borderRadius: 18, marginBottom: 10,
+                    backgroundColor: C.danger, borderRadius: 18, marginBottom: 10,
                     flexDirection: "row", alignItems: "center",
-                    borderWidth: 1, borderColor: "#fca5a5", overflow: "hidden",
+                    borderWidth: 1, borderColor: C.danger, overflow: "hidden",
                   }}>
                     <View style={{ flex: 1, paddingHorizontal: 16, paddingVertical: 14 }}>
-                      <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: "#dc2626" }}>Delete "{t.name}"?</Text>
-                      <Text style={{ fontFamily: "Manrope", fontSize: 12, color: "#ef4444", marginTop: 2 }}>This cannot be undone.</Text>
+                      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.danger }}>Delete "{t.name}"?</Text>
+                      <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.danger, marginTop: 2 }}>This cannot be undone.</Text>
                     </View>
                     <Pressable onPress={() => setConfirmDeleteTemplateId(null)}
                       style={({ pressed }) => ({ paddingHorizontal: 12, paddingVertical: 18, opacity: pressed ? 0.6 : 1 })}>
-                      <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: "#6b7280" }}>Cancel</Text>
+                      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.muted }}>Cancel</Text>
                     </Pressable>
                     <Pressable
                       onPress={() => deleteTemplate.mutate(t.id)}
                       disabled={deleteTemplate.isPending}
                       style={({ pressed }) => ({
-                        backgroundColor: "#dc2626", paddingHorizontal: 16, paddingVertical: 18,
+                        backgroundColor: C.danger, paddingHorizontal: 16, paddingVertical: 18,
                         opacity: pressed || deleteTemplate.isPending ? 0.7 : 1,
                       })}>
-                      <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: "#fff" }}>
+                      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text }}>
                         {deleteTemplate.isPending ? "…" : "Delete"}
                       </Text>
                     </Pressable>
@@ -492,12 +493,12 @@ export default function WorkoutsScreen() {
                   >
                     <View style={{ width: 52, height: 52, alignItems: "center", justifyContent: "center" }}>
                       <RoutineRing pct={pct} />
-                      <Text style={{ fontFamily: "Manrope-Bold", fontSize: 17, color: text }}>{i + 1}</Text>
+                      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 17, color: text }}>{i + 1}</Text>
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ fontFamily: "Manrope-Bold", fontSize: 15, color: text }}>{t.name}</Text>
+                      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: text }}>{t.name}</Text>
                       {exCount > 0 && (
-                        <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted, marginTop: 1 }}>
+                        <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, marginTop: 1 }}>
                           {exCount} exercise{exCount !== 1 ? "s" : ""}
                           {estMinutes > 0 ? ` · ~${formatDuration(estMinutes)}` : ""}
                         </Text>
@@ -522,7 +523,7 @@ export default function WorkoutsScreen() {
         {/* HISTORY */}
         <View style={{ paddingHorizontal: 16, marginTop: 10 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-            <Text style={{ fontFamily: "Manrope-Bold", fontSize: 11, color: muted, letterSpacing: 0.8 }}>HISTORY</Text>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: muted, letterSpacing: 0.8 }}>HISTORY</Text>
             <Pressable
               onPress={handleImportCSV}
               disabled={importing}
@@ -531,7 +532,7 @@ export default function WorkoutsScreen() {
               {importing
                 ? <ActivityIndicator size="small" color={muted} style={{ transform: [{ scale: 0.7 }] }} />
                 : <Upload size={12} color={muted} />}
-              <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: muted }}>
+              <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: muted }}>
                 {importing ? "Importing…" : "Import CSV"}
               </Text>
             </Pressable>
@@ -540,7 +541,7 @@ export default function WorkoutsScreen() {
           {importResult && (
             <View style={{ backgroundColor: LIME + "22", borderRadius: 12, padding: 12, marginBottom: 10, flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderColor: LIME + "44" }}>
               <Check size={14} color={LIME} />
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: LIME, flex: 1 }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: LIME, flex: 1 }}>
                 Imported {importResult.imported} workout{importResult.imported !== 1 ? "s" : ""}{importResult.skipped > 0 ? `, ${importResult.skipped} already existed` : ""}
               </Text>
               <Pressable onPress={() => setImportResult(null)}><X size={14} color={LIME} /></Pressable>
@@ -548,14 +549,14 @@ export default function WorkoutsScreen() {
           )}
           {importError && (
             <View style={{ backgroundColor: "#ef444422", borderRadius: 12, padding: 12, marginBottom: 10, flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderColor: "#ef444444" }}>
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: "#ef4444", flex: 1 }}>{importError}</Text>
-              <Pressable onPress={() => setImportError(null)}><X size={14} color="#ef4444" /></Pressable>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.danger, flex: 1 }}>{importError}</Text>
+              <Pressable onPress={() => setImportError(null)}><X size={14} color={C.danger} /></Pressable>
             </View>
           )}
 
           {workouts.length === 0 ? (
             <View style={{ alignItems: "center", paddingVertical: 32 }}>
-              <Text style={{ fontFamily: "Manrope", fontSize: 13, color: muted }}>No workouts logged yet</Text>
+              <Text style={{ fontFamily: "Sora", fontSize: 13, color: muted }}>No workouts logged yet</Text>
             </View>
           ) : (
             workouts.map((w: any) => {
@@ -563,28 +564,28 @@ export default function WorkoutsScreen() {
               const isDeleting   = deleteWorkout.isPending && confirmDeleteId === w.id;
               return (
                 <View key={w.id} style={{
-                  backgroundColor: isConfirming ? "#fee2e2" : card,
+                  backgroundColor: isConfirming ? C.danger : card,
                   borderRadius: 18, marginBottom: 8,
                   flexDirection: "row", alignItems: "center",
-                  borderWidth: 1, borderColor: isConfirming ? "#fca5a5" : border,
+                  borderWidth: 1, borderColor: isConfirming ? C.danger : border,
                   overflow: "hidden",
                 }}>
                   {isConfirming ? (
                     <>
                       <View style={{ flex: 1, paddingHorizontal: 16, paddingVertical: 14 }}>
-                        <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: "#dc2626" }}>Delete "{w.name}"?</Text>
-                        <Text style={{ fontFamily: "Manrope", fontSize: 12, color: "#ef4444", marginTop: 2 }}>This cannot be undone.</Text>
+                        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.danger }}>Delete "{w.name}"?</Text>
+                        <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.danger, marginTop: 2 }}>This cannot be undone.</Text>
                       </View>
                       <Pressable onPress={() => setConfirmDeleteId(null)}
                         style={({ pressed }) => ({ paddingHorizontal: 12, paddingVertical: 18, opacity: pressed ? 0.6 : 1 })}>
-                        <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: "#6b7280" }}>Cancel</Text>
+                        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.muted }}>Cancel</Text>
                       </Pressable>
                       <Pressable onPress={() => deleteWorkout.mutate(w.id)} disabled={isDeleting}
                         style={({ pressed }) => ({
-                          backgroundColor: "#dc2626", paddingHorizontal: 16, paddingVertical: 18,
+                          backgroundColor: C.danger, paddingHorizontal: 16, paddingVertical: 18,
                           opacity: pressed || isDeleting ? 0.7 : 1,
                         })}>
-                        <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: "#fff" }}>{isDeleting ? "…" : "Delete"}</Text>
+                        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text }}>{isDeleting ? "…" : "Delete"}</Text>
                       </Pressable>
                     </>
                   ) : (
@@ -595,14 +596,14 @@ export default function WorkoutsScreen() {
                       >
                         {w.durationMinutes ? <DurationDonut minutes={w.durationMinutes} /> : <EmptyRing />}
                         <View style={{ flex: 1 }}>
-                          <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: text }}>{w.name.toUpperCase()}</Text>
+                          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: text }}>{w.name.toUpperCase()}</Text>
                           <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 }}>
-                            <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted }}>{formatDate(w.date)}</Text>
+                            <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted }}>{formatDate(w.date)}</Text>
                             {w.durationMinutes ? (
                               <>
                                 <Text style={{ color: muted }}>·</Text>
                                 <Clock size={11} color={muted} />
-                                <Text style={{ fontFamily: "Manrope", fontSize: 12, color: muted }}>{w.durationMinutes}m</Text>
+                                <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted }}>{w.durationMinutes}m</Text>
                               </>
                             ) : null}
                           </View>
@@ -629,10 +630,10 @@ export default function WorkoutsScreen() {
       <Modal visible={showNewRoutine} animationType="slide" presentationStyle="pageSheet">
         <View style={{ flex: 1, backgroundColor: bg, padding: 24 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 28 }}>
-            <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 22, color: text }}>New Routine</Text>
+            <Text style={{ fontFamily: "Sora-Bold", fontSize: 22, color: text }}>New Routine</Text>
             <Pressable onPress={() => setShowNewRoutine(false)}><X size={22} color={text} /></Pressable>
           </View>
-          <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: muted, marginBottom: 8 }}>ROUTINE NAME</Text>
+          <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: muted, marginBottom: 8 }}>ROUTINE NAME</Text>
           <TextInput
             value={routineName}
             onChangeText={setRoutineName}
@@ -641,7 +642,7 @@ export default function WorkoutsScreen() {
             autoFocus
             style={{
               backgroundColor: card, borderRadius: 14, padding: 14, color: text,
-              fontFamily: "Manrope-Bold", fontSize: 16,
+              fontFamily: "Sora-SemiBold", fontSize: 16,
               borderWidth: 1, borderColor: border, marginBottom: 28,
             }}
           />
@@ -655,7 +656,7 @@ export default function WorkoutsScreen() {
           >
             {createTemplate.isPending
               ? <ActivityIndicator color={accentText} />
-              : <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 15, color: accentText }}>Create Routine</Text>
+              : <Text style={{ fontFamily: "Sora-Bold", fontSize: 15, color: accentText }}>Create Routine</Text>
             }
           </Pressable>
         </View>
@@ -665,10 +666,10 @@ export default function WorkoutsScreen() {
       <Modal visible={showRename} animationType="slide" presentationStyle="pageSheet">
         <View style={{ flex: 1, backgroundColor: bg, padding: 24 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 28 }}>
-            <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 22, color: text }}>Rename Routine</Text>
+            <Text style={{ fontFamily: "Sora-Bold", fontSize: 22, color: text }}>Rename Routine</Text>
             <Pressable onPress={() => setShowRename(false)}><X size={22} color={text} /></Pressable>
           </View>
-          <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: muted, marginBottom: 8 }}>ROUTINE NAME</Text>
+          <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: muted, marginBottom: 8 }}>ROUTINE NAME</Text>
           <TextInput
             value={renameName}
             onChangeText={setRenameName}
@@ -677,7 +678,7 @@ export default function WorkoutsScreen() {
             autoFocus
             style={{
               backgroundColor: card, borderRadius: 14, padding: 14, color: text,
-              fontFamily: "Manrope-Bold", fontSize: 16,
+              fontFamily: "Sora-SemiBold", fontSize: 16,
               borderWidth: 1, borderColor: border, marginBottom: 28,
             }}
           />
@@ -691,7 +692,7 @@ export default function WorkoutsScreen() {
           >
             {renameTemplate.isPending
               ? <ActivityIndicator color={accentText} />
-              : <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 15, color: accentText }}>Save Name</Text>
+              : <Text style={{ fontFamily: "Sora-Bold", fontSize: 15, color: accentText }}>Save Name</Text>
             }
           </Pressable>
         </View>
@@ -701,11 +702,11 @@ export default function WorkoutsScreen() {
       <Modal visible={menuTemplateId !== null} transparent animationType="fade" onRequestClose={() => setMenuTemplateId(null)}>
         <Pressable onPress={() => setMenuTemplateId(null)} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)" }} />
         <View style={{
-          backgroundColor: "#141414", borderTopLeftRadius: 24, borderTopRightRadius: 24,
-          borderWidth: 1, borderColor: "#2a2a2a", paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40,
+          backgroundColor: C.card, borderTopLeftRadius: 24, borderTopRightRadius: 24,
+          borderWidth: 1, borderColor: C.line, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40,
         }}>
           {/* Drag indicator */}
-          <View style={{ width: 36, height: 4, backgroundColor: "#333", borderRadius: 2, alignSelf: "center", marginBottom: 18 }} />
+          <View style={{ width: 36, height: 4, backgroundColor: C.line, borderRadius: 2, alignSelf: "center", marginBottom: 18 }} />
 
           {/* Rename */}
           <Pressable
@@ -715,12 +716,12 @@ export default function WorkoutsScreen() {
             }}
             style={({ pressed }) => ({
               flexDirection: "row", alignItems: "center", gap: 14,
-              paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: "#1e1e1e",
+              paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: C.card,
               opacity: pressed ? 0.7 : 1,
             })}
           >
             <Pencil size={20} color={text} />
-            <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 16, color: text }}>Rename Routine</Text>
+            <Text style={{ fontFamily: "Sora-Medium", fontSize: 16, color: text }}>Rename Routine</Text>
           </Pressable>
 
           {/* Share */}
@@ -731,12 +732,12 @@ export default function WorkoutsScreen() {
             }}
             style={({ pressed }) => ({
               flexDirection: "row", alignItems: "center", gap: 14,
-              paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: "#1e1e1e",
+              paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: C.card,
               opacity: pressed ? 0.7 : 1,
             })}
           >
             <Share2 size={20} color={text} />
-            <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 16, color: text }}>Share with Friend</Text>
+            <Text style={{ fontFamily: "Sora-Medium", fontSize: 16, color: text }}>Share with Friend</Text>
           </Pressable>
 
           {/* Delete */}
@@ -750,8 +751,8 @@ export default function WorkoutsScreen() {
               opacity: pressed ? 0.7 : 1,
             })}
           >
-            <Trash2 size={20} color="#ef4444" />
-            <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 16, color: "#ef4444" }}>Delete Routine</Text>
+            <Trash2 size={20} color={C.danger} />
+            <Text style={{ fontFamily: "Sora-Medium", fontSize: 16, color: C.danger }}>Delete Routine</Text>
           </Pressable>
         </View>
       </Modal>
@@ -760,15 +761,15 @@ export default function WorkoutsScreen() {
       <Modal visible={shareTemplateId !== null} transparent animationType="fade" onRequestClose={() => setShareTemplateId(null)}>
         <Pressable onPress={() => setShareTemplateId(null)} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)" }} />
         <View style={{
-          backgroundColor: "#141414", borderTopLeftRadius: 24, borderTopRightRadius: 24,
-          borderWidth: 1, borderColor: "#2a2a2a", paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40,
+          backgroundColor: C.card, borderTopLeftRadius: 24, borderTopRightRadius: 24,
+          borderWidth: 1, borderColor: C.line, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40,
         }}>
-          <View style={{ width: 36, height: 4, backgroundColor: "#333", borderRadius: 2, alignSelf: "center", marginBottom: 18 }} />
-          <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 18, color: "#f4f4f4", marginBottom: 16 }}>Share Routine</Text>
+          <View style={{ width: 36, height: 4, backgroundColor: C.line, borderRadius: 2, alignSelf: "center", marginBottom: 18 }} />
+          <Text style={{ fontFamily: "Sora-Bold", fontSize: 18, color: C.text, marginBottom: 16 }}>Share Routine</Text>
           {friends.length === 0 ? (
             <View style={{ alignItems: "center", paddingVertical: 24, gap: 8 }}>
-              <Users size={28} color="#555" />
-              <Text style={{ fontFamily: "Manrope", fontSize: 13, color: "#888" }}>No friends to share with yet</Text>
+              <Users size={28} color={C.faint} />
+              <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.muted }}>No friends to share with yet</Text>
             </View>
           ) : (
             friends.map((f: any) => (
@@ -780,17 +781,17 @@ export default function WorkoutsScreen() {
                 disabled={shareRoutine.isPending}
                 style={({ pressed }) => ({
                   flexDirection: "row", alignItems: "center", gap: 12,
-                  paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: "#1e1e1e",
+                  paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.card,
                   opacity: pressed || shareRoutine.isPending ? 0.6 : 1,
                 })}
               >
                 <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: (f.color ?? LIME) + "22", alignItems: "center", justifyContent: "center" }}>
-                  <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: f.color ?? LIME }}>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: f.color ?? LIME }}>
                     {(f.initials ?? f.name?.[0] ?? "?").toUpperCase()}
                   </Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 15, color: "#f4f4f4" }}>{f.name ?? "Friend"}</Text>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 15, color: C.text }}>{f.name ?? "Friend"}</Text>
                 </View>
                 {shareRoutine.isPending ? (
                   <ActivityIndicator size="small" color={LIME} />
@@ -810,10 +811,10 @@ export default function WorkoutsScreen() {
           backgroundColor: "rgba(0,0,0,0.7)", zIndex: 100,
           alignItems: "center", justifyContent: "center",
         }}>
-          <View style={{ backgroundColor: "#1a1a1a", borderRadius: 20, padding: 32, alignItems: "center", gap: 16 }}>
+          <View style={{ backgroundColor: C.card, borderRadius: 20, padding: 32, alignItems: "center", gap: 16 }}>
             <ActivityIndicator size="large" color={LIME} />
-            <Text style={{ fontFamily: "Manrope-Bold", fontSize: 16, color: "#ffffff" }}>Importing workouts…</Text>
-            <Text style={{ fontFamily: "Manrope", fontSize: 13, color: "#888" }}>This may take a minute for large files</Text>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 16, color: C.text }}>Importing workouts…</Text>
+            <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.muted }}>This may take a minute for large files</Text>
           </View>
         </View>
       )}
@@ -837,28 +838,28 @@ export default function WorkoutsScreen() {
         <Pressable onPress={() => !aiGenerate.isPending && setShowAiModal(false)}
           style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.65)" }} />
         <View style={{
-          backgroundColor: "#141414", borderTopLeftRadius: 28, borderTopRightRadius: 28,
-          borderWidth: 1, borderColor: "#2a2a2a",
+          backgroundColor: C.card, borderTopLeftRadius: 28, borderTopRightRadius: 28,
+          borderWidth: 1, borderColor: C.line,
           paddingHorizontal: 20, paddingTop: 20, paddingBottom: 44,
         }}>
           {/* Header */}
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <Sparkles size={18} color={PURPLE} />
-              <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 20, color: "#f4f4f4" }}>AI Routine Generator</Text>
+              <Text style={{ fontFamily: "Sora-Bold", fontSize: 20, color: C.text }}>AI Routine Generator</Text>
             </View>
             {!aiGenerate.isPending && (
               <Pressable onPress={() => setShowAiModal(false)} hitSlop={8}>
-                <X size={22} color="#666" />
+                <X size={22} color={C.muted} />
               </Pressable>
             )}
           </View>
-          <Text style={{ fontFamily: "Manrope", fontSize: 13, color: "#888", marginBottom: 20 }}>
+          <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.muted, marginBottom: 20 }}>
             Describe your goal and available equipment — Claude will build a personalized routine and save it automatically.
           </Text>
 
           {/* Goal */}
-          <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: "#aaa", letterSpacing: 0.6, marginBottom: 10 }}>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.text2, letterSpacing: 0.6, marginBottom: 10 }}>
             TRAINING GOAL
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 18 }}>
@@ -868,18 +869,18 @@ export default function WorkoutsScreen() {
                 <Pressable key={goal} onPress={() => setAiGoal(goal)}
                   style={({ pressed }) => ({
                     borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8,
-                    backgroundColor: sel ? "#1a1a2e" : "#1e1e1e",
-                    borderWidth: 1.5, borderColor: sel ? PURPLE : "#2a2a2a",
+                    backgroundColor: sel ? C.card : C.card,
+                    borderWidth: 1.5, borderColor: sel ? PURPLE : C.line,
                     opacity: pressed ? 0.8 : 1,
                   })}>
-                  <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: sel ? PURPLE : "#f4f4f4" }}>{goal}</Text>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: sel ? PURPLE : C.text }}>{goal}</Text>
                 </Pressable>
               );
             })}
           </View>
 
           {/* Equipment */}
-          <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: "#aaa", letterSpacing: 0.6, marginBottom: 10 }}>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.text2, letterSpacing: 0.6, marginBottom: 10 }}>
             AVAILABLE EQUIPMENT
           </Text>
           <View style={{ gap: 8, marginBottom: 18 }}>
@@ -895,21 +896,21 @@ export default function WorkoutsScreen() {
                   style={({ pressed }) => ({
                     flexDirection: "row", alignItems: "center", gap: 12,
                     borderRadius: 14, padding: 13,
-                    backgroundColor: sel ? "#1a1a2e" : "#1e1e1e",
-                    borderWidth: 1.5, borderColor: sel ? PURPLE : "#2a2a2a",
+                    backgroundColor: sel ? C.card : C.card,
+                    borderWidth: 1.5, borderColor: sel ? PURPLE : C.line,
                     opacity: pressed ? 0.8 : 1,
                   })}>
                   <View style={{
                     width: 18, height: 18, borderRadius: 9,
-                    borderWidth: 2, borderColor: sel ? PURPLE : "#555",
+                    borderWidth: 2, borderColor: sel ? PURPLE : C.faint,
                     backgroundColor: sel ? PURPLE : "transparent",
                     alignItems: "center", justifyContent: "center",
                   }}>
-                    {sel && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "#141414" }} />}
+                    {sel && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.card }} />}
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: sel ? PURPLE : "#f4f4f4" }}>{opt.label}</Text>
-                    <Text style={{ fontFamily: "Manrope", fontSize: 11, color: "#666", marginTop: 1 }}>{opt.sub}</Text>
+                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: sel ? PURPLE : C.text }}>{opt.label}</Text>
+                    <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted, marginTop: 1 }}>{opt.sub}</Text>
                   </View>
                 </Pressable>
               );
@@ -917,20 +918,20 @@ export default function WorkoutsScreen() {
           </View>
 
           {/* Optional notes */}
-          <Text style={{ fontFamily: "Manrope-Bold", fontSize: 12, color: "#aaa", letterSpacing: 0.6, marginBottom: 8 }}>
-            NOTES <Text style={{ fontFamily: "Manrope", color: "#555" }}>(optional)</Text>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.text2, letterSpacing: 0.6, marginBottom: 8 }}>
+            NOTES <Text style={{ fontFamily: "Sora", color: C.faint }}>(optional)</Text>
           </Text>
           <TextInput
             value={aiNotes}
             onChangeText={setAiNotes}
             placeholder="e.g. focus on hypertrophy, no leg press, keep it under 45 min…"
-            placeholderTextColor="#444"
+            placeholderTextColor={C.faint}
             multiline
             editable={!aiGenerate.isPending}
             style={{
-              backgroundColor: "#1e1e1e", borderRadius: 14, padding: 13,
-              fontFamily: "Manrope", fontSize: 13, color: "#f4f4f4",
-              borderWidth: 1, borderColor: "#2a2a2a",
+              backgroundColor: C.card, borderRadius: 14, padding: 13,
+              fontFamily: "Sora", fontSize: 13, color: C.text,
+              borderWidth: 1, borderColor: C.line,
               minHeight: 52, textAlignVertical: "top", marginBottom: 20,
             }}
           />
@@ -946,9 +947,9 @@ export default function WorkoutsScreen() {
             })}
           >
             {aiGenerate.isPending
-              ? <ActivityIndicator size="small" color="#fff" />
-              : <Sparkles size={18} color="#fff" />}
-            <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 16, color: "#fff" }}>
+              ? <ActivityIndicator size="small" color={C.text} />
+              : <Sparkles size={18} color={C.text} />}
+            <Text style={{ fontFamily: "Sora-Bold", fontSize: 16, color: C.text }}>
               {aiGenerate.isPending ? "Generating routine…" : "Generate Routine"}
             </Text>
           </Pressable>

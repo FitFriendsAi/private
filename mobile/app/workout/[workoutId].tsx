@@ -28,6 +28,7 @@ import { suggestNextWeight, estimate1RM } from "@shared/training";
 import { CelebrationModal } from "@/components/CelebrationModal";
 import { ArrowLeft, Check, Plus, X, Search, Timer, ChevronDown, ChevronUp, Maximize2, Lightbulb, Repeat } from "lucide-react-native";
 import Svg, { Circle, Line, G } from "react-native-svg";
+import { C, inkA } from "@/lib/theme";
 
 // ── Rest timer ring constants ──────────────────────────────────────
 const SVG_SIZE  = 210;
@@ -35,7 +36,7 @@ const CX        = SVG_SIZE / 2;
 const CY        = SVG_SIZE / 2;
 const RING_R    = 82;
 const RING_CIRC = 2 * Math.PI * RING_R;   // ≈ 515
-const LIME      = "#C8E84C";
+const LIME      = C.text;
 // Pre-compute static tick-mark endpoints (60 ticks, like a clock face)
 const TICKS = Array.from({ length: 60 }, (_, i) => {
   const ang      = (i / 60) * Math.PI * 2 - Math.PI / 2;
@@ -491,10 +492,10 @@ export default function WorkoutSessionScreen() {
         </Pressable>
 
         <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: "Manrope-Bold", fontSize: 16, color: text }} numberOfLines={1}>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 16, color: text }} numberOfLines={1}>
             {workout?.name ?? "Workout"}
           </Text>
-          <Text style={{ fontFamily: "Doto", fontSize: 13, color: muted, letterSpacing: 1 }}>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: muted, letterSpacing: 1 }}>
             {fmtElapsed(elapsed)}
           </Text>
         </View>
@@ -503,17 +504,17 @@ export default function WorkoutSessionScreen() {
           onPress={confirmFinish}
           disabled={saving}
           style={({ pressed }) => ({
-            backgroundColor: "#C8E84C", borderRadius: 14,
+            backgroundColor: C.text, borderRadius: 14,
             paddingHorizontal: 14, paddingVertical: 8,
             flexDirection: "row", alignItems: "center", gap: 5,
             opacity: pressed || saving ? 0.7 : 1,
           })}
         >
           {saving
-            ? <ActivityIndicator size="small" color="#0a0a0a" />
-            : <Check size={15} color="#0a0a0a" />
+            ? <ActivityIndicator size="small" color={C.bg} />
+            : <Check size={15} color={C.bg} />
           }
-          <Text style={{ fontFamily: "Manrope-Bold", fontSize: 13, color: "#0a0a0a" }}>Finish</Text>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.bg }}>Finish</Text>
         </Pressable>
       </View>
 
@@ -534,20 +535,28 @@ export default function WorkoutSessionScreen() {
             return (
               <View key={ei} style={{
                 backgroundColor: card, borderRadius: 18, padding: 14,
-                borderWidth: 1, borderColor: border, marginBottom: 12,
+                borderWidth: 1, borderColor: border, marginBottom: 12, overflow: "hidden",
               }}>
+                {/* Large faded exercise number */}
+                <Text pointerEvents="none" style={{
+                  position: "absolute", right: 8, bottom: -10,
+                  fontFamily: "Sora-Bold", fontSize: 76, color: inkA(0.06), letterSpacing: -3,
+                }}>
+                  {String(ei + 1).padStart(2, "0")}
+                </Text>
+
                 {/* Exercise header */}
                 <View style={{
                   flexDirection: "row", alignItems: "flex-start",
                   justifyContent: "space-between", marginBottom: 10,
                 }}>
                   <View style={{ flex: 1, marginRight: 8 }}>
-                    <Text style={{ fontFamily: "Manrope-Bold", fontSize: 15, color: text }}>
+                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: text }}>
                       {ae.exercise.name}
                     </Text>
                     {ae.exercise.primaryMuscle ? (
                       <Text style={{
-                        fontFamily: "Manrope", fontSize: 11,
+                        fontFamily: "Sora", fontSize: 11,
                         color: muted, textTransform: "capitalize", marginTop: 1,
                       }}>
                         {ae.exercise.primaryMuscle}
@@ -584,31 +593,31 @@ export default function WorkoutSessionScreen() {
                     onPress={() => setDismissedSuggestions(prev => ({ ...prev, [ae.exercise.id]: true }))}
                     style={({ pressed }) => ({
                       flexDirection: "row", alignItems: "center", gap: 6,
-                      backgroundColor: "rgba(200,232,76,0.08)", borderRadius: 10,
+                      backgroundColor: inkA(0.08), borderRadius: 10,
                       paddingVertical: 6, paddingHorizontal: 10, marginBottom: 8,
                       opacity: pressed ? 0.7 : 1,
                     })}
                   >
-                    <Lightbulb size={12} color="#C8E84C" />
-                    <Text style={{ flex: 1, fontFamily: "Manrope-SemiBold", fontSize: 11, color: "#C8E84C" }}>
+                    <Lightbulb size={12} color={C.text} />
+                    <Text style={{ flex: 1, fontFamily: "Sora-Medium", fontSize: 11, color: C.text }}>
                       Try {gramsToLbs(suggestions[ae.exercise.id].weightGrams)} lbs — {suggestions[ae.exercise.id].note.charAt(0).toLowerCase() + suggestions[ae.exercise.id].note.slice(1)}
                     </Text>
-                    <X size={12} color="#C8E84C" />
+                    <X size={12} color={C.text} />
                   </Pressable>
                 )}
 
                 {/* Column headers */}
                 <View style={{ flexDirection: "row", gap: 6, marginBottom: 4, width: "100%" }}>
-                  <Text style={{ width: 20, fontFamily: "Manrope-Bold", fontSize: 9, color: muted, textAlign: "center", letterSpacing: 0.5 }}>
+                  <Text style={{ width: 20, fontFamily: "Sora-SemiBold", fontSize: 9, color: muted, textAlign: "center", letterSpacing: 0.5 }}>
                     SET
                   </Text>
-                  <Text style={{ width: 52, flexShrink: 0, fontFamily: "Manrope-Bold", fontSize: 9, color: muted, textAlign: "center", letterSpacing: 0.5 }}>
+                  <Text style={{ width: 52, flexShrink: 0, fontFamily: "Sora-SemiBold", fontSize: 9, color: muted, textAlign: "center", letterSpacing: 0.5 }}>
                     PREV
                   </Text>
-                  <Text style={{ flex: 1, minWidth: 0, fontFamily: "Manrope-Bold", fontSize: 9, color: muted, textAlign: "center", letterSpacing: 0.5 }}>
+                  <Text style={{ flex: 1, minWidth: 0, fontFamily: "Sora-SemiBold", fontSize: 9, color: muted, textAlign: "center", letterSpacing: 0.5 }}>
                     LBS
                   </Text>
-                  <Text style={{ flex: 1, minWidth: 0, fontFamily: "Manrope-Bold", fontSize: 9, color: muted, textAlign: "center", letterSpacing: 0.5 }}>
+                  <Text style={{ flex: 1, minWidth: 0, fontFamily: "Sora-SemiBold", fontSize: 9, color: muted, textAlign: "center", letterSpacing: 0.5 }}>
                     REPS
                   </Text>
                   <View style={{ width: 32, flexShrink: 0 }} />
@@ -625,8 +634,8 @@ export default function WorkoutSessionScreen() {
                     }}>
                       {/* Set number — fixed width */}
                       <Text style={{
-                        width: 20, fontFamily: "Manrope-Bold", fontSize: 13,
-                        color: s.done ? "#C8E84C" : muted, textAlign: "center",
+                        width: 20, fontFamily: "Sora-SemiBold", fontSize: 13,
+                        color: s.done ? C.text : muted, textAlign: "center",
                         flexShrink: 0,
                       }}>
                         {si + 1}
@@ -635,7 +644,7 @@ export default function WorkoutSessionScreen() {
                       {/* Previous performance for this set — fixed width */}
                       <Text style={{
                         width: 52, flexShrink: 0,
-                        fontFamily: "Manrope-SemiBold", fontSize: 12,
+                        fontFamily: "Sora-Medium", fontSize: 12,
                         color: muted, textAlign: "center",
                       }} numberOfLines={1}>
                         {pSet ? `${gramsToLbs(pSet.weightGrams)}×${pSet.reps}` : "—"}
@@ -647,14 +656,14 @@ export default function WorkoutSessionScreen() {
                         onChangeText={v => updateSet(ei, si, "weight", v)}
                         keyboardType="decimal-pad"
                         placeholder={pSet ? String(gramsToLbs(pSet.weightGrams)) : "0"}
-                        placeholderTextColor="rgba(255,255,255,0.2)"
+                        placeholderTextColor={inkA(0.2)}
                         style={{
                           flex: 1, minWidth: 0,
-                          backgroundColor: s.done ? "rgba(200,232,76,0.07)" : "#111111",
+                          backgroundColor: s.done ? inkA(0.07) : C.card,
                           borderRadius: 10, paddingVertical: 10, paddingHorizontal: 4,
-                          textAlign: "center", fontFamily: "Manrope-Bold", fontSize: 14,
-                          color: s.weightSource === "prev" ? "rgba(255,255,255,0.35)" : text,
-                          borderWidth: 1, borderColor: s.done ? "rgba(200,232,76,0.3)" : border,
+                          textAlign: "center", fontFamily: "Sora-SemiBold", fontSize: 14,
+                          color: s.weightSource === "prev" ? inkA(0.35) : text,
+                          borderWidth: 1, borderColor: s.done ? inkA(0.3) : border,
                         }}
                       />
 
@@ -664,14 +673,14 @@ export default function WorkoutSessionScreen() {
                         onChangeText={v => updateSet(ei, si, "reps", v)}
                         keyboardType="number-pad"
                         placeholder={pSet ? String(pSet.reps) : "0"}
-                        placeholderTextColor="rgba(255,255,255,0.2)"
+                        placeholderTextColor={inkA(0.2)}
                         style={{
                           flex: 1, minWidth: 0,
-                          backgroundColor: s.done ? "rgba(200,232,76,0.07)" : "#111111",
+                          backgroundColor: s.done ? inkA(0.07) : C.card,
                           borderRadius: 10, paddingVertical: 10, paddingHorizontal: 4,
-                          textAlign: "center", fontFamily: "Manrope-Bold", fontSize: 14,
-                          color: s.repsSource === "prev" ? "rgba(255,255,255,0.35)" : text,
-                          borderWidth: 1, borderColor: s.done ? "rgba(200,232,76,0.3)" : border,
+                          textAlign: "center", fontFamily: "Sora-SemiBold", fontSize: 14,
+                          color: s.repsSource === "prev" ? inkA(0.35) : text,
+                          borderWidth: 1, borderColor: s.done ? inkA(0.3) : border,
                         }}
                       />
 
@@ -683,14 +692,14 @@ export default function WorkoutSessionScreen() {
                         }}
                         style={({ pressed }) => ({
                           width: 32, height: 32, borderRadius: 16, flexShrink: 0,
-                          backgroundColor: s.done ? "#C8E84C" : "#1c1c1c",
+                          backgroundColor: s.done ? C.text : C.card,
                           borderWidth: 1.5,
-                          borderColor: s.done ? "#C8E84C" : border,
+                          borderColor: s.done ? C.text : border,
                           alignItems: "center", justifyContent: "center",
                           opacity: pressed ? 0.7 : 1,
                         })}
                       >
-                        {s.done ? <Check size={15} color="#0a0a0a" /> : null}
+                        {s.done ? <Check size={15} color={C.bg} /> : null}
                       </Pressable>
                     </View>
                   );
@@ -708,13 +717,13 @@ export default function WorkoutSessionScreen() {
                     })}
                   >
                     <Plus size={13} color={muted} />
-                    <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 12, color: muted }}>
+                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: muted }}>
                       Add Set
                     </Text>
                   </Pressable>
                   <Text style={{
-                    fontFamily: "Manrope-SemiBold", fontSize: 11,
-                    color: doneCount > 0 ? "#C8E84C" : muted,
+                    fontFamily: "Sora-Medium", fontSize: 11,
+                    color: doneCount > 0 ? C.text : muted,
                   }}>
                     {doneCount}/{ae.sets.length} done
                   </Text>
@@ -727,14 +736,14 @@ export default function WorkoutSessionScreen() {
           <Pressable
             onPress={() => setShowAddEx(true)}
             style={({ pressed }) => ({
-              borderWidth: 1.5, borderStyle: "dashed", borderColor: "#333333",
+              borderWidth: 1.5, borderStyle: "dashed", borderColor: C.line,
               borderRadius: 18, padding: 16, alignItems: "center",
               flexDirection: "row", justifyContent: "center", gap: 8,
               opacity: pressed ? 0.7 : 1,
             })}
           >
             <Plus size={18} color={muted} />
-            <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: muted }}>Add Exercise</Text>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: muted }}>Add Exercise</Text>
           </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -746,20 +755,20 @@ export default function WorkoutSessionScreen() {
           style={({ pressed }) => ({
             position: "absolute", bottom: 24, right: 20,
             width: 76, height: 76, borderRadius: 38,
-            backgroundColor: "#111111",
-            borderWidth: 2.5, borderColor: restSecs <= 10 ? "#ef4444" : LIME,
+            backgroundColor: C.card,
+            borderWidth: 2.5, borderColor: restSecs <= 10 ? C.danger : LIME,
             alignItems: "center", justifyContent: "center",
             opacity: pressed ? 0.8 : 1,
             // simple glow via shadow (iOS/Android) — web ignores this gracefully
-            shadowColor: restSecs <= 10 ? "#ef4444" : LIME,
+            shadowColor: restSecs <= 10 ? C.danger : LIME,
             shadowOffset: { width: 0, height: 0 },
             shadowOpacity: 0.7,
             shadowRadius: 12,
           })}
         >
           <Text style={{
-            fontFamily: "Doto", fontSize: 13, letterSpacing: 0.5,
-            color: restSecs <= 10 ? "#ef4444" : LIME,
+            fontFamily: "Sora-SemiBold", fontSize: 13, letterSpacing: 0.5,
+            color: restSecs <= 10 ? C.danger : LIME,
           }}>
             {fmtRest(restSecs)}
           </Text>
@@ -772,21 +781,21 @@ export default function WorkoutSessionScreen() {
         const progress    = restDefault > 0 ? Math.max(0, Math.min(1, restSecs / restDefault)) : 0;
         const dashOffset  = RING_CIRC * (1 - progress);
         const urgent      = restSecs <= 10;
-        const ringColor   = urgent ? "#ef4444" : LIME;
+        const ringColor   = urgent ? C.danger : LIME;
 
         return (
           <View style={{
             position: "absolute", bottom: 0, left: 0, right: 0,
-            backgroundColor: "#0f0f0f",
+            backgroundColor: C.card,
             borderTopLeftRadius: 26, borderTopRightRadius: 26,
-            borderTopWidth: 1, borderColor: "#222222",
+            borderTopWidth: 1, borderColor: C.card,
             paddingTop: 10, paddingBottom: Platform.OS === "ios" ? 34 : 20,
             paddingHorizontal: 20, alignItems: "center",
           }}>
             {/* Header row: drag handle + minimize */}
             <View style={{ width: "100%", flexDirection: "row", alignItems: "center", marginBottom: 10 }}>
               <View style={{ flex: 1 }} />
-              <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: "#2d2d2d" }} />
+              <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: C.line }} />
               <View style={{ flex: 1, alignItems: "flex-end" }}>
                 <Pressable onPress={() => setRestMinimized(true)} style={{ padding: 4 }}>
                   <ChevronDown size={18} color={muted} />
@@ -797,7 +806,7 @@ export default function WorkoutSessionScreen() {
             {/* Label */}
             <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginBottom: 8 }}>
               <Timer size={12} color={muted} />
-              <Text style={{ fontFamily: "Manrope-Bold", fontSize: 10, color: muted, letterSpacing: 1.2 }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, color: muted, letterSpacing: 1.2 }}>
                 REST TIME
               </Text>
             </View>
@@ -810,7 +819,7 @@ export default function WorkoutSessionScreen() {
                   <Line
                     key={i}
                     x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2}
-                    stroke={t.isLong ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.10)"}
+                    stroke={t.isLong ? inkA(0.22) : inkA(0.1)}
                     strokeWidth={t.isLong ? 2 : 1}
                     strokeLinecap="round"
                   />
@@ -820,7 +829,7 @@ export default function WorkoutSessionScreen() {
                 <Circle
                   cx={CX} cy={CY} r={RING_R}
                   fill="none"
-                  stroke="rgba(255,255,255,0.06)"
+                  stroke={inkA(0.06)}
                   strokeWidth={3}
                 />
 
@@ -862,13 +871,13 @@ export default function WorkoutSessionScreen() {
                 position: "absolute", alignItems: "center", justifyContent: "center",
               }}>
                 <Text style={{
-                  fontFamily: "Doto", fontSize: 52, lineHeight: 56,
-                  color: urgent ? "#ef4444" : "#ffffff",
+                  fontFamily: "Sora-SemiBold", fontSize: 52, lineHeight: 56,
+                  color: urgent ? C.danger : C.text,
                   letterSpacing: 2,
                 }}>
                   {fmtRest(restSecs)}
                 </Text>
-                <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 11, color: muted, letterSpacing: 0.5, marginTop: 2 }}>
+                <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: muted, letterSpacing: 0.5, marginTop: 2 }}>
                   {Math.round(progress * 100)}%
                 </Text>
               </View>
@@ -885,15 +894,15 @@ export default function WorkoutSessionScreen() {
                   key={btn.label}
                   onPress={btn.onPress}
                   style={({ pressed }) => ({
-                    backgroundColor: btn.primary ? "#1e1e1e" : "#161616",
+                    backgroundColor: btn.primary ? C.card : C.card,
                     borderRadius: 14, paddingHorizontal: btn.primary ? 28 : 18, paddingVertical: 10,
-                    borderWidth: 1, borderColor: btn.primary ? "#333333" : "#242424",
+                    borderWidth: 1, borderColor: btn.primary ? C.line : C.card,
                     opacity: pressed ? 0.7 : 1,
                   })}
                 >
                   <Text style={{
-                    fontFamily: "Manrope-Bold", fontSize: 14,
-                    color: btn.primary ? "#ffffff" : "#888888",
+                    fontFamily: "Sora-SemiBold", fontSize: 14,
+                    color: btn.primary ? C.text : C.muted,
                   }}>
                     {btn.label}
                   </Text>
@@ -909,14 +918,14 @@ export default function WorkoutSessionScreen() {
                   onPress={() => { setRestDefault(d); setRestSecs(d); }}
                   style={({ pressed }) => ({
                     paddingHorizontal: 14, paddingVertical: 6, borderRadius: 12,
-                    backgroundColor: restDefault === d ? "rgba(132,204,22,0.12)" : "transparent",
+                    backgroundColor: restDefault === d ? inkA(0.12) : "transparent",
                     borderWidth: 1,
                     borderColor: restDefault === d ? LIME + "44" : "transparent",
                     opacity: pressed ? 0.7 : 1,
                   })}
                 >
                   <Text style={{
-                    fontFamily: "Manrope-SemiBold", fontSize: 12,
+                    fontFamily: "Sora-Medium", fontSize: 12,
                     color: restDefault === d ? LIME : muted,
                   }}>
                     {d / 60 < 1 ? `${d}s` : `${d / 60}m`}
@@ -943,14 +952,14 @@ export default function WorkoutSessionScreen() {
           justifyContent: "center", alignItems: "center", padding: 32,
         }}>
           <View style={{
-            backgroundColor: "#1a1a1a", borderRadius: 20,
+            backgroundColor: C.card, borderRadius: 20,
             padding: 24, width: "100%", maxWidth: 360,
-            borderWidth: 1, borderColor: "#2a2a2a",
+            borderWidth: 1, borderColor: C.line,
           }}>
-            <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 18, color: "#ffffff", marginBottom: 8 }}>
+            <Text style={{ fontFamily: "Sora-Bold", fontSize: 18, color: C.text, marginBottom: 8 }}>
               {confirm?.title}
             </Text>
-            <Text style={{ fontFamily: "Manrope", fontSize: 14, color: "#999999", marginBottom: 24, lineHeight: 20 }}>
+            <Text style={{ fontFamily: "Sora", fontSize: 14, color: C.text2, marginBottom: 24, lineHeight: 20 }}>
               {confirm?.body}
             </Text>
             <View style={{ flexDirection: "row", gap: 10 }}>
@@ -958,21 +967,21 @@ export default function WorkoutSessionScreen() {
                 onPress={() => setConfirm(null)}
                 style={({ pressed }) => ({
                   flex: 1, paddingVertical: 13, borderRadius: 14,
-                  backgroundColor: "#262626", borderWidth: 1, borderColor: "#333333",
+                  backgroundColor: C.card, borderWidth: 1, borderColor: C.line,
                   alignItems: "center", opacity: pressed ? 0.7 : 1,
                 })}
               >
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: "#cccccc" }}>Cancel</Text>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text }}>Cancel</Text>
               </Pressable>
               <Pressable
                 onPress={() => { const fn = confirm?.onOk; setConfirm(null); fn?.(); }}
                 style={({ pressed }) => ({
                   flex: 1, paddingVertical: 13, borderRadius: 14,
-                  backgroundColor: "#ef4444", alignItems: "center",
+                  backgroundColor: C.danger, alignItems: "center",
                   opacity: pressed ? 0.7 : 1,
                 })}
               >
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: "#ffffff" }}>Confirm</Text>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text }}>Confirm</Text>
               </Pressable>
             </View>
           </View>
@@ -986,17 +995,17 @@ export default function WorkoutSessionScreen() {
           justifyContent: "center", alignItems: "center", padding: 32,
         }}>
           <View style={{
-            backgroundColor: "#1a1a1a", borderRadius: 20,
+            backgroundColor: C.card, borderRadius: 20,
             padding: 24, width: "100%", maxWidth: 360,
-            borderWidth: 1, borderColor: "#2a2a2a",
+            borderWidth: 1, borderColor: C.line,
           }}>
-            <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 18, color: "#ffffff", marginBottom: 8 }}>
+            <Text style={{ fontFamily: "Sora-Bold", fontSize: 18, color: C.text, marginBottom: 8 }}>
               Finish Workout?
             </Text>
-            <Text style={{ fontFamily: "Manrope", fontSize: 14, color: "#999999", marginBottom: 8, lineHeight: 20 }}>
+            <Text style={{ fontFamily: "Sora", fontSize: 14, color: C.text2, marginBottom: 8, lineHeight: 20 }}>
               {routinePrompt?.body}
             </Text>
-            <Text style={{ fontFamily: "Manrope", fontSize: 13, color: "#999999", marginBottom: 20, lineHeight: 18 }}>
+            <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.text2, marginBottom: 20, lineHeight: 18 }}>
               You changed the exercises in this routine. Update the saved routine to match, or just save this workout.
             </Text>
             <View style={{ gap: 10 }}>
@@ -1004,21 +1013,21 @@ export default function WorkoutSessionScreen() {
                 onPress={() => { setRoutinePrompt(null); finishWorkout(true); }}
                 style={({ pressed }) => ({
                   paddingVertical: 13, borderRadius: 14,
-                  backgroundColor: "#22c55e", alignItems: "center",
+                  backgroundColor: C.text, alignItems: "center",
                   opacity: pressed ? 0.7 : 1,
                 })}
               >
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: "#ffffff" }}>Update Routine</Text>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.bg }}>Update Routine</Text>
               </Pressable>
               <Pressable
                 onPress={() => { setRoutinePrompt(null); finishWorkout(false); }}
                 style={({ pressed }) => ({
                   paddingVertical: 13, borderRadius: 14,
-                  backgroundColor: "#262626", borderWidth: 1, borderColor: "#333333",
+                  backgroundColor: C.card, borderWidth: 1, borderColor: C.line,
                   alignItems: "center", opacity: pressed ? 0.7 : 1,
                 })}
               >
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: "#cccccc" }}>Just This Workout</Text>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text }}>Just This Workout</Text>
               </Pressable>
               <Pressable
                 onPress={() => setRoutinePrompt(null)}
@@ -1027,7 +1036,7 @@ export default function WorkoutSessionScreen() {
                   alignItems: "center", opacity: pressed ? 0.7 : 1,
                 })}
               >
-                <Text style={{ fontFamily: "Manrope-Bold", fontSize: 14, color: "#999999" }}>Cancel</Text>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text2 }}>Cancel</Text>
               </Pressable>
             </View>
           </View>
@@ -1041,7 +1050,7 @@ export default function WorkoutSessionScreen() {
             padding: 16, flexDirection: "row", justifyContent: "space-between",
             alignItems: "center", borderBottomWidth: 1, borderBottomColor: border,
           }}>
-            <Text style={{ fontFamily: "Manrope-ExtraBold", fontSize: 18, color: text }}>
+            <Text style={{ fontFamily: "Sora-Bold", fontSize: 18, color: text }}>
               {replacingIndex !== null ? "Replace Exercise" : "Add Exercise"}
             </Text>
             <Pressable onPress={() => { setShowAddEx(false); setExSearch(""); setReplacingIndex(null); }}>
@@ -1051,7 +1060,7 @@ export default function WorkoutSessionScreen() {
           <View style={{ padding: 16 }}>
             <View style={{
               flexDirection: "row", alignItems: "center", gap: 10,
-              backgroundColor: "#111111", borderRadius: 12,
+              backgroundColor: C.card, borderRadius: 12,
               paddingHorizontal: 12, borderWidth: 1, borderColor: border,
             }}>
               <Search size={15} color={muted} />
@@ -1063,7 +1072,7 @@ export default function WorkoutSessionScreen() {
                 autoFocus
                 style={{
                   flex: 1, paddingVertical: 12, color: text,
-                  fontFamily: "Manrope", fontSize: 14,
+                  fontFamily: "Sora", fontSize: 14,
                 }}
               />
             </View>
@@ -1082,11 +1091,11 @@ export default function WorkoutSessionScreen() {
                   opacity: pressed ? 0.7 : 1,
                 })}
               >
-                <Text style={{ fontFamily: "Manrope-SemiBold", fontSize: 14, color: text }}>
+                <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: text }}>
                   {ex.name}
                 </Text>
                 <Text style={{
-                  fontFamily: "Manrope", fontSize: 11, color: muted,
+                  fontFamily: "Sora", fontSize: 11, color: muted,
                   textTransform: "capitalize", marginTop: 2,
                 }}>
                   {ex.primaryMuscle}{ex.primaryMuscle && ex.category ? " · " : ""}{ex.category}
@@ -1095,7 +1104,7 @@ export default function WorkoutSessionScreen() {
             ))}
             {showAddEx && searchResults.length === 0 && (
               <Text style={{
-                fontFamily: "Manrope", fontSize: 13, color: muted,
+                fontFamily: "Sora", fontSize: 13, color: muted,
                 textAlign: "center", paddingVertical: 40,
               }}>
                 {exSearch ? "No exercises found" : "Type to search exercises"}

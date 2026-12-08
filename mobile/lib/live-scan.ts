@@ -107,7 +107,7 @@ export async function startLiveScan(opts: { mode: LiveScanMode; accent?: string 
     const status = document.createElement("div");
     status.style.cssText =
       "position:absolute;left:0;right:0;bottom:120px;text-align:center;color:#fff;" +
-      "font-family:-apple-system,Manrope,system-ui,sans-serif;font-size:15px;font-weight:600;padding:0 24px;";
+      "font-family:-apple-system,Sora,system-ui,sans-serif;font-size:15px;font-weight:600;padding:0 24px;";
     status.textContent = mode === "barcode" ? "Point at a barcode" : "Hold steady to capture";
     root.appendChild(status);
 
@@ -118,7 +118,7 @@ export async function startLiveScan(opts: { mode: LiveScanMode; accent?: string 
       const b = document.createElement("button");
       b.textContent = label;
       b.style.cssText =
-        "font-family:-apple-system,Manrope,system-ui,sans-serif;font-size:15px;font-weight:700;border:none;" +
+        "font-family:-apple-system,Sora,system-ui,sans-serif;font-size:15px;font-weight:700;border:none;" +
         "border-radius:14px;padding:14px 20px;cursor:pointer;" +
         (primary ? `background:${accent};color:#0a0a0a;` : "background:rgba(255,255,255,0.16);color:#fff;");
       return b;

@@ -10,7 +10,7 @@ module.exports = {
         lime: "#c8e84c",
       },
       fontFamily: {
-        sans: ["Manrope", "System"],
+        sans: ["Sora", "System"],
       },
     },
   },
