@@ -4,60 +4,36 @@
  *
  * Features:
  *  - Elapsed timer
- *  - Exercises pre-loaded from template (if templateId provided)
- *  - Previous performance snippet per exercise
- *  - Set entry (weight + reps) with mark-complete checkbox
- *  - Rest timer overlay (auto-starts after completing a set)
- *  - Add / remove sets and exercises
+ *  - Open exercise shows record banner, last time / 30-day best, and set rows
+ *  - Exercises can be linked into supersets, worked round by round
+ *  - Rest timer bar (auto-starts after completing a set or round)
+ *  - Add / remove / replace sets and exercises
  *  - Finish → saves sets, patches workout with duration
  */
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   View, Text, ScrollView, Pressable, TextInput, Modal,
-  ActivityIndicator, KeyboardAvoidingView, Platform, Alert,
+  ActivityIndicator, KeyboardAvoidingView, Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useQuery, useQueries, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
 import { useTheme } from "@/hooks/use-theme";
 import { useHealth } from "@/hooks/use-health";
 import { gramsToLbs, lbsToGrams } from "@/lib/utils";
-import { suggestNextWeight, estimate1RM } from "@shared/training";
+import { suggestNextWeight } from "@shared/training";
 import { CelebrationModal } from "@/components/CelebrationModal";
-import { ArrowLeft, Check, Plus, X, Search, Timer, ChevronDown, ChevronUp, Maximize2, Lightbulb, Repeat } from "lucide-react-native";
-import Svg, { Circle, Line, G } from "react-native-svg";
+import { ArrowLeft, Check, Plus, X, Search, Link2 } from "lucide-react-native";
 import { C, inkA } from "@/lib/theme";
-
-// ── Rest timer ring constants ──────────────────────────────────────
-const SVG_SIZE  = 210;
-const CX        = SVG_SIZE / 2;
-const CY        = SVG_SIZE / 2;
-const RING_R    = 82;
-const RING_CIRC = 2 * Math.PI * RING_R;   // ≈ 515
-const LIME      = C.text;
-// Pre-compute static tick-mark endpoints (60 ticks, like a clock face)
-const TICKS = Array.from({ length: 60 }, (_, i) => {
-  const ang      = (i / 60) * Math.PI * 2 - Math.PI / 2;
-  const isLong   = i % 5 === 0;
-  const outerR   = 99;
-  const innerR   = isLong ? 93 : 96;
-  return {
-    x1: CX + Math.cos(ang) * innerR,
-    y1: CY + Math.sin(ang) * innerR,
-    x2: CX + Math.cos(ang) * outerR,
-    y2: CY + Math.sin(ang) * outerR,
-    isLong,
-  };
-});
-
-// ── Types ─────────────────────────────────────────────────────────
-interface Exercise { id: number; name: string; primaryMuscle: string; category: string; equipment?: string; }
-interface PrevPerf  { date: string; sets: { reps: number; weightGrams: number }[]; }
-type FieldSource    = "prev" | "user" | "empty";
-type SetEntry       = { reps: string; weight: string; done: boolean; repsSource: FieldSource; weightSource: FieldSource; };
-interface ActiveEx  { exercise: Exercise; sets: SetEntry[]; templateExerciseId?: number; }
+import {
+  blocksOf, flatten, groupName, loadLinks, saveLinks, lastSession, exerciseStats,
+  type ActiveEx, type Exercise, type FieldSource, type Session, type SetEntry, type SetActions,
+} from "@/components/workout/model";
+import { ExerciseView } from "@/components/workout/ExerciseView";
+import { SupersetView } from "@/components/workout/SupersetView";
+import { RestBar, fmtRest } from "@/components/workout/RestBar";
 
 // ── Helpers ───────────────────────────────────────────────────────
 function fmtElapsed(secs: number): string {
@@ -68,13 +44,9 @@ function fmtElapsed(secs: number): string {
   return `${pad(m)}:${pad(s)}`;
 }
 function pad(n: number) { return String(n).padStart(2, "0"); }
-function fmtRest(secs: number): string {
-  return `${Math.floor(secs / 60)}:${pad(secs % 60)}`;
-}
-
 // ── Screen ────────────────────────────────────────────────────────
 export default function WorkoutSessionScreen() {
-  const params = useLocalSearchParams<{ workoutId: string; templateId?: string }>();
+  const params = useLocalSearchParams<{ workoutId: string; templateId?: string; restSeconds?: string }>();
   const workoutId  = params.workoutId;
   const templateId = params.templateId;
   const router = useRouter();
@@ -86,13 +58,18 @@ export default function WorkoutSessionScreen() {
   const [exercises,    setExercises]    = useState<ActiveEx[]>([]);
   const [elapsed,      setElapsed]      = useState(0);
   const [restSecs,     setRestSecs]     = useState<number | null>(null);
-  const [restDefault,  setRestDefault]  = useState(90);
+  const [restDefault,  setRestDefault]  = useState(() => Number(params.restSeconds) || 90);
+  const [restTotal,    setRestTotal]    = useState(90);
+  const [restPaused,   setRestPaused]   = useState(false);
+  const [openUid,      setOpenUid]      = useState<string | null>(null);
+  const uidCounter = useRef(0);
+  const populated  = useRef(false);
+  const newUid = () => `ex${++uidCounter.current}`;
   const [showAddEx,    setShowAddEx]    = useState(false);
   const [exSearch,     setExSearch]     = useState("");
   const [saving,       setSaving]       = useState(false);
-  const [prevPerf,     setPrevPerf]     = useState<Record<number, PrevPerf>>({});
-  const [confirm,      setConfirm]      = useState<{ title: string; body: string; onOk: () => void } | null>(null);
-  const [restMinimized, setRestMinimized] = useState(false);
+  const [histories,    setHistories]    = useState<Record<number, Session[]>>({});
+  const [confirm,      setConfirm]      = useState<{ title: string; body: string; ok: string; danger?: boolean; onOk?: () => void } | null>(null);
   const [targetRepsByExerciseId, setTargetRepsByExerciseId] = useState<Record<number, string>>({});
   const [dismissedSuggestions, setDismissedSuggestions] = useState<Record<number, boolean>>({});
   const [celebration, setCelebration] = useState<{ title: string; lines: string[] } | null>(null);
@@ -120,12 +97,32 @@ export default function WorkoutSessionScreen() {
     enabled: showAddEx,
   });
 
+  const loadHistory = useCallback((exerciseId: number) => {
+    apiRequest<Session[]>("GET", `/api/exercises/${exerciseId}/history`)
+      .then(hist => {
+        if (hist?.length) setHistories(prev => ({ ...prev, [exerciseId]: hist }));
+      })
+      .catch(() => {});   // No previous data — that's fine
+  }, []);
+
+  // The most recent session per exercise (history arrives oldest first)
+  const prevPerf = useMemo(() => {
+    const out: Record<number, { date: string; sets: Session["setsData"] }> = {};
+    for (const [id, hist] of Object.entries(histories)) {
+      const last = lastSession(hist);
+      if (last) out[Number(id)] = { date: last.date, sets: last.setsData };
+    }
+    return out;
+  }, [histories]);
+
   // Populate exercises from template on load
   useEffect(() => {
-    if (!template?.exercises?.length || exercises.length > 0) return;
+    if (!template?.exercises?.length || populated.current) return;
+    populated.current = true;
     const initial: ActiveEx[] = template.exercises
       .sort((a: any, b: any) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0))
       .map((te: any) => ({
+        uid: newUid(),
         exercise: {
           id:            te.exerciseId,
           name:          te.exerciseName ?? te.name ?? "Exercise",
@@ -145,27 +142,20 @@ export default function WorkoutSessionScreen() {
           })
         ),
       }));
+    const links = loadLinks(templateId);
+    initial.forEach((ae, i) => {
+      const after = initial[i + 1];
+      ae.linkNext = !!after && links.some(([a, b]) => a === ae.exercise.id && b === after.exercise.id);
+    });
     setExercises(initial);
+    setOpenUid(initial[0]?.uid ?? null);
     setTargetRepsByExerciseId(
       Object.fromEntries(
         template.exercises.map((te: any) => [te.exerciseId, te.targetReps ?? "8-12"])
       )
     );
 
-    // Fetch previous performance for each exercise
-    initial.forEach(async (ae) => {
-      try {
-        const hist = await apiRequest<any>(
-          "GET", `/api/exercises/${ae.exercise.id}/history?limit=1`
-        );
-        const last = hist?.[0];
-        if (last?.date) {
-          setPrevPerf(prev => ({ ...prev, [ae.exercise.id]: { date: last.date, sets: last.setsData } }));
-        }
-      } catch {
-        // No previous data — that's fine
-      }
-    });
+    initial.forEach(ae => loadHistory(ae.exercise.id));
   }, [template]);
 
   // Pre-fill empty weight/reps fields with previous performance, once it loads
@@ -220,113 +210,123 @@ export default function WorkoutSessionScreen() {
       if (restSecs === 0) setRestSecs(null);
       return;
     }
+    if (restPaused) return;
     const id = setTimeout(() => setRestSecs(s => s !== null ? s - 1 : null), 1000);
     return () => clearTimeout(id);
-  }, [restSecs]);
+  }, [restSecs, restPaused]);
+
+  const startRest = (secs = restDefault) => { setRestSecs(secs); setRestTotal(secs); setRestPaused(false); };
 
   // ── Set actions ──
-  const toggleDone = (ei: number, si: number) => {
+  const editEx = (uid: string, fn: (ae: ActiveEx) => ActiveEx) =>
+    setExercises(prev => prev.map(ae => (ae.uid === uid ? fn(ae) : ae)));
+
+  const setActions: SetActions = {
+    toggle: (uid, si) => {
+      const wasDone = exercises.find(a => a.uid === uid)?.sets[si]?.done;
+      editEx(uid, ae => ({ ...ae, sets: ae.sets.map((s, j) => (j === si ? { ...s, done: !s.done } : s)) }));
+      if (!wasDone) startRest();
+    },
+    update: (uid, si, field, val) =>
+      editEx(uid, ae => ({
+        ...ae,
+        sets: ae.sets.map((s, j) =>
+          j !== si ? s : { ...s, [field]: val, [field === "reps" ? "repsSource" : "weightSource"]: "user" }
+        ),
+      })),
+    removeSet: (uid, si) =>
+      editEx(uid, ae => (ae.sets.length <= 1 ? ae : { ...ae, sets: ae.sets.filter((_, j) => j !== si) })),
+  };
+
+  const withExtraSet = (ae: ActiveEx): ActiveEx => {
+    const last = ae.sets[ae.sets.length - 1];
+    return {
+      ...ae,
+      sets: [...ae.sets, {
+        reps: last?.reps ?? "", weight: last?.weight ?? "", done: false,
+        repsSource: last?.reps ? "user" : "empty",
+        weightSource: last?.weight ? "user" : "empty",
+      }],
+    };
+  };
+
+  const addSets = (uids: string[]) =>
+    setExercises(prev => prev.map(ae => (uids.includes(ae.uid) ? withExtraSet(ae) : ae)));
+
+  // Drop the last set (or, for a superset, the last round)
+  const removeLastSets = (uids: string[]) =>
     setExercises(prev => {
-      const copy = prev.map((ae, i) =>
-        i !== ei ? ae : {
-          ...ae,
-          sets: ae.sets.map((s, j) =>
-            j !== si ? s : { ...s, done: !s.done }
-          ),
-        }
+      const longest = Math.max(...prev.filter(a => uids.includes(a.uid)).map(a => a.sets.length));
+      if (longest <= 1) return prev;
+      return prev.map(ae =>
+        uids.includes(ae.uid) && ae.sets.length === longest ? { ...ae, sets: ae.sets.slice(0, -1) } : ae
       );
-      const wasNotDone = !prev[ei].sets[si].done;
-      if (wasNotDone) { setRestSecs(restDefault); setRestMinimized(false); }
-      return copy;
     });
+
+  const setRoundDone = (uids: string[], round: number, done: boolean) => {
+    setExercises(prev => prev.map(ae =>
+      uids.includes(ae.uid)
+        ? { ...ae, sets: ae.sets.map((s, j) => (j === round ? { ...s, done } : s)) }
+        : ae
+    ));
+    if (done) startRest();
   };
 
-  const updateSet = (ei: number, si: number, field: "reps" | "weight", val: string) => {
-    setExercises(prev =>
-      prev.map((ae, i) =>
-        i !== ei ? ae : {
-          ...ae,
-          sets: ae.sets.map((s, j) =>
-            j !== si ? s : {
-              ...s,
-              [field]: val,
-              [field === "reps" ? "repsSource" : "weightSource"]: "user",
-            }
-          ),
-        }
-      )
-    );
+  const removeExercise = (uid: string) => {
+    setExercises(prev => flatten(blocksOf(prev).map(b => b.filter(a => a.uid !== uid)).filter(b => b.length > 0)));
   };
 
-  const addSet = (ei: number) => {
-    setExercises(prev =>
-      prev.map((ae, i) => {
-        if (i !== ei) return ae;
-        const last = ae.sets[ae.sets.length - 1];
-        return {
-          ...ae,
-          sets: [...ae.sets, {
-            reps: last?.reps ?? "", weight: last?.weight ?? "", done: false,
-            repsSource: last?.reps ? "user" : "empty",
-            weightSource: last?.weight ? "user" : "empty",
-          }],
-        };
-      })
-    );
-  };
-
-  const removeSet = (ei: number, si: number) => {
-    setExercises(prev =>
-      prev.map((ae, i) => {
-        if (i !== ei || ae.sets.length <= 1) return ae;
-        return { ...ae, sets: ae.sets.filter((_, j) => j !== si) };
-      })
-    );
-  };
-
-  const removeExercise = (ei: number) => {
-    setExercises(prev => prev.filter((_, i) => i !== ei));
-  };
-
-  const moveExercise = (ei: number, dir: -1 | 1) => {
+  const moveBlock = (bi: number, dir: -1 | 1) => {
     setExercises(prev => {
-      const j = ei + dir;
-      if (j < 0 || j >= prev.length) return prev;
-      const copy = [...prev];
-      [copy[ei], copy[j]] = [copy[j], copy[ei]];
-      return copy;
+      const blocks = blocksOf(prev);
+      const j = bi + dir;
+      if (j < 0 || j >= blocks.length) return prev;
+      [blocks[bi], blocks[j]] = [blocks[j], blocks[bi]];
+      return flatten(blocks);
     });
   };
 
-  const openReplaceExercise = (ei: number) => {
-    setReplacingIndex(ei);
+  const applyLinks = (blocks: ActiveEx[][]) => {
+    const next = flatten(blocks);
+    setExercises(next);
+    saveLinks(templateId, next);
+  };
+
+  const linkWithNext = (bi: number) => {
+    const blocks = blocksOf(exercises);
+    blocks.splice(bi, 2, [...blocks[bi], ...blocks[bi + 1]]);
+    setOpenUid(blocks[bi][0].uid);
+    applyLinks(blocks);
+  };
+
+  const unlink = (bi: number) => {
+    const blocks = blocksOf(exercises);
+    setOpenUid(blocks[bi][0].uid);
+    blocks.splice(bi, 1, ...blocks[bi].map(a => [a]));
+    applyLinks(blocks);
+  };
+
+  const openReplaceExercise = (uid: string) => {
+    setReplacingIndex(exercises.findIndex(a => a.uid === uid));
     setShowAddEx(true);
   };
 
   const addExercise = (ex: Exercise) => {
+    const empty = (): SetEntry => ({ reps: "", weight: "", done: false, repsSource: "empty" as FieldSource, weightSource: "empty" as FieldSource });
     if (replacingIndex !== null) {
       setExercises(prev => prev.map((ae, i) => i !== replacingIndex ? ae : {
+        uid: ae.uid,
+        linkNext: ae.linkNext,
         exercise: ex,
         templateExerciseId: undefined,
-        sets: ae.sets.map(() => ({ reps: "", weight: "", done: false, repsSource: "empty" as FieldSource, weightSource: "empty" as FieldSource })),
+        sets: ae.sets.map(empty),
       }));
     } else {
-      setExercises(prev => [
-        ...prev,
-        { exercise: ex, sets: [
-          { reps: "", weight: "", done: false, repsSource: "empty", weightSource: "empty" },
-          { reps: "", weight: "", done: false, repsSource: "empty", weightSource: "empty" },
-          { reps: "", weight: "", done: false, repsSource: "empty", weightSource: "empty" },
-        ]},
-      ]);
+      const uid = newUid();
+      setExercises(prev => [...flatten(blocksOf(prev)), { uid, exercise: ex, sets: [empty(), empty(), empty()] }]);
+      setOpenUid(uid);
     }
-    // Fetch previous performance for the (new or replacement) exercise
-    apiRequest<any>("GET", `/api/exercises/${ex.id}/history?limit=1`)
-      .then(hist => {
-        const last = hist?.[0];
-        if (last?.date) setPrevPerf(p => ({ ...p, [ex.id]: { date: last.date, sets: last.setsData } }));
-      })
-      .catch(() => {});
+    loadHistory(ex.id);
     setShowAddEx(false);
     setExSearch("");
     setReplacingIndex(null);
@@ -411,19 +411,12 @@ export default function WorkoutSessionScreen() {
       }
       qc.invalidateQueries({ queryKey: ["/api/workouts"] });
 
-      // Detect PRs: best est-1RM this session vs. best from last session
+      // Same record rule as the on-screen banner
       const prLines: string[] = [];
       for (const { exercise, sets } of exercises) {
-        const prev = prevPerf[exercise.id];
-        if (!prev?.sets?.length) continue;
-        const priorBest = Math.max(...prev.sets.map(s => estimate1RM(s.weightGrams, s.reps)));
-        let thisBest = 0, thisBestSet: SetEntry | null = null;
-        for (const s of sets.filter(x => x.done)) {
-          const e1 = estimate1RM(lbsToGrams(parseFloat(s.weight) || 0), parseInt(s.reps) || 0);
-          if (e1 > thisBest) { thisBest = e1; thisBestSet = s; }
-        }
-        if (thisBestSet && thisBest > priorBest) {
-          prLines.push(`🎉 New PR: ${exercise.name} — ${thisBestSet.weight} × ${thisBestSet.reps}`);
+        const { prIndex } = exerciseStats(histories[exercise.id], sets);
+        if (prIndex !== null) {
+          prLines.push(`🎉 New PR: ${exercise.name} — ${sets[prIndex].weight} × ${sets[prIndex].reps}`);
         }
       }
 
@@ -446,11 +439,11 @@ export default function WorkoutSessionScreen() {
         router.replace("/(tabs)/workouts");
       }
     } catch (e: any) {
-      Alert.alert("Error", e?.message ?? "Could not save workout.");
+      setConfirm({ title: "Couldn't save workout", body: e?.message ?? "Check your connection and try again.", ok: "OK" });
     } finally {
       setSaving(false);
     }
-  }, [exercises, prevPerf, elapsed, workoutId, qc, router, syncRoutineToTemplate]);
+  }, [exercises, histories, elapsed, workoutId, qc, router, syncRoutineToTemplate]);
 
   const dismissCelebration = useCallback(() => {
     setCelebration(null);
@@ -466,12 +459,33 @@ export default function WorkoutSessionScreen() {
       setConfirm({
         title: "Finish Workout?",
         body: summary,
+        ok: "Finish",
         onOk: () => finishWorkout(false),
       });
     }
   };
 
   // ── Render ──
+  const blocks = blocksOf(exercises);
+  const unfinished = (b: ActiveEx[]) => b.some(a => a.sets.some(s => !s.done));
+  const openIndex = (() => {
+    const chosen = blocks.findIndex(b => b.some(a => a.uid === openUid));
+    if (chosen >= 0) return chosen;
+    const first = blocks.findIndex(unfinished);
+    return first >= 0 ? first : 0;
+  })();
+  const blockLetter = (bi: number) =>
+    String.fromCharCode(65 + blocks.slice(0, bi).filter(b => b.length > 1).length);
+  const nextAfter = (bi: number) => {
+    const order = [...blocks.slice(bi + 1), ...blocks.slice(0, bi)];
+    const b = order.find(unfinished);
+    if (!b) return undefined;
+    return {
+      name: b.length > 1 ? `${groupName(b.length)}` : b[0].exercise.name,
+      go: () => setOpenUid(b[0].uid),
+    };
+  };
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: bg }} edges={["top"]}>
       {/* ── Top bar ── */}
@@ -484,6 +498,8 @@ export default function WorkoutSessionScreen() {
           onPress={() => setConfirm({
             title: "Leave Workout?",
             body: "Unsaved sets will be lost.",
+            ok: "Leave",
+            danger: true,
             onOk: () => router.replace("/(tabs)/workouts"),
           })}
           style={{ marginRight: 12 }}
@@ -525,209 +541,69 @@ export default function WorkoutSessionScreen() {
         keyboardVerticalOffset={0}
       >
         <ScrollView
-          contentContainerStyle={{ padding: 16, paddingBottom: restSecs !== null && !restMinimized ? 380 : 48 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: 48, width: "100%", maxWidth: 560, alignSelf: "center" }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {exercises.map((ae, ei) => {
-            const prev      = prevPerf[ae.exercise.id];
-            const doneCount = ae.sets.filter(s => s.done).length;
+          {blocks.map((block, bi) => {
+            const first = block[0];
+            const uids = block.map(a => a.uid);
+            const move = {
+              up: bi > 0 ? () => moveBlock(bi, -1) : undefined,
+              down: bi < blocks.length - 1 ? () => moveBlock(bi, 1) : undefined,
+            };
+            const after = blocks[bi + 1];
             return (
-              <View key={ei} style={{
-                backgroundColor: card, borderRadius: 18, padding: 14,
-                borderWidth: 1, borderColor: border, marginBottom: 12, overflow: "hidden",
-              }}>
-                {/* Large faded exercise number */}
-                <Text pointerEvents="none" style={{
-                  position: "absolute", right: 8, bottom: -10,
-                  fontFamily: "Sora-Bold", fontSize: 76, color: inkA(0.06), letterSpacing: -3,
-                }}>
-                  {String(ei + 1).padStart(2, "0")}
-                </Text>
-
-                {/* Exercise header */}
-                <View style={{
-                  flexDirection: "row", alignItems: "flex-start",
-                  justifyContent: "space-between", marginBottom: 10,
-                }}>
-                  <View style={{ flex: 1, marginRight: 8 }}>
-                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: text }}>
-                      {ae.exercise.name}
-                    </Text>
-                    {ae.exercise.primaryMuscle ? (
-                      <Text style={{
-                        fontFamily: "Sora", fontSize: 11,
-                        color: muted, textTransform: "capitalize", marginTop: 1,
-                      }}>
-                        {ae.exercise.primaryMuscle}
-                      </Text>
-                    ) : null}
-                  </View>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                    <Pressable
-                      onPress={() => moveExercise(ei, -1)}
-                      disabled={ei === 0}
-                      style={{ padding: 4, opacity: ei === 0 ? 0.3 : 1 }}
-                    >
-                      <ChevronUp size={16} color={muted} />
-                    </Pressable>
-                    <Pressable
-                      onPress={() => moveExercise(ei, 1)}
-                      disabled={ei === exercises.length - 1}
-                      style={{ padding: 4, opacity: ei === exercises.length - 1 ? 0.3 : 1 }}
-                    >
-                      <ChevronDown size={16} color={muted} />
-                    </Pressable>
-                    <Pressable onPress={() => openReplaceExercise(ei)} style={{ padding: 4 }}>
-                      <Repeat size={16} color={muted} />
-                    </Pressable>
-                    <Pressable onPress={() => removeExercise(ei)} style={{ padding: 4 }}>
-                      <X size={16} color={muted} />
-                    </Pressable>
-                  </View>
-                </View>
-
-                {/* Progressive-overload suggestion */}
-                {suggestions[ae.exercise.id] && !dismissedSuggestions[ae.exercise.id] && (
-                  <Pressable
-                    onPress={() => setDismissedSuggestions(prev => ({ ...prev, [ae.exercise.id]: true }))}
-                    style={({ pressed }) => ({
-                      flexDirection: "row", alignItems: "center", gap: 6,
-                      backgroundColor: inkA(0.08), borderRadius: 10,
-                      paddingVertical: 6, paddingHorizontal: 10, marginBottom: 8,
-                      opacity: pressed ? 0.7 : 1,
-                    })}
-                  >
-                    <Lightbulb size={12} color={C.text} />
-                    <Text style={{ flex: 1, fontFamily: "Sora-Medium", fontSize: 11, color: C.text }}>
-                      Try {gramsToLbs(suggestions[ae.exercise.id].weightGrams)} lbs — {suggestions[ae.exercise.id].note.charAt(0).toLowerCase() + suggestions[ae.exercise.id].note.slice(1)}
-                    </Text>
-                    <X size={12} color={C.text} />
-                  </Pressable>
+              <View key={first.uid}>
+                {bi !== openIndex ? (
+                  <CollapsedBlock block={block} number={bi + 1} onPress={() => setOpenUid(first.uid)} />
+                ) : block.length > 1 ? (
+                  <SupersetView
+                    items={block}
+                    letter={blockLetter(bi)}
+                    histories={histories}
+                    restLabel={fmtRest(restDefault)}
+                    actions={setActions}
+                    onRoundDone={(round, done) => setRoundDone(uids, round, done)}
+                    onAddRound={() => addSets(uids)}
+                    onRemoveRound={() => removeLastSets(uids)}
+                    onMove={move}
+                    onUnlink={() => unlink(bi)}
+                    onReplace={openReplaceExercise}
+                    onRemove={removeExercise}
+                    next={nextAfter(bi)}
+                  />
+                ) : (
+                  <ExerciseView
+                    item={first}
+                    history={histories[first.exercise.id]}
+                    suggestion={dismissedSuggestions[first.exercise.id] ? undefined : suggestions[first.exercise.id]}
+                    onDismissSuggestion={() => setDismissedSuggestions(prev => ({ ...prev, [first.exercise.id]: true }))}
+                    actions={setActions}
+                    onAddSet={() => addSets(uids)}
+                    onRemoveLastSet={() => removeLastSets(uids)}
+                    onMove={move}
+                    onReplace={() => openReplaceExercise(first.uid)}
+                    onRemove={() => removeExercise(first.uid)}
+                    next={nextAfter(bi)}
+                  />
                 )}
 
-                {/* Column headers */}
-                <View style={{ flexDirection: "row", gap: 6, marginBottom: 4, width: "100%" }}>
-                  <Text style={{ width: 20, fontFamily: "Sora-SemiBold", fontSize: 9, color: muted, textAlign: "center", letterSpacing: 0.5 }}>
-                    SET
-                  </Text>
-                  <Text style={{ width: 52, flexShrink: 0, fontFamily: "Sora-SemiBold", fontSize: 9, color: muted, textAlign: "center", letterSpacing: 0.5 }}>
-                    PREV
-                  </Text>
-                  <Text style={{ flex: 1, minWidth: 0, fontFamily: "Sora-SemiBold", fontSize: 9, color: muted, textAlign: "center", letterSpacing: 0.5 }}>
-                    LBS
-                  </Text>
-                  <Text style={{ flex: 1, minWidth: 0, fontFamily: "Sora-SemiBold", fontSize: 9, color: muted, textAlign: "center", letterSpacing: 0.5 }}>
-                    REPS
-                  </Text>
-                  <View style={{ width: 32, flexShrink: 0 }} />
-                </View>
-
-                {/* Set rows */}
-                {ae.sets.map((s, si) => {
-                  const pSet = prev?.sets[si];
-                  return (
-                    <View key={si} style={{
-                      flexDirection: "row", gap: 6, marginBottom: 7, alignItems: "center",
-                      // Prevent row from overflowing card on narrow screens
-                      width: "100%",
-                    }}>
-                      {/* Set number — fixed width */}
-                      <Text style={{
-                        width: 20, fontFamily: "Sora-SemiBold", fontSize: 13,
-                        color: s.done ? C.text : muted, textAlign: "center",
-                        flexShrink: 0,
-                      }}>
-                        {si + 1}
-                      </Text>
-
-                      {/* Previous performance for this set — fixed width */}
-                      <Text style={{
-                        width: 52, flexShrink: 0,
-                        fontFamily: "Sora-Medium", fontSize: 12,
-                        color: muted, textAlign: "center",
-                      }} numberOfLines={1}>
-                        {pSet ? `${gramsToLbs(pSet.weightGrams)}×${pSet.reps}` : "—"}
-                      </Text>
-
-                      {/* Weight — shrinkable */}
-                      <TextInput
-                        value={s.weight}
-                        onChangeText={v => updateSet(ei, si, "weight", v)}
-                        keyboardType="decimal-pad"
-                        placeholder={pSet ? String(gramsToLbs(pSet.weightGrams)) : "0"}
-                        placeholderTextColor={inkA(0.2)}
-                        style={{
-                          flex: 1, minWidth: 0,
-                          backgroundColor: s.done ? inkA(0.07) : C.card,
-                          borderRadius: 10, paddingVertical: 10, paddingHorizontal: 4,
-                          textAlign: "center", fontFamily: "Sora-SemiBold", fontSize: 14,
-                          color: s.weightSource === "prev" ? inkA(0.35) : text,
-                          borderWidth: 1, borderColor: s.done ? inkA(0.3) : border,
-                        }}
-                      />
-
-                      {/* Reps — shrinkable */}
-                      <TextInput
-                        value={s.reps}
-                        onChangeText={v => updateSet(ei, si, "reps", v)}
-                        keyboardType="number-pad"
-                        placeholder={pSet ? String(pSet.reps) : "0"}
-                        placeholderTextColor={inkA(0.2)}
-                        style={{
-                          flex: 1, minWidth: 0,
-                          backgroundColor: s.done ? inkA(0.07) : C.card,
-                          borderRadius: 10, paddingVertical: 10, paddingHorizontal: 4,
-                          textAlign: "center", fontFamily: "Sora-SemiBold", fontSize: 14,
-                          color: s.repsSource === "prev" ? inkA(0.35) : text,
-                          borderWidth: 1, borderColor: s.done ? inkA(0.3) : border,
-                        }}
-                      />
-
-                      {/* Done button — fixed, never shrinks */}
-                      <Pressable
-                        onPress={() => toggleDone(ei, si)}
-                        onLongPress={() => {
-                          if (ae.sets.length > 1) removeSet(ei, si);
-                        }}
-                        style={({ pressed }) => ({
-                          width: 32, height: 32, borderRadius: 16, flexShrink: 0,
-                          backgroundColor: s.done ? C.text : C.card,
-                          borderWidth: 1.5,
-                          borderColor: s.done ? C.text : border,
-                          alignItems: "center", justifyContent: "center",
-                          opacity: pressed ? 0.7 : 1,
-                        })}
-                      >
-                        {s.done ? <Check size={15} color={C.bg} /> : null}
-                      </Pressable>
-                    </View>
-                  );
-                })}
-
-                {/* Footer row */}
-                <View style={{
-                  flexDirection: "row", alignItems: "center",
-                  justifyContent: "space-between", marginTop: 4,
-                }}>
+                {after ? (
                   <Pressable
-                    onPress={() => addSet(ei)}
+                    onPress={() => linkWithNext(bi)}
                     style={({ pressed }) => ({
-                      flexDirection: "row", alignItems: "center", gap: 4, opacity: pressed ? 0.7 : 1,
+                      alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 6,
+                      borderWidth: 1, borderColor: C.line, borderRadius: 16,
+                      paddingHorizontal: 12, paddingVertical: 6, marginBottom: 8, opacity: pressed ? 0.6 : 1,
                     })}
                   >
-                    <Plus size={13} color={muted} />
-                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: muted }}>
-                      Add Set
+                    <Link2 size={13} color={muted} />
+                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: muted }}>
+                      {block.length > 1 || after.length > 1 ? "Add to superset" : "Link as superset"}
                     </Text>
                   </Pressable>
-                  <Text style={{
-                    fontFamily: "Sora-Medium", fontSize: 11,
-                    color: doneCount > 0 ? C.text : muted,
-                  }}>
-                    {doneCount}/{ae.sets.length} done
-                  </Text>
-                </View>
+                ) : null}
               </View>
             );
           })}
@@ -736,7 +612,7 @@ export default function WorkoutSessionScreen() {
           <Pressable
             onPress={() => setShowAddEx(true)}
             style={({ pressed }) => ({
-              borderWidth: 1.5, borderStyle: "dashed", borderColor: C.line,
+              borderWidth: 1.5, borderStyle: "dashed", borderColor: C.line, marginTop: 8,
               borderRadius: 18, padding: 16, alignItems: "center",
               flexDirection: "row", justifyContent: "center", gap: 8,
               opacity: pressed ? 0.7 : 1,
@@ -746,196 +622,22 @@ export default function WorkoutSessionScreen() {
             <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: muted }}>Add Exercise</Text>
           </Pressable>
         </ScrollView>
-      </KeyboardAvoidingView>
 
-      {/* ── Rest Timer — minimized floating pill ── */}
-      {restSecs !== null && restMinimized && (
-        <Pressable
-          onPress={() => setRestMinimized(false)}
-          style={({ pressed }) => ({
-            position: "absolute", bottom: 24, right: 20,
-            width: 76, height: 76, borderRadius: 38,
-            backgroundColor: C.card,
-            borderWidth: 2.5, borderColor: restSecs <= 10 ? C.danger : LIME,
-            alignItems: "center", justifyContent: "center",
-            opacity: pressed ? 0.8 : 1,
-            // simple glow via shadow (iOS/Android) — web ignores this gracefully
-            shadowColor: restSecs <= 10 ? C.danger : LIME,
-            shadowOffset: { width: 0, height: 0 },
-            shadowOpacity: 0.7,
-            shadowRadius: 12,
-          })}
-        >
-          <Text style={{
-            fontFamily: "Sora-SemiBold", fontSize: 13, letterSpacing: 0.5,
-            color: restSecs <= 10 ? C.danger : LIME,
-          }}>
-            {fmtRest(restSecs)}
-          </Text>
-          <Maximize2 size={10} color={muted} style={{ marginTop: 3 }} />
-        </Pressable>
-      )}
-
-      {/* ── Rest Timer — full ring overlay ── */}
-      {restSecs !== null && !restMinimized && (() => {
-        const progress    = restDefault > 0 ? Math.max(0, Math.min(1, restSecs / restDefault)) : 0;
-        const dashOffset  = RING_CIRC * (1 - progress);
-        const urgent      = restSecs <= 10;
-        const ringColor   = urgent ? C.danger : LIME;
-
-        return (
-          <View style={{
-            position: "absolute", bottom: 0, left: 0, right: 0,
-            backgroundColor: C.card,
-            borderTopLeftRadius: 26, borderTopRightRadius: 26,
-            borderTopWidth: 1, borderColor: C.card,
-            paddingTop: 10, paddingBottom: Platform.OS === "ios" ? 34 : 20,
-            paddingHorizontal: 20, alignItems: "center",
-          }}>
-            {/* Header row: drag handle + minimize */}
-            <View style={{ width: "100%", flexDirection: "row", alignItems: "center", marginBottom: 10 }}>
-              <View style={{ flex: 1 }} />
-              <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: C.line }} />
-              <View style={{ flex: 1, alignItems: "flex-end" }}>
-                <Pressable onPress={() => setRestMinimized(true)} style={{ padding: 4 }}>
-                  <ChevronDown size={18} color={muted} />
-                </Pressable>
-              </View>
-            </View>
-
-            {/* Label */}
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginBottom: 8 }}>
-              <Timer size={12} color={muted} />
-              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, color: muted, letterSpacing: 1.2 }}>
-                REST TIME
-              </Text>
-            </View>
-
-            {/* ── SVG Ring ── */}
-            <View style={{ width: SVG_SIZE, height: SVG_SIZE, alignItems: "center", justifyContent: "center" }}>
-              <Svg width={SVG_SIZE} height={SVG_SIZE}>
-                {/* Tick marks */}
-                {TICKS.map((t, i) => (
-                  <Line
-                    key={i}
-                    x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2}
-                    stroke={t.isLong ? inkA(0.22) : inkA(0.1)}
-                    strokeWidth={t.isLong ? 2 : 1}
-                    strokeLinecap="round"
-                  />
-                ))}
-
-                {/* Background track */}
-                <Circle
-                  cx={CX} cy={CY} r={RING_R}
-                  fill="none"
-                  stroke={inkA(0.06)}
-                  strokeWidth={3}
-                />
-
-                {/* Glow layers (outer → inner) */}
-                <G rotation="-90" origin={`${CX},${CY}`}>
-                  {/* outer haze */}
-                  <Circle cx={CX} cy={CY} r={RING_R} fill="none"
-                    stroke={ringColor + "18"} strokeWidth={22}
-                    strokeDasharray={`${RING_CIRC} ${RING_CIRC}`}
-                    strokeDashoffset={dashOffset}
-                    strokeLinecap="round"
-                  />
-                  {/* mid bloom */}
-                  <Circle cx={CX} cy={CY} r={RING_R} fill="none"
-                    stroke={ringColor + "45"} strokeWidth={10}
-                    strokeDasharray={`${RING_CIRC} ${RING_CIRC}`}
-                    strokeDashoffset={dashOffset}
-                    strokeLinecap="round"
-                  />
-                  {/* inner glow */}
-                  <Circle cx={CX} cy={CY} r={RING_R} fill="none"
-                    stroke={ringColor + "aa"} strokeWidth={4}
-                    strokeDasharray={`${RING_CIRC} ${RING_CIRC}`}
-                    strokeDashoffset={dashOffset}
-                    strokeLinecap="round"
-                  />
-                  {/* core */}
-                  <Circle cx={CX} cy={CY} r={RING_R} fill="none"
-                    stroke={ringColor} strokeWidth={2}
-                    strokeDasharray={`${RING_CIRC} ${RING_CIRC}`}
-                    strokeDashoffset={dashOffset}
-                    strokeLinecap="round"
-                  />
-                </G>
-              </Svg>
-
-              {/* Time overlay — centered on top of SVG */}
-              <View style={{
-                position: "absolute", alignItems: "center", justifyContent: "center",
-              }}>
-                <Text style={{
-                  fontFamily: "Sora-SemiBold", fontSize: 52, lineHeight: 56,
-                  color: urgent ? C.danger : C.text,
-                  letterSpacing: 2,
-                }}>
-                  {fmtRest(restSecs)}
-                </Text>
-                <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: muted, letterSpacing: 0.5, marginTop: 2 }}>
-                  {Math.round(progress * 100)}%
-                </Text>
-              </View>
-            </View>
-
-            {/* Controls */}
-            <View style={{ flexDirection: "row", gap: 10, marginTop: 4 }}>
-              {[
-                { label: "−15s", onPress: () => setRestSecs(s => Math.max(0, (s ?? 0) - 15)) },
-                { label: "Skip",  onPress: () => setRestSecs(null), primary: true },
-                { label: "+15s", onPress: () => setRestSecs(s => (s ?? 0) + 15) },
-              ].map((btn: any) => (
-                <Pressable
-                  key={btn.label}
-                  onPress={btn.onPress}
-                  style={({ pressed }) => ({
-                    backgroundColor: btn.primary ? C.card : C.card,
-                    borderRadius: 14, paddingHorizontal: btn.primary ? 28 : 18, paddingVertical: 10,
-                    borderWidth: 1, borderColor: btn.primary ? C.line : C.card,
-                    opacity: pressed ? 0.7 : 1,
-                  })}
-                >
-                  <Text style={{
-                    fontFamily: "Sora-SemiBold", fontSize: 14,
-                    color: btn.primary ? C.text : C.muted,
-                  }}>
-                    {btn.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-
-            {/* Duration presets */}
-            <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
-              {[60, 90, 120, 180].map(d => (
-                <Pressable
-                  key={d}
-                  onPress={() => { setRestDefault(d); setRestSecs(d); }}
-                  style={({ pressed }) => ({
-                    paddingHorizontal: 14, paddingVertical: 6, borderRadius: 12,
-                    backgroundColor: restDefault === d ? inkA(0.12) : "transparent",
-                    borderWidth: 1,
-                    borderColor: restDefault === d ? LIME + "44" : "transparent",
-                    opacity: pressed ? 0.7 : 1,
-                  })}
-                >
-                  <Text style={{
-                    fontFamily: "Sora-Medium", fontSize: 12,
-                    color: restDefault === d ? LIME : muted,
-                  }}>
-                    {d / 60 < 1 ? `${d}s` : `${d / 60}m`}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+        {restSecs !== null && (
+          <View style={{ width: "100%", maxWidth: 560, alignSelf: "center" }}>
+            <RestBar
+              secs={restSecs}
+              total={restTotal}
+              paused={restPaused}
+              length={restDefault}
+              onPause={() => setRestPaused(p => !p)}
+              onAdjust={d => setRestSecs(s => Math.max(0, (s ?? 0) + d))}
+              onLength={d => { setRestDefault(d); startRest(d); }}
+              onClose={() => setRestSecs(null)}
+            />
           </View>
-        );
-      })()}
+        )}
+      </KeyboardAvoidingView>
 
       {/* ── PR Celebration ── */}
       <CelebrationModal
@@ -963,7 +665,7 @@ export default function WorkoutSessionScreen() {
               {confirm?.body}
             </Text>
             <View style={{ flexDirection: "row", gap: 10 }}>
-              <Pressable
+              {confirm?.onOk && <Pressable
                 onPress={() => setConfirm(null)}
                 style={({ pressed }) => ({
                   flex: 1, paddingVertical: 13, borderRadius: 14,
@@ -972,16 +674,16 @@ export default function WorkoutSessionScreen() {
                 })}
               >
                 <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text }}>Cancel</Text>
-              </Pressable>
+              </Pressable>}
               <Pressable
                 onPress={() => { const fn = confirm?.onOk; setConfirm(null); fn?.(); }}
                 style={({ pressed }) => ({
                   flex: 1, paddingVertical: 13, borderRadius: 14,
-                  backgroundColor: C.danger, alignItems: "center",
+                  backgroundColor: confirm?.danger ? C.danger : C.text, alignItems: "center",
                   opacity: pressed ? 0.7 : 1,
                 })}
               >
-                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text }}>Confirm</Text>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.bg }}>{confirm?.ok}</Text>
               </Pressable>
             </View>
           </View>
@@ -1114,5 +816,46 @@ export default function WorkoutSessionScreen() {
         </View>
       </Modal>
     </SafeAreaView>
+  );
+}
+
+/** A closed exercise or superset; tap to open it. */
+function CollapsedBlock({ block, number, onPress }: { block: ActiveEx[]; number: number; onPress: () => void }) {
+  const total = Math.max(...block.map(a => a.sets.length));
+  const done = Array.from({ length: total }, (_, i) => i).filter(i => block.every(a => !a.sets[i] || a.sets[i].done)).length;
+  const noun = block.length > 1 ? "rounds" : "sets";
+  const status = done === total ? "Done" : done > 0 ? `${done} of ${total} ${noun}` : `${total} ${noun}`;
+  const muscle = block[0].exercise.primaryMuscle ?? "";
+  const lead = block.length > 1 ? groupName(block.length) : muscle.charAt(0).toUpperCase() + muscle.slice(1);
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => ({
+        backgroundColor: C.card, borderRadius: 20, padding: 16, marginBottom: 8, overflow: "hidden",
+        flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <Text pointerEvents="none" style={{
+        position: "absolute", right: 8, top: 2,
+        fontFamily: "Sora-Bold", fontSize: 52, color: inkA(0.07), letterSpacing: -2,
+      }}>
+        {String(number).padStart(2, "0")}
+      </Text>
+      {done === total && (
+        <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.text, alignItems: "center", justifyContent: "center" }}>
+          <Check size={13} color={C.bg} strokeWidth={3} />
+        </View>
+      )}
+      <View style={{ flex: 1, minWidth: 0, paddingRight: 44 }}>
+        {block.map(a => (
+          <Text key={a.uid} style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.text }} numberOfLines={1}>
+            {a.exercise.name}
+          </Text>
+        ))}
+        <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted, marginTop: 2 }}>
+          {[lead, status].filter(Boolean).join(" · ")}
+        </Text>
+      </View>
+    </Pressable>
   );
 }
