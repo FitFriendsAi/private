@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
-import { useRouter } from "expo-router";
+import { useRouter, useFocusEffect } from "expo-router";
 import { ScrollView, View, Text, Pressable, Modal, TextInput, Platform, Alert, Animated, Dimensions, StatusBar, Easing } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +15,7 @@ import Svg, { Circle, Polyline, Line as SvgLine } from "react-native-svg";
 const AnimatedPolyline = Animated.createAnimatedComponent(Polyline);
 import { ExpandCardModal } from "@/components/ExpandCardModal";
 import { CelebrationModal } from "@/components/CelebrationModal";
+import { loadDrafts } from "@/components/workout/draft";
 import { buildChartBars, type ChartBar } from "@/lib/chart-utils";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { C, inkA, paperA, isDark } from "@/lib/theme";
@@ -150,6 +151,8 @@ export default function DashboardScreen() {
   const { data: goals       = [] } = useQuery<any[]>({ queryKey: ["/api/goals"],    queryFn: () => apiRequest("GET", "/api/goals") });
   const { data: measurements = [] }= useQuery<any[]>({ queryKey: ["/api/measurements"], queryFn: () => apiRequest("GET", "/api/measurements") });
   const { data: recentWorkouts = [] } = useQuery<any[]>({ queryKey: ["/api/workouts"], queryFn: () => apiRequest("GET", "/api/workouts?limit=35") });
+  const [drafts, setDrafts] = useState(loadDrafts);
+  useFocusEffect(useCallback(() => { setDrafts(loadDrafts()); }, []));
 
   const { data: activeRoutine } = useQuery<any>({ queryKey: ["/api/routine/active"], queryFn: () => apiRequest("GET", "/api/routine/active") });
 
@@ -578,14 +581,19 @@ export default function DashboardScreen() {
 
   // ── Today's workout: resume > done > today's routine day > pick one ──
   const todays = recentWorkouts.filter((w: any) => w.date === today);
-  const inProgress = todays.find((w: any) => w.startedAt && !w.completedAt);
+  // Newest unfinished workout kept in this browser that still exists on the account
+  const draft = drafts.find(d => recentWorkouts.some((w: any) => String(w.id) === d.workoutId && !w.completedAt));
+  const inProgress = draft && recentWorkouts.find((w: any) => String(w.id) === draft.workoutId);
   const finished = todays.find((w: any) => w.completedAt);
   const day = activeRoutine?.currentDay;
   const isRest = day?.type === "rest" || day?.type === "active_recovery";
 
   const workoutCard = inProgress
     ? { title: inProgress.name, sub: "In progress", action: "Resume",
-        go: () => router.push({ pathname: "/workout/[workoutId]", params: { workoutId: String(inProgress.id) } }) }
+        go: () => router.push({
+          pathname: "/workout/[workoutId]",
+          params: { workoutId: String(inProgress.id), ...(draft?.templateId ? { templateId: draft.templateId } : {}) },
+        }) }
     : finished
     ? { title: finished.name, sub: finished.durationMinutes ? `Done · ${finished.durationMinutes} min` : "Done", action: "View",
         go: () => router.push({ pathname: "/workout-detail/[workoutId]", params: { workoutId: String(finished.id) } }) }

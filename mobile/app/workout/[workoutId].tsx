@@ -34,6 +34,7 @@ import {
 import { ExerciseView } from "@/components/workout/ExerciseView";
 import { SupersetView } from "@/components/workout/SupersetView";
 import { RestBar, fmtRest } from "@/components/workout/RestBar";
+import { loadDrafts, saveDraft, removeDraft, resumedElapsed } from "@/components/workout/draft";
 
 // ── Helpers ───────────────────────────────────────────────────────
 function fmtElapsed(secs: number): string {
@@ -55,22 +56,25 @@ export default function WorkoutSessionScreen() {
   const qc = useQueryClient();
   const health = useHealth();
 
-  const [exercises,    setExercises]    = useState<ActiveEx[]>([]);
-  const [elapsed,      setElapsed]      = useState(0);
+  const [draft] = useState(() => loadDrafts().find(d => d.workoutId === workoutId));
+  const closed = useRef(false);   // finished or discarded: stop keeping a draft
+
+  const [exercises,    setExercises]    = useState<ActiveEx[]>(() => draft?.exercises ?? []);
+  const [elapsed,      setElapsed]      = useState(() => (draft ? resumedElapsed(draft) : 0));
   const [restSecs,     setRestSecs]     = useState<number | null>(null);
-  const [restDefault,  setRestDefault]  = useState(() => Number(params.restSeconds) || 90);
+  const [restDefault,  setRestDefault]  = useState(() => draft?.restDefault ?? (Number(params.restSeconds) || 90));
   const [restTotal,    setRestTotal]    = useState(90);
   const [restPaused,   setRestPaused]   = useState(false);
   const [openUid,      setOpenUid]      = useState<string | null>(null);
-  const uidCounter = useRef(0);
-  const populated  = useRef(false);
+  const uidCounter = useRef(Math.max(0, ...(draft?.exercises ?? []).map(a => Number(a.uid.slice(2)))));
+  const populated  = useRef(!!draft);
   const newUid = () => `ex${++uidCounter.current}`;
   const [showAddEx,    setShowAddEx]    = useState(false);
   const [exSearch,     setExSearch]     = useState("");
   const [saving,       setSaving]       = useState(false);
   const [histories,    setHistories]    = useState<Record<number, Session[]>>({});
-  const [confirm,      setConfirm]      = useState<{ title: string; body: string; ok: string; danger?: boolean; onOk?: () => void } | null>(null);
-  const [targetRepsByExerciseId, setTargetRepsByExerciseId] = useState<Record<number, string>>({});
+  const [confirm,      setConfirm]      = useState<{ title: string; body: string; ok: string; danger?: boolean; onOk?: () => void; onDiscard?: () => void } | null>(null);
+  const [targetRepsByExerciseId, setTargetRepsByExerciseId] = useState<Record<number, string>>(() => draft?.targetReps ?? {});
   const [dismissedSuggestions, setDismissedSuggestions] = useState<Record<number, boolean>>({});
   const [celebration, setCelebration] = useState<{ title: string; lines: string[] } | null>(null);
   const [replacingIndex, setReplacingIndex] = useState<number | null>(null);
@@ -114,6 +118,15 @@ export default function WorkoutSessionScreen() {
     }
     return out;
   }, [histories]);
+
+  useEffect(() => {
+    draft?.exercises.forEach(ae => loadHistory(ae.exercise.id));
+  }, [draft, loadHistory]);
+
+  useEffect(() => {
+    if (closed.current || !workoutId) return;
+    saveDraft({ workoutId, templateId, exercises, targetReps: targetRepsByExerciseId, restDefault, elapsed });
+  }, [workoutId, templateId, exercises, targetRepsByExerciseId, restDefault, elapsed]);
 
   // Populate exercises from template on load
   useEffect(() => {
@@ -403,6 +416,8 @@ export default function WorkoutSessionScreen() {
         completedAt,
         durationMinutes,
       });
+      closed.current = true;
+      removeDraft(workoutId);
       // Write workout to Apple Health silently
       if (health.authorized && durationMinutes > 0) {
         const startDate = new Date(Date.now() - elapsed * 1000).toISOString();
@@ -464,6 +479,21 @@ export default function WorkoutSessionScreen() {
     }
   };
 
+  const leave = () => {
+    const kept = exercises.some(a => a.sets.some(isLogged));
+    setConfirm({
+      title: "Leave Workout?",
+      body: kept ? "Your sets are kept for a day. Resume from Home." : "Nothing is ticked or typed yet.",
+      ok: "Leave",
+      onOk: () => router.replace(kept ? "/(tabs)" : "/(tabs)/workouts"),
+      onDiscard: kept ? () => {
+        closed.current = true;
+        removeDraft(workoutId);
+        router.replace("/(tabs)/workouts");
+      } : undefined,
+    });
+  };
+
   // ── Render ──
   const blocks = blocksOf(exercises);
   const unfinished = (b: ActiveEx[]) => b.some(a => a.sets.some(s => !s.done));
@@ -494,13 +524,8 @@ export default function WorkoutSessionScreen() {
         borderBottomWidth: 1, borderBottomColor: border,
       }}>
         <Pressable
-          onPress={() => setConfirm({
-            title: "Leave Workout?",
-            body: "Unsaved sets will be lost.",
-            ok: "Leave",
-            danger: true,
-            onOk: () => router.replace("/(tabs)/workouts"),
-          })}
+          onPress={leave}
+          accessibilityLabel="Leave workout"
           style={{ marginRight: 12 }}
         >
           <ArrowLeft size={22} color={text} />
@@ -685,6 +710,14 @@ export default function WorkoutSessionScreen() {
                 <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.bg }}>{confirm?.ok}</Text>
               </Pressable>
             </View>
+            {confirm?.onDiscard && (
+              <Pressable
+                onPress={() => { const fn = confirm?.onDiscard; setConfirm(null); fn?.(); }}
+                style={({ pressed }) => ({ alignItems: "center", paddingTop: 16, opacity: pressed ? 0.6 : 1 })}
+              >
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.danger }}>Discard workout</Text>
+              </Pressable>
+            )}
           </View>
         </View>
       </Modal>
