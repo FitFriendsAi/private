@@ -2,7 +2,7 @@ import { ScrollView, View, Text, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { Target, Users, Award, UtensilsCrossed, Dumbbell, Settings, ChevronRight } from "lucide-react-native";
+import { Target, Users, Award, Settings, ChevronRight } from "lucide-react-native";
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/hooks/use-auth";
 import { C, getAppearance, setAppearance, type Appearance } from "@/lib/theme";
@@ -11,8 +11,6 @@ const LINKS = [
   { title: "Goals & coach",   sub: "Targets, weight goals, AI check-in", Icon: Target,          path: "/(tabs)/goals" },
   { title: "Friends",         sub: "Activity and shared routines",       Icon: Users,           path: "/(tabs)/friends" },
   { title: "Badges",          sub: "Records and milestones",             Icon: Award,           path: "/badges" },
-  { title: "Food log",        sub: "Meals and saved foods",              Icon: UtensilsCrossed, path: "/(tabs)/food" },
-  { title: "Workouts",        sub: "Routines and history",               Icon: Dumbbell,        path: "/(tabs)/workouts" },
   { title: "Settings",        sub: "Body profile, weigh-ins, sign out",  Icon: Settings,        path: "/(tabs)/settings" },
 ];
 
