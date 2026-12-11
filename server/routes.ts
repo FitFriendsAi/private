@@ -2987,23 +2987,30 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     }
     const userId = (req.user as any).id;
     try {
-      const [rows, goals, loads, kg, apple] = await Promise.all([
+      const [rows, goals, loads, kg, apple, entries] = await Promise.all([
         storage.getActivity(userId, start, end),
         storage.getActivityGoals(userId),
         storage.getWorkoutLoads(userId, start, end),
         bodyKg(userId),
         storage.getHealthImportStatus(userId),
+        storage.getDistanceEntries(userId, start, end),
       ]);
       const byDate = new Map(rows.map(r => [r.date, r]));
-      const dates = new Set<string>([...rows.map(r => r.date), ...loads.map(l => l.date)]);
+      const dates = new Set<string>([...rows.map(r => r.date), ...loads.map(l => l.date), ...entries.map(e => e.date)]);
       const days = [...dates].sort().map(date => {
         const r = byDate.get(date);
-        const est = estimateActiveKcal(kg, loads.filter(l => l.date === date), r?.steps ?? null, r?.distanceM ?? null);
+        // Distance: the logged runs, unless the device's day total is bigger (it already includes them)
+        const runs = entries.filter(e => e.date === date).map(e => ({ id: e.id, meters: Math.round(e.meters), durationSec: e.durationSec }));
+        const logged = runs.reduce((s, e) => s + e.meters, 0);
+        const device = r?.distanceM ?? null;
+        const distanceM = device == null && !runs.length ? null : Math.max(device ?? 0, logged);
+        const distanceSource = distanceM == null ? null : device != null && device >= logged ? (r?.distanceSource ?? null) : "manual";
+        const est = estimateActiveKcal(kg, loads.filter(l => l.date === date), r?.steps ?? null, distanceM);
         return {
           date,
           steps: r?.steps ?? null, stepsSource: r?.stepsSource ?? null,
           sleepMinutes: r?.sleepMinutes ?? null, sleepSource: r?.sleepSource ?? null,
-          distanceM: r?.distanceM ?? null, distanceSource: r?.distanceSource ?? null,
+          distanceM, distanceSource, deviceDistanceM: device, distanceEntries: runs,
           activeKcal: r?.activeKcal ?? null, activeKcalSource: r?.activeKcalSource ?? null,
           estimatedKcal: est.total, estimatedWorkoutKcal: est.workoutKcal, estimatedMoveKcal: est.moveKcal,
         };
@@ -3033,11 +3040,45 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const b = parsed.data, values: Record<string, unknown> = {};
     if (b.steps !== undefined)        Object.assign(values, { steps: b.steps, stepsSource: b.steps == null ? null : "manual" });
     if (b.sleepMinutes !== undefined) Object.assign(values, { sleepMinutes: b.sleepMinutes, sleepSource: b.sleepMinutes == null ? null : "manual" });
-    if (b.distanceM !== undefined)    Object.assign(values, { distanceM: b.distanceM, distanceSource: b.distanceM == null ? null : "manual" });
     if (b.activeKcal !== undefined)   Object.assign(values, { activeKcal: b.activeKcal, activeKcalSource: b.activeKcal == null ? null : "manual" });
-    if (!Object.keys(values).length) return res.status(400).json({ message: "Nothing to save" });
-    await storage.upsertActivity((req.user as any).id, date, values);
+    // Distance is logged as entries now; an older app's single number replaces that day's entries
+    if (b.distanceM !== undefined) await storage.replaceDistanceEntries((req.user as any).id, date, b.distanceM);
+    if (!Object.keys(values).length && b.distanceM === undefined) return res.status(400).json({ message: "Nothing to save" });
+    if (Object.keys(values).length) await storage.upsertActivity((req.user as any).id, date, values);
     res.json({ ok: true });
+  });
+
+  // ── Logged runs/walks: several a day, each with an optional time ──
+  const distEntry = z.object({
+    meters: z.number().positive().max(500_000),
+    durationSec: z.number().int().min(1).max(48 * 3600).nullable().optional(),
+  }).strict();
+
+  /** POST /api/activity/distance { date, meters, durationSec? } */
+  app.post("/api/activity/distance", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const parsed = distEntry.extend({ date: z.string().regex(ACT_DATE) }).safeParse(req.body);
+    if (!parsed.success || parsed.data.date < "2010-01-01" || parsed.data.date > shiftDay(isoDay(new Date()), 1)) {
+      return res.status(400).json({ message: "Invalid entry" });
+    }
+    const { date, meters, durationSec } = parsed.data;
+    res.status(201).json(await storage.addDistanceEntry((req.user as any).id, date, meters, durationSec ?? null));
+  });
+
+  /** PATCH /api/activity/distance/:id { meters?, durationSec? } */
+  app.patch("/api/activity/distance/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const parsed = distEntry.partial().safeParse(req.body);
+    if (!parsed.success || !Object.keys(parsed.data).length) return res.status(400).json({ message: "Invalid entry" });
+    const row = await storage.updateDistanceEntry(Number(req.params.id), (req.user as any).id, parsed.data);
+    if (!row) return res.sendStatus(404);
+    res.json(row);
+  });
+
+  app.delete("/api/activity/distance/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const ok = await storage.deleteDistanceEntry(Number(req.params.id), (req.user as any).id);
+    res.sendStatus(ok ? 204 : 404);
   });
 
   app.patch("/api/activity/goals", async (req, res) => {

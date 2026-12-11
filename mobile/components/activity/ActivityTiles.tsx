@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { View, Text, Pressable, TextInput } from "react-native";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Footprints, Moon, Zap, Route, ChevronRight } from "lucide-react-native";
+import { Footprints, Moon, Zap, Route, ChevronRight, Plus, Pencil, Trash2, Timer } from "lucide-react-native";
 import { apiRequest } from "@/lib/api";
 import { C, inkA, isDark } from "@/lib/theme";
 import { Tile } from "@/components/ui/Tile";
@@ -17,7 +17,8 @@ import { formatDate, todayStr } from "@/lib/utils";
 import { useUnits, type Units } from "@/lib/weather";
 import {
   useActivity, useDistanceBoard, kcalFor, sourceLabel, fmtSleep, parseSleep, distUnit, metersToUnit, unitToMeters, fmtDist,
-  ACTIVITY_KEY, type ActivityDay, type ActivityData,
+  fmtDuration, parseDuration, fmtPace,
+  ACTIVITY_KEY, type ActivityDay, type ActivityData, type DistanceEntry,
 } from "@/lib/activity";
 
 type Metric = "steps" | "sleep" | "kcal" | "distance";
@@ -171,7 +172,9 @@ function MetricDetail({ metric, data, units, onClose }: { metric: Metric; data: 
       logSection={
         <View style={{ marginTop: 8 }}>
           <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: inkA(0.4), letterSpacing: 0.6, marginBottom: 10 }}>{dayLabel}</Text>
-          <EntryRow metric={metric} date={selDate} day={day} units={units} />
+          {metric === "distance"
+            ? <DistanceLog date={selDate} day={day} units={units} />
+            : <EntryRow metric={metric} date={selDate} day={day} units={units} />}
           {metric === "kcal" && (
             <Text style={{ fontFamily: "Sora", fontSize: 12, color: inkA(0.5), lineHeight: 18, marginTop: 10 }}>
               {kc.source === "estimate"
@@ -202,6 +205,139 @@ function MetricDetail({ metric, data, units, onClose }: { metric: Metric; data: 
         {!!src && <Text style={{ fontFamily: "Sora", fontSize: 12, color: inkA(0.45), marginTop: 6 }}>{sourceLabel(src)}</Text>}
       </View>
     </ExpandCardModal>
+  );
+}
+
+// ── Distance: a list of runs/walks for the day, each with an optional time ──
+
+function DistanceLog({ date, day, units }: { date: string; day: ActivityDay | undefined; units: Units }) {
+  const qc = useQueryClient();
+  const entries = day?.distanceEntries ?? [];
+  const [editing, setEditing] = useState<number | "new" | null>(null);
+  const unit = distUnit(units);
+  const logged = entries.reduce((s, e) => s + e.meters, 0);
+  const device = day?.deviceDistanceM ?? null;
+
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: [ACTIVITY_KEY] });
+    qc.invalidateQueries({ queryKey: ["/api/friends/distance-leaderboard"] });
+  };
+  const remove = async (id: number) => {
+    try { await apiRequest("DELETE", `/api/activity/distance/${id}`); refresh(); } catch { /* list refreshes anyway */ }
+  };
+
+  return (
+    <View>
+      {entries.map((e, i) => editing === e.id ? (
+        <DistanceForm key={e.id} date={date} units={units} entry={e} onDone={() => { setEditing(null); refresh(); }} onCancel={() => setEditing(null)} />
+      ) : (
+        <View key={e.id} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: inkA(0.08) }}>
+          <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: inkA(0.07), alignItems: "center", justifyContent: "center", marginRight: 12 }}>
+            <Route size={16} color={C.text} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.text }}>
+              {fmtDist(e.meters, units, 2)} {unit}
+              {e.durationSec ? <Text style={{ fontFamily: "Sora-Medium", color: inkA(0.55) }}>{`  ·  ${fmtDuration(e.durationSec)}`}</Text> : null}
+            </Text>
+            <Text style={{ fontFamily: "Sora", fontSize: 11, color: inkA(0.5), marginTop: 2 }}>
+              {e.durationSec ? `${fmtPace(e.meters, e.durationSec, units)} /${unit} pace` : "No time added"}
+            </Text>
+          </View>
+          <Pressable onPress={() => setEditing(e.id)} hitSlop={8} accessibilityLabel="Edit run" style={{ padding: 8 }}>
+            <Pencil size={16} color={inkA(0.55)} />
+          </Pressable>
+          <Pressable onPress={() => remove(e.id)} hitSlop={8} accessibilityLabel="Delete run" style={{ padding: 8 }}>
+            <Trash2 size={16} color={inkA(0.55)} />
+          </Pressable>
+        </View>
+      ))}
+
+      {editing === "new" || !entries.length ? (
+        <View style={{ marginTop: entries.length ? 8 : 0 }}>
+          <DistanceForm date={date} units={units} onDone={() => { setEditing(null); refresh(); }}
+            onCancel={entries.length ? () => setEditing(null) : undefined} />
+        </View>
+      ) : (
+        <Pressable onPress={() => setEditing("new")}
+          style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 10, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: inkA(0.15), borderStyle: "dashed", opacity: pressed ? 0.6 : 1 })}>
+          <Plus size={15} color={C.text} />
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text }}>Add another</Text>
+        </Pressable>
+      )}
+
+      {device != null && (
+        <Text style={{ fontFamily: "Sora", fontSize: 12, color: inkA(0.5), lineHeight: 18, marginTop: 12 }}>
+          {device >= logged
+            ? `Apple Health counted ${fmtDist(device, units)} ${unit} today, which already includes anything you did with your phone or watch, so that's the day's total.`
+            : `Your runs add up to more than Apple Health's ${fmtDist(device, units)} ${unit}, so the day's total uses your runs.`}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+function DistanceForm({ date, units, entry, onDone, onCancel }: {
+  date: string; units: Units; entry?: DistanceEntry; onDone: () => void; onCancel?: () => void;
+}) {
+  const unit = distUnit(units);
+  const [dist, setDist] = useState(entry ? fmtDist(entry.meters, units, 2) : "");
+  const [time, setTime] = useState(entry?.durationSec ? fmtDuration(entry.durationSec) : "");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const n = Number(dist.replace(/,/g, ""));
+  const meters = dist.trim() && Number.isFinite(n) && n > 0 ? Math.round(unitToMeters(n, units)) : null;
+  const secs = parseDuration(time);
+  const timeBad = secs != null && (!Number.isFinite(secs) || secs <= 0);
+  const preview = meters && secs && !timeBad
+    ? `${fmtDuration(secs)} · ${fmtPace(meters, secs, units)} /${unit} pace` : null;
+
+  const save = async () => {
+    if (!meters) return setErr(`Enter a distance in ${unit}`);
+    if (timeBad) return setErr("Time looks off. Try 32:15 or 1:05:00");
+    setBusy(true); setErr(null);
+    try {
+      if (entry) await apiRequest("PATCH", `/api/activity/distance/${entry.id}`, { meters, durationSec: secs });
+      else await apiRequest("POST", "/api/activity/distance", { date, meters, durationSec: secs });
+      setDist(""); setTime("");
+      onDone();
+    } catch (e: any) { setErr(e?.message ?? "Couldn't save"); }
+    finally { setBusy(false); }
+  };
+
+  const input = { fontFamily: "Sora", fontSize: 14, color: C.text, backgroundColor: inkA(0.07), borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, outlineStyle: "none" } as any;
+  return (
+    <View>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: inkA(0.5), marginBottom: 5 }}>Distance ({unit})</Text>
+          <TextInput value={dist} onChangeText={setDist} placeholder="3.1" placeholderTextColor={inkA(0.35)}
+            keyboardType="decimal-pad" accessibilityLabel={`Distance in ${unit}`} style={input} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: inkA(0.5), marginBottom: 5 }}>Time (optional)</Text>
+          <TextInput value={time} onChangeText={setTime} placeholder="28:30" placeholderTextColor={inkA(0.35)}
+            keyboardType="numbers-and-punctuation" onSubmitEditing={save} accessibilityLabel="Run time" style={input} />
+        </View>
+      </View>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10 }}>
+        <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 5 }}>
+          {preview ? <><Timer size={13} color={inkA(0.5)} /><Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: inkA(0.6) }}>{preview}</Text></>
+            : <Text style={{ fontFamily: "Sora", fontSize: 11, color: inkA(0.4) }}>Time as 28:30, 1:05:00 or 45 (minutes)</Text>}
+        </View>
+        {onCancel && (
+          <Pressable onPress={onCancel} hitSlop={6} style={{ paddingHorizontal: 8, paddingVertical: 10 }}>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: inkA(0.55) }}>Cancel</Text>
+          </Pressable>
+        )}
+        <Pressable onPress={save} disabled={busy || !dist.trim()}
+          style={({ pressed }) => ({ backgroundColor: C.text, borderRadius: 12, paddingHorizontal: 18, paddingVertical: 10, opacity: busy || !dist.trim() ? 0.4 : pressed ? 0.7 : 1 })}>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.bg }}>{entry ? "Save" : "Add"}</Text>
+        </Pressable>
+      </View>
+      {err && <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.danger, marginTop: 6 }}>{err}</Text>}
+    </View>
   );
 }
 

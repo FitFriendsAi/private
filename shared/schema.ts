@@ -455,6 +455,20 @@ export const dailyActivity = pgTable("daily_activity", {
 }));
 export type DailyActivity = typeof dailyActivity.$inferSelect;
 
+// Runs/walks the user logs: several a day, each with an optional time.
+// A day's distance is their sum (or Apple Health's total when that's bigger).
+export const distanceEntries = pgTable("distance_entries", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  date: date("date").notNull(),
+  meters: real("meters").notNull(),
+  durationSec: integer("duration_sec"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => ({
+  userDateIdx: index("distance_entries_user_date_idx").on(t.userId, t.date),
+}));
+export type DistanceEntry = typeof distanceEntries.$inferSelect;
+
 // Private token a user's Apple Shortcut sends with each sync (only the hash is stored).
 export const healthImportTokens = pgTable("health_import_tokens", {
   userId: integer("user_id").primaryKey().references(() => users.id),

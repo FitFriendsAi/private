@@ -245879,6 +245879,16 @@ var dailyActivity = pgTable("daily_activity", {
 }, (t2) => ({
   userDateIdx: uniqueIndex("daily_activity_user_date_idx").on(t2.userId, t2.date)
 }));
+var distanceEntries = pgTable("distance_entries", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  date: date("date").notNull(),
+  meters: real("meters").notNull(),
+  durationSec: integer("duration_sec"),
+  createdAt: timestamp("created_at").defaultNow().notNull()
+}, (t2) => ({
+  userDateIdx: index("distance_entries_user_date_idx").on(t2.userId, t2.date)
+}));
 var healthImportTokens = pgTable("health_import_tokens", {
   userId: integer("user_id").primaryKey().references(() => users.id),
   tokenHash: text("token_hash").notNull(),
@@ -245999,6 +246009,21 @@ function ensureActivityTables() {
       CONSTRAINT "health_import_tokens_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "users"("id")
     )`);
     await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "health_import_tokens_hash_idx" ON "health_import_tokens" ("token_hash")`);
+    await db.execute(sql`CREATE TABLE IF NOT EXISTS "distance_entries" (
+      "id" serial PRIMARY KEY NOT NULL,
+      "user_id" integer NOT NULL,
+      "date" date NOT NULL,
+      "meters" real NOT NULL,
+      "duration_sec" integer,
+      "created_at" timestamp DEFAULT now() NOT NULL,
+      CONSTRAINT "distance_entries_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "users"("id")
+    )`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS "distance_entries_user_date_idx" ON "distance_entries" ("user_id", "date")`);
+    await db.execute(sql`WITH moved AS (
+      UPDATE "daily_activity" SET "distance_m" = NULL, "distance_source" = NULL
+      WHERE "distance_source" = 'manual' AND "distance_m" IS NOT NULL
+      RETURNING "user_id", "date", "distance_m"
+    ) INSERT INTO "distance_entries" ("user_id", "date", "meters") SELECT "user_id", "date", "distance_m" FROM moved WHERE "distance_m" > 0`);
   })().catch((err) => {
     activityReady = null;
     throw err;
@@ -247177,8 +247202,51 @@ var storage = {
   async getDistanceTotals(userIds, start, end) {
     await ensureActivityTables();
     if (!userIds.length) return /* @__PURE__ */ new Map();
-    const rows = await db.select({ userId: dailyActivity.userId, total: sql`coalesce(sum(${dailyActivity.distanceM}), 0)` }).from(dailyActivity).where(and(inArray(dailyActivity.userId, userIds), gte(dailyActivity.date, start), lte(dailyActivity.date, end))).groupBy(dailyActivity.userId);
-    return new Map(rows.map((r2) => [r2.userId, Number(r2.total)]));
+    const [device, entries] = await Promise.all([
+      db.select({ userId: dailyActivity.userId, date: dailyActivity.date, m: dailyActivity.distanceM }).from(dailyActivity).where(and(inArray(dailyActivity.userId, userIds), gte(dailyActivity.date, start), lte(dailyActivity.date, end))),
+      db.select({ userId: distanceEntries.userId, date: distanceEntries.date, m: distanceEntries.meters }).from(distanceEntries).where(and(inArray(distanceEntries.userId, userIds), gte(distanceEntries.date, start), lte(distanceEntries.date, end)))
+    ]);
+    const day = /* @__PURE__ */ new Map();
+    const at2 = (u2, d2) => {
+      const k2 = `${u2}|${d2}`;
+      let v2 = day.get(k2);
+      if (!v2) day.set(k2, v2 = { device: 0, logged: 0 });
+      return v2;
+    };
+    for (const r2 of device) at2(r2.userId, r2.date).device += r2.m ?? 0;
+    for (const r2 of entries) at2(r2.userId, r2.date).logged += r2.m;
+    const totals = /* @__PURE__ */ new Map();
+    for (const [k2, v2] of day) {
+      const u2 = Number(k2.split("|")[0]);
+      totals.set(u2, (totals.get(u2) ?? 0) + Math.max(v2.device, v2.logged));
+    }
+    return totals;
+  },
+  // ── Distance entries (logged runs/walks) ──
+  async getDistanceEntries(userId, start, end) {
+    await ensureActivityTables();
+    return db.select().from(distanceEntries).where(and(eq(distanceEntries.userId, userId), gte(distanceEntries.date, start), lte(distanceEntries.date, end))).orderBy(distanceEntries.date, distanceEntries.id);
+  },
+  async addDistanceEntry(userId, date2, meters, durationSec) {
+    await ensureActivityTables();
+    const [row] = await db.insert(distanceEntries).values({ userId, date: date2, meters, durationSec }).returning();
+    return row;
+  },
+  async updateDistanceEntry(id, userId, values) {
+    await ensureActivityTables();
+    const [row] = await db.update(distanceEntries).set(values).where(and(eq(distanceEntries.id, id), eq(distanceEntries.userId, userId))).returning();
+    return row;
+  },
+  async deleteDistanceEntry(id, userId) {
+    await ensureActivityTables();
+    const rows = await db.delete(distanceEntries).where(and(eq(distanceEntries.id, id), eq(distanceEntries.userId, userId))).returning({ id: distanceEntries.id });
+    return rows.length > 0;
+  },
+  /** Older app versions set one number per day: replace that day's entries with it (null clears them). */
+  async replaceDistanceEntries(userId, date2, meters) {
+    await ensureActivityTables();
+    await db.delete(distanceEntries).where(and(eq(distanceEntries.userId, userId), eq(distanceEntries.date, date2)));
+    if (meters != null && meters > 0) await db.insert(distanceEntries).values({ userId, date: date2, meters });
   },
   /** Per-workout duration, working-set count and volume (lbs) between two dates, for calorie estimates. */
   async getWorkoutLoads(userId, start, end) {
@@ -260088,26 +260156,34 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     }
     const userId = req.user.id;
     try {
-      const [rows, goals2, loads, kg, apple] = await Promise.all([
+      const [rows, goals2, loads, kg, apple, entries] = await Promise.all([
         storage.getActivity(userId, start, end),
         storage.getActivityGoals(userId),
         storage.getWorkoutLoads(userId, start, end),
         bodyKg(userId),
-        storage.getHealthImportStatus(userId)
+        storage.getHealthImportStatus(userId),
+        storage.getDistanceEntries(userId, start, end)
       ]);
       const byDate = new Map(rows.map((r2) => [r2.date, r2]));
-      const dates = /* @__PURE__ */ new Set([...rows.map((r2) => r2.date), ...loads.map((l2) => l2.date)]);
+      const dates = /* @__PURE__ */ new Set([...rows.map((r2) => r2.date), ...loads.map((l2) => l2.date), ...entries.map((e2) => e2.date)]);
       const days = [...dates].sort().map((date2) => {
         const r2 = byDate.get(date2);
-        const est = estimateActiveKcal(kg, loads.filter((l2) => l2.date === date2), r2?.steps ?? null, r2?.distanceM ?? null);
+        const runs = entries.filter((e2) => e2.date === date2).map((e2) => ({ id: e2.id, meters: Math.round(e2.meters), durationSec: e2.durationSec }));
+        const logged = runs.reduce((s2, e2) => s2 + e2.meters, 0);
+        const device = r2?.distanceM ?? null;
+        const distanceM = device == null && !runs.length ? null : Math.max(device ?? 0, logged);
+        const distanceSource = distanceM == null ? null : device != null && device >= logged ? r2?.distanceSource ?? null : "manual";
+        const est = estimateActiveKcal(kg, loads.filter((l2) => l2.date === date2), r2?.steps ?? null, distanceM);
         return {
           date: date2,
           steps: r2?.steps ?? null,
           stepsSource: r2?.stepsSource ?? null,
           sleepMinutes: r2?.sleepMinutes ?? null,
           sleepSource: r2?.sleepSource ?? null,
-          distanceM: r2?.distanceM ?? null,
-          distanceSource: r2?.distanceSource ?? null,
+          distanceM,
+          distanceSource,
+          deviceDistanceM: device,
+          distanceEntries: runs,
           activeKcal: r2?.activeKcal ?? null,
           activeKcalSource: r2?.activeKcalSource ?? null,
           estimatedKcal: est.total,
@@ -260137,11 +260213,37 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const b2 = parsed.data, values = {};
     if (b2.steps !== void 0) Object.assign(values, { steps: b2.steps, stepsSource: b2.steps == null ? null : "manual" });
     if (b2.sleepMinutes !== void 0) Object.assign(values, { sleepMinutes: b2.sleepMinutes, sleepSource: b2.sleepMinutes == null ? null : "manual" });
-    if (b2.distanceM !== void 0) Object.assign(values, { distanceM: b2.distanceM, distanceSource: b2.distanceM == null ? null : "manual" });
     if (b2.activeKcal !== void 0) Object.assign(values, { activeKcal: b2.activeKcal, activeKcalSource: b2.activeKcal == null ? null : "manual" });
-    if (!Object.keys(values).length) return res.status(400).json({ message: "Nothing to save" });
-    await storage.upsertActivity(req.user.id, date2, values);
+    if (b2.distanceM !== void 0) await storage.replaceDistanceEntries(req.user.id, date2, b2.distanceM);
+    if (!Object.keys(values).length && b2.distanceM === void 0) return res.status(400).json({ message: "Nothing to save" });
+    if (Object.keys(values).length) await storage.upsertActivity(req.user.id, date2, values);
     res.json({ ok: true });
+  });
+  const distEntry = external_exports.object({
+    meters: external_exports.number().positive().max(5e5),
+    durationSec: external_exports.number().int().min(1).max(48 * 3600).nullable().optional()
+  }).strict();
+  app2.post("/api/activity/distance", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const parsed = distEntry.extend({ date: external_exports.string().regex(ACT_DATE) }).safeParse(req.body);
+    if (!parsed.success || parsed.data.date < "2010-01-01" || parsed.data.date > shiftDay(isoDay(/* @__PURE__ */ new Date()), 1)) {
+      return res.status(400).json({ message: "Invalid entry" });
+    }
+    const { date: date2, meters, durationSec } = parsed.data;
+    res.status(201).json(await storage.addDistanceEntry(req.user.id, date2, meters, durationSec ?? null));
+  });
+  app2.patch("/api/activity/distance/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const parsed = distEntry.partial().safeParse(req.body);
+    if (!parsed.success || !Object.keys(parsed.data).length) return res.status(400).json({ message: "Invalid entry" });
+    const row = await storage.updateDistanceEntry(Number(req.params.id), req.user.id, parsed.data);
+    if (!row) return res.sendStatus(404);
+    res.json(row);
+  });
+  app2.delete("/api/activity/distance/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const ok = await storage.deleteDistanceEntry(Number(req.params.id), req.user.id);
+    res.sendStatus(ok ? 204 : 404);
   });
   app2.patch("/api/activity/goals", async (req, res) => {
     if (!requireAuth(req, res)) return;

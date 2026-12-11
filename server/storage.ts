@@ -10,8 +10,8 @@ import {
   nutritionTargets, waterLog, supplementLog, exercises, workoutTemplates,
   templateExercises, workouts, workoutSets, heartRateLog, savedMeals, mealIngredients,
   friendships, aiCoachPlans, activeRoutines, userBadges, messages, userPhotos, tasks,
-  dailyActivity, healthImportTokens,
-  type Message, type Task, type DailyActivity, type User, type UserProfile, type Goal, type BodyMeasurement, type ProgressPhoto, type FoodItem,
+  dailyActivity, healthImportTokens, distanceEntries,
+  type Message, type Task, type DailyActivity, type DistanceEntry, type User, type UserProfile, type Goal, type BodyMeasurement, type ProgressPhoto, type FoodItem,
   type FoodLogEntry, type NutritionTarget, type WaterLogEntry, type SupplementLogEntry,
   type Exercise, type WorkoutTemplate, type TemplateExercise, type Workout, type WorkoutSet,
   type HeartRateLogEntry, type InsertHeartRateLogEntry,
@@ -103,6 +103,22 @@ function ensureActivityTables(): Promise<void> {
       CONSTRAINT "health_import_tokens_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "users"("id")
     )`);
     await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "health_import_tokens_hash_idx" ON "health_import_tokens" ("token_hash")`);
+    await db.execute(sql`CREATE TABLE IF NOT EXISTS "distance_entries" (
+      "id" serial PRIMARY KEY NOT NULL,
+      "user_id" integer NOT NULL,
+      "date" date NOT NULL,
+      "meters" real NOT NULL,
+      "duration_sec" integer,
+      "created_at" timestamp DEFAULT now() NOT NULL,
+      CONSTRAINT "distance_entries_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "users"("id")
+    )`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS "distance_entries_user_date_idx" ON "distance_entries" ("user_id", "date")`);
+    // Distances typed in before entries existed become entries (one statement, so nothing is lost or doubled)
+    await db.execute(sql`WITH moved AS (
+      UPDATE "daily_activity" SET "distance_m" = NULL, "distance_source" = NULL
+      WHERE "distance_source" = 'manual' AND "distance_m" IS NOT NULL
+      RETURNING "user_id", "date", "distance_m"
+    ) INSERT INTO "distance_entries" ("user_id", "date", "meters") SELECT "user_id", "date", "distance_m" FROM moved WHERE "distance_m" > 0`);
   })().catch((err) => { activityReady = null; throw err; });
   return activityReady;
 }
@@ -1592,11 +1608,50 @@ export const storage = {
   async getDistanceTotals(userIds: number[], start: string, end: string): Promise<Map<number, number>> {
     await ensureActivityTables();
     if (!userIds.length) return new Map();
-    const rows = await db.select({ userId: dailyActivity.userId, total: sql<number>`coalesce(sum(${dailyActivity.distanceM}), 0)` })
-      .from(dailyActivity)
-      .where(and(inArray(dailyActivity.userId, userIds), gte(dailyActivity.date, start), lte(dailyActivity.date, end)))
-      .groupBy(dailyActivity.userId);
-    return new Map(rows.map(r => [r.userId, Number(r.total)]));
+    const [device, entries] = await Promise.all([
+      db.select({ userId: dailyActivity.userId, date: dailyActivity.date, m: dailyActivity.distanceM }).from(dailyActivity)
+        .where(and(inArray(dailyActivity.userId, userIds), gte(dailyActivity.date, start), lte(dailyActivity.date, end))),
+      db.select({ userId: distanceEntries.userId, date: distanceEntries.date, m: distanceEntries.meters }).from(distanceEntries)
+        .where(and(inArray(distanceEntries.userId, userIds), gte(distanceEntries.date, start), lte(distanceEntries.date, end))),
+    ]);
+    // Per day: the bigger of the device total and the logged entries
+    const day = new Map<string, { device: number; logged: number }>();
+    const at = (u: number, d: string) => { const k = `${u}|${d}`; let v = day.get(k); if (!v) day.set(k, v = { device: 0, logged: 0 }); return v; };
+    for (const r of device) at(r.userId, r.date).device += r.m ?? 0;
+    for (const r of entries) at(r.userId, r.date).logged += r.m;
+    const totals = new Map<number, number>();
+    for (const [k, v] of day) { const u = Number(k.split("|")[0]); totals.set(u, (totals.get(u) ?? 0) + Math.max(v.device, v.logged)); }
+    return totals;
+  },
+
+  // ── Distance entries (logged runs/walks) ──
+  async getDistanceEntries(userId: number, start: string, end: string): Promise<DistanceEntry[]> {
+    await ensureActivityTables();
+    return db.select().from(distanceEntries)
+      .where(and(eq(distanceEntries.userId, userId), gte(distanceEntries.date, start), lte(distanceEntries.date, end)))
+      .orderBy(distanceEntries.date, distanceEntries.id);
+  },
+  async addDistanceEntry(userId: number, date: string, meters: number, durationSec: number | null): Promise<DistanceEntry> {
+    await ensureActivityTables();
+    const [row] = await db.insert(distanceEntries).values({ userId, date, meters, durationSec }).returning();
+    return row;
+  },
+  async updateDistanceEntry(id: number, userId: number, values: { meters?: number; durationSec?: number | null }): Promise<DistanceEntry | undefined> {
+    await ensureActivityTables();
+    const [row] = await db.update(distanceEntries).set(values)
+      .where(and(eq(distanceEntries.id, id), eq(distanceEntries.userId, userId))).returning();
+    return row;
+  },
+  async deleteDistanceEntry(id: number, userId: number): Promise<boolean> {
+    await ensureActivityTables();
+    const rows = await db.delete(distanceEntries).where(and(eq(distanceEntries.id, id), eq(distanceEntries.userId, userId))).returning({ id: distanceEntries.id });
+    return rows.length > 0;
+  },
+  /** Older app versions set one number per day: replace that day's entries with it (null clears them). */
+  async replaceDistanceEntries(userId: number, date: string, meters: number | null): Promise<void> {
+    await ensureActivityTables();
+    await db.delete(distanceEntries).where(and(eq(distanceEntries.userId, userId), eq(distanceEntries.date, date)));
+    if (meters != null && meters > 0) await db.insert(distanceEntries).values({ userId, date, meters });
   },
 
   /** Per-workout duration, working-set count and volume (lbs) between two dates, for calorie estimates. */

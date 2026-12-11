@@ -13,10 +13,17 @@ export interface ActivityDay {
   date: string;
   steps: number | null; stepsSource: ActivitySource;
   sleepMinutes: number | null; sleepSource: ActivitySource;
+  /** The day's distance: logged runs, or the device total when that's bigger */
   distanceM: number | null; distanceSource: ActivitySource;
+  /** Apple Health's total for the day, if synced */
+  deviceDistanceM?: number | null;
+  /** Runs/walks the user logged that day */
+  distanceEntries?: DistanceEntry[];
   activeKcal: number | null; activeKcalSource: ActivitySource;
   estimatedKcal: number; estimatedWorkoutKcal: number; estimatedMoveKcal: number;
 }
+
+export interface DistanceEntry { id: number; meters: number; durationSec: number | null }
 
 export interface ActivityData {
   days: ActivityDay[];
@@ -83,4 +90,36 @@ export const unitToMeters = (v: number, u: Units) => (u === "imperial" ? v * 160
 export function fmtDist(m: number | null | undefined, u: Units, digits = 1): string {
   if (m == null) return "—";
   return metersToUnit(m, u).toFixed(digits);
+}
+
+/** 1925 → "32:05", 4500 → "1:15:00" */
+export function fmtDuration(sec: number | null | undefined): string {
+  if (sec == null || sec <= 0) return "";
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = Math.round(sec % 60);
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+}
+
+/**
+ * Run time as typed: "32" (minutes), "32:05" (min:sec), "1:05:30" (h:min:sec),
+ * or "1h 5m", "45 min". Returns seconds, null if blank, NaN if it can't be read.
+ */
+export function parseDuration(text: string): number | null {
+  const t = text.trim().toLowerCase();
+  if (!t) return null;
+  if (/^\d+(\.\d+)?$/.test(t)) return Math.round(Number(t) * 60);
+  const colon = t.match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/);
+  if (colon) {
+    const [a, b, c] = [Number(colon[1]), Number(colon[2]), colon[3] != null ? Number(colon[3]) : null];
+    if (b >= 60 || (c != null && c >= 60)) return NaN;
+    return c == null ? a * 60 + b : a * 3600 + b * 60 + c;
+  }
+  const h = t.match(/(\d+(?:\.\d+)?)\s*h/), m = t.match(/(\d+(?:\.\d+)?)\s*m(?!s)/), s = t.match(/(\d+)\s*s/);
+  if (!h && !m && !s) return NaN;
+  return Math.round((h ? Number(h[1]) * 3600 : 0) + (m ? Number(m[1]) * 60 : 0) + (s ? Number(s[1]) : 0));
+}
+
+/** Pace per mile/km, e.g. "8:32". */
+export function fmtPace(meters: number, sec: number | null | undefined, u: Units): string {
+  if (!sec || meters <= 0) return "";
+  return fmtDuration(Math.round(sec / metersToUnit(meters, u)));
 }
