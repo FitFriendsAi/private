@@ -77023,7 +77023,7 @@ var require_record = __commonJS({
         }
       });
       Object.defineProperty(instance, "today", {
-        get: function today() {
+        get: function today2() {
           if (!instance._today) {
             instance._today = (0, today_1.TodayListInstance)(instance._version, instance._solution.accountSid);
           }
@@ -246069,7 +246069,7 @@ var storage = {
     });
   },
   async getFoodLogSummary(userId, period) {
-    const today = /* @__PURE__ */ new Date();
+    const today2 = /* @__PURE__ */ new Date();
     const ds = (d2) => d2.toISOString().slice(0, 10);
     const addDay2 = (d2, n2) => {
       const r2 = new Date(d2);
@@ -246083,28 +246083,28 @@ var storage = {
     if (period === "1W") {
       groupBy = "day";
       buckets = Array.from({ length: 7 }, (_2, i2) => {
-        const d2 = addDay2(today, i2 - 6);
+        const d2 = addDay2(today2, i2 - 6);
         return { key: ds(d2), label: DAY_ABBR[d2.getDay()] };
       });
     } else if (period === "1M") {
       groupBy = "day";
       buckets = Array.from({ length: 30 }, (_2, i2) => {
-        const d2 = addDay2(today, i2 - 29);
+        const d2 = addDay2(today2, i2 - 29);
         return { key: ds(d2), label: String(d2.getDate()) };
       });
     } else if (period === "3M") {
       groupBy = "week";
-      const start = addDay2(today, -90);
+      const start = addDay2(today2, -90);
       const dow = start.getDay();
       start.setDate(start.getDate() - ((dow === 0 ? 7 : dow) - 1));
       buckets = [];
-      for (let d2 = new Date(start); d2 <= today; d2 = addDay2(d2, 7)) {
+      for (let d2 = new Date(start); d2 <= today2; d2 = addDay2(d2, 7)) {
         buckets.push({ key: ds(d2), label: `${d2.getMonth() + 1}/${d2.getDate()}` });
       }
     } else if (period === "1Y") {
       groupBy = "month";
       buckets = Array.from({ length: 12 }, (_2, i2) => {
-        const d2 = new Date(today.getFullYear(), today.getMonth() - 11 + i2, 1);
+        const d2 = new Date(today2.getFullYear(), today2.getMonth() - 11 + i2, 1);
         return {
           key: `${d2.getFullYear()}-${String(d2.getMonth() + 1).padStart(2, "0")}`,
           label: MONTH_ABBR[d2.getMonth()]
@@ -246113,14 +246113,14 @@ var storage = {
     } else {
       groupBy = "month";
       buckets = [];
-      for (let d2 = new Date(2020, 0, 1); d2 <= today; d2 = new Date(d2.getFullYear(), d2.getMonth() + 1, 1)) {
+      for (let d2 = new Date(2020, 0, 1); d2 <= today2; d2 = new Date(d2.getFullYear(), d2.getMonth() + 1, 1)) {
         const key = `${d2.getFullYear()}-${String(d2.getMonth() + 1).padStart(2, "0")}`;
-        const label = d2.getFullYear() === today.getFullYear() ? MONTH_ABBR[d2.getMonth()] : `${MONTH_ABBR[d2.getMonth()]} '${String(d2.getFullYear()).slice(2)}`;
+        const label = d2.getFullYear() === today2.getFullYear() ? MONTH_ABBR[d2.getMonth()] : `${MONTH_ABBR[d2.getMonth()]} '${String(d2.getFullYear()).slice(2)}`;
         buckets.push({ key, label });
       }
     }
     const fromDate = groupBy === "month" ? `${buckets[0].key}-01` : buckets[0].key;
-    const toDate = ds(today);
+    const toDate = ds(today2);
     const rows = await db.select({
       date: foodLog.date,
       calories: sql`coalesce(sum(${foodLog.caloriesActual}), 0)`,
@@ -246204,11 +246204,11 @@ var storage = {
     return db.select().from(nutritionTargets).where(eq(nutritionTargets.userId, userId)).orderBy(desc(nutritionTargets.effectiveDate), desc(nutritionTargets.id)).limit(limit);
   },
   async getNutritionAdherence(userId, days = 14) {
-    const today = /* @__PURE__ */ new Date();
-    const startDate = new Date(today);
+    const today2 = /* @__PURE__ */ new Date();
+    const startDate = new Date(today2);
     startDate.setDate(startDate.getDate() - days + 1);
     const startStr = startDate.toISOString().slice(0, 10);
-    const todayStr = today.toISOString().slice(0, 10);
+    const todayStr = today2.toISOString().slice(0, 10);
     const targets = await db.select().from(nutritionTargets).where(eq(nutritionTargets.userId, userId)).orderBy(nutritionTargets.effectiveDate);
     const dailyTotals = await db.select({
       date: foodLog.date,
@@ -246888,7 +246888,7 @@ var storage = {
       date: workouts.date,
       reps: workoutSets.reps,
       weightGrams: workoutSets.weightGrams
-    }).from(workoutSets).innerJoin(workouts, eq(workoutSets.workoutId, workouts.id)).innerJoin(exercises, eq(workoutSets.exerciseId, exercises.id)).where(and(eq(workouts.userId, userId), eq(workoutSets.isWarmup, false), gt(workoutSets.weightGrams, 0), gt(workoutSets.reps, 0)));
+    }).from(workoutSets).innerJoin(workouts, eq(workoutSets.workoutId, workouts.id)).innerJoin(exercises, eq(workoutSets.exerciseId, exercises.id)).where(and(eq(workouts.userId, userId), sql`coalesce(${workoutSets.isWarmup}, false) = false`, gt(workoutSets.weightGrams, 0), gt(workoutSets.reps, 0)));
     return rows.map((r2) => ({ ...r2, date: norm2(r2.date) }));
   },
   async computeStreak(userId) {
@@ -246919,6 +246919,36 @@ var storage = {
   async saveAiCoachPlan(userId, plan) {
     await db.delete(aiCoachPlans).where(eq(aiCoachPlans.userId, userId));
     await db.insert(aiCoachPlans).values({ userId, planJson: plan });
+  },
+  /** Read-modify-write the stored coach plan JSON (creates an empty one if none exists). */
+  async updateAiCoachPlan(userId, update) {
+    const [row] = await db.select().from(aiCoachPlans).where(eq(aiCoachPlans.userId, userId)).orderBy(desc(aiCoachPlans.createdAt)).limit(1);
+    const next = update(row?.planJson ?? {});
+    if (row) await db.update(aiCoachPlans).set({ planJson: next }).where(eq(aiCoachPlans.id, row.id));
+    else await db.insert(aiCoachPlans).values({ userId, planJson: next });
+    return next;
+  },
+  /** Heaviest working-set weight per exercise the user has logged, with how many sets they've done. */
+  async getBestWeights(userId) {
+    const rows = await db.select({
+      exerciseId: workoutSets.exerciseId,
+      bestGrams: sql`max(${workoutSets.weightGrams})`,
+      sets: sql`count(*)`
+    }).from(workoutSets).innerJoin(workouts, eq(workoutSets.workoutId, workouts.id)).where(and(eq(workouts.userId, userId), sql`coalesce(${workoutSets.isWarmup}, false) = false`, gt(workoutSets.weightGrams, 0))).groupBy(workoutSets.exerciseId);
+    return rows.map((r2) => ({ exerciseId: r2.exerciseId, bestGrams: Number(r2.bestGrams), sets: Number(r2.sets) }));
+  },
+  /** Calories and protein eaten per day between two dates (inclusive), days with logs only. */
+  async getDailyFoodTotals(userId, from, to) {
+    const rows = await db.select({
+      date: foodLog.date,
+      calories: sql`coalesce(sum(${foodLog.caloriesActual}), 0)`,
+      protein: sql`coalesce(sum(${foodLog.proteinActual}), 0)`
+    }).from(foodLog).where(and(eq(foodLog.userId, userId), gte(foodLog.date, from), lte(foodLog.date, to))).groupBy(foodLog.date);
+    return rows.map((r2) => ({
+      date: r2.date instanceof Date ? r2.date.toISOString().slice(0, 10) : String(r2.date).slice(0, 10),
+      calories: Number(r2.calories),
+      protein: Number(r2.protein)
+    }));
   },
   // ── Active Routine ─────────────────────────────────────────────────────────
   async getActiveRoutine(userId) {
@@ -250966,10 +250996,10 @@ function calculateMacroTargets(params) {
 }
 function getAgeFromBirthDate(birthDate) {
   const birth = new Date(birthDate);
-  const today = /* @__PURE__ */ new Date();
-  let age = today.getFullYear() - birth.getFullYear();
-  const m3 = today.getMonth() - birth.getMonth();
-  if (m3 < 0 || m3 === 0 && today.getDate() < birth.getDate()) age--;
+  const today2 = /* @__PURE__ */ new Date();
+  let age = today2.getFullYear() - birth.getFullYear();
+  const m3 = today2.getMonth() - birth.getMonth();
+  if (m3 < 0 || m3 === 0 && today2.getDate() < birth.getDate()) age--;
   return age;
 }
 var KCAL_PER_KG = 7700;
@@ -256408,11 +256438,11 @@ function addDay(dateStr) {
   d2.setUTCDate(d2.getUTCDate() + 1);
   return d2.toISOString().slice(0, 10);
 }
-function rollForward(state, today) {
+function rollForward(state, today2) {
   const { days } = state;
-  if (days.length === 0) return { ...state, lastCheckedDate: today };
+  if (days.length === 0) return { ...state, lastCheckedDate: today2 };
   let { currentIndex, lastCheckedDate } = state;
-  while (lastCheckedDate < today) {
+  while (lastCheckedDate < today2) {
     lastCheckedDate = addDay(lastCheckedDate);
     if (isRestDay(days[currentIndex])) {
       currentIndex = (currentIndex + 1) % days.length;
@@ -256420,11 +256450,11 @@ function rollForward(state, today) {
   }
   return { days, currentIndex, lastCheckedDate };
 }
-function completeCurrentDay(state, today) {
+function completeCurrentDay(state, today2) {
   const { days } = state;
-  if (days.length === 0) return { ...state, lastCheckedDate: today };
+  if (days.length === 0) return { ...state, lastCheckedDate: today2 };
   const currentIndex = (state.currentIndex + 1) % days.length;
-  return { days, currentIndex, lastCheckedDate: today };
+  return { days, currentIndex, lastCheckedDate: today2 };
 }
 function buildDaysFromSchedule(schedule) {
   return (schedule ?? []).map((d2) => ({
@@ -256875,6 +256905,22 @@ var CoachError = class extends Error {
   }
 };
 var LB = 453.592;
+var COACH_LIMITS = { checkIn: 3, ask: 30 };
+var usage = /* @__PURE__ */ new Map();
+var today = () => (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+function quota(userId, kind2) {
+  const key = `${userId}:${kind2}:${today()}`;
+  const used = usage.get(key) ?? 0;
+  if (used >= COACH_LIMITS[kind2]) {
+    throw new CoachError(kind2 === "checkIn" ? `That's ${COACH_LIMITS.checkIn} check-ins today, the daily limit. Your coach can check in again tomorrow.` : `That's ${COACH_LIMITS.ask} questions today, the daily limit. You can ask more tomorrow.`, 429);
+  }
+  return () => {
+    if (usage.size > 1e4) {
+      for (const k2 of usage.keys()) if (!k2.endsWith(today())) usage.delete(k2);
+    }
+    usage.set(key, (usage.get(key) ?? 0) + 1);
+  };
+}
 var lbs = (g2) => g2 / LB;
 function client3() {
   const apiKey = process.env.ANTHROPIC_API_KEY;
@@ -256923,6 +256969,7 @@ async function buildContext(userId, preferences) {
   for (const ex of allExercises) nameOf[ex.id] = ex.name;
   const lifts = loggedIds.filter((id) => lastWeights[id] > 0).map((id) => `  - ${nameOf[id] ?? `Exercise #${id}`}: ${Math.round(lbs(lastWeights[id]))} lbs`);
   const activeGoals = goals2.filter((g2) => g2.isActive);
+  const bestByExercise = new Map((await storage.getBestWeights(userId)).map((b2) => [b2.exerciseId, b2.bestGrams]));
   const latest = measurements[0];
   const weightLbs = latest ? Math.round(lbs(latest.weightGrams)) : null;
   const heightIn = profile?.heightCm ? Math.round(profile.heightCm / 2.54) : null;
@@ -256946,7 +256993,9 @@ async function buildContext(userId, preferences) {
     const t2 = g2.unit === "lbs" && g2.targetValue ? `${lbs(g2.targetValue).toFixed(1)} lbs` : `${g2.targetValue} ${g2.unit}`;
     const s2 = g2.unit === "lbs" && g2.startValue ? `${lbs(g2.startValue).toFixed(1)} lbs` : g2.startValue ?? "unknown";
     const left = g2.deadline ? Math.ceil((new Date(g2.deadline).getTime() - Date.now()) / 864e5) : null;
-    return `- [goalId:${g2.id}] "${g2.label}" (${g2.type}), target ${t2}, start ${s2}, ${g2.deadline ? `deadline ${g2.deadline} (${left} days left)` : "no deadline"}`;
+    const best = g2.type === "strength" && g2.exerciseId ? bestByExercise.get(g2.exerciseId) : void 0;
+    const lift = g2.type === "strength" ? g2.exerciseId ? `, exercise ${nameOf[g2.exerciseId] ?? "?"}, current best ${best ? `${Math.round(lbs(best))} lbs` : "none logged"}` : ", no exercise linked" : "";
+    return `- [goalId:${g2.id}] "${g2.label}" (${g2.type}${lift}), target ${t2}, start ${s2}, ${g2.deadline ? `deadline ${g2.deadline} (${left} days left)` : "no deadline"}`;
   }).join("\n");
   const equipment = {
     full_gym: "Full gym",
@@ -257004,7 +257053,25 @@ var planTool = {
         properties: {
           status: { type: "string", enum: ["on_track", "behind", "ahead", "getting_started"], description: "getting_started when there isn't enough data yet to judge progress" },
           headline: { type: "string", description: "1-2 short sentences with concrete numbers, e.g. 'Down 1.8 lbs this week \u2014 on pace for 170 by March.'" },
-          actions: { type: "array", items: { type: "string" }, minItems: 3, maxItems: 3, description: "The three most important things to do this week. Short, specific, doable." }
+          actions: {
+            type: "array",
+            minItems: 3,
+            maxItems: 3,
+            description: "The three most important things to do this week. Short, specific, doable.",
+            items: {
+              type: "object",
+              properties: {
+                text: { type: "string", description: "e.g. 'Hit 170 g protein on at least 5 days'" },
+                metric: {
+                  type: "string",
+                  enum: ["workouts", "protein_days", "calorie_days", "food_log_days", "weigh_ins", "water_days", "none"],
+                  description: "What the app can count to track it: finished workouts, days at the protein target, days within 10% of the calorie target, days with food logged, weigh-ins, days at the water target. 'none' if it can't be counted."
+                },
+                target: { type: "integer", minimum: 1, maximum: 7, description: "How many this week (ignored for 'none')" }
+              },
+              required: ["text", "metric", "target"]
+            }
+          }
         },
         required: ["status", "headline", "actions"]
       },
@@ -257100,6 +257167,7 @@ var planTool = {
   }
 };
 async function runCheckIn(userId, preferences) {
+  const use = quota(userId, "checkIn");
   const previous = await storage.getAiCoachPlan(userId);
   const prefs = preferences ?? previous?.preferences ?? null;
   const { text: text2 } = await buildContext(userId, prefs);
@@ -257107,23 +257175,52 @@ async function runCheckIn(userId, preferences) {
 
 ${text2}
 ${previous?.coach ? `
-LAST CHECK-IN (${previous.checkedInAt?.slice(0, 10) ?? "earlier"}): status ${previous.coach.status}; "${previous.coach.headline}"; actions: ${(previous.coach.actions ?? []).join(" | ")}` : ""}
+LAST CHECK-IN (${previous.checkedInAt?.slice(0, 10) ?? "earlier"}): status ${previous.coach.status}; "${previous.coach.headline}"; actions: ${(previous.coach.actions ?? []).map(actionText).join(" | ")}` : ""}
 
 RULES
 1. coach.headline: what changed and where they stand, with real numbers from the data. No filler. If there's too little data, say what to log first (status getting_started).
-2. coach.actions: exactly three, for this week, specific and doable ("Log food on at least 5 days", "Add 5 lbs to squat on Monday"). Don't repeat last week's actions word for word if they weren't done; adapt them.
+2. coach.actions: exactly three, for this week, specific and doable ("Log food on at least 5 days", "Add 5 lbs to squat on Monday"). Prefer actions the app can count (metric) and make the target match the text. Don't repeat last week's actions word for word if they weren't done; adapt them.
 3. Goal feasibility, for each active goal with a deadline: safe maximums are 2 lbs/week loss, 1 lb/week gain (0.5 for recomposition); strength ~5 lbs/week on main lifts for beginners, 1-2 for intermediates. If the required rate exceeds that, it's not achievable in time: give the extra days needed and a suggested new deadline (YYYY-MM-DD). No active goals \u2192 empty list.
 4. progressAdjustment: only if they're measurably behind on a goal. Offer both options (extend the deadline, or adjust nutrition with exact macros) and don't choose for them. Otherwise needed=false and options=[].
 5. Nutrition: keep protein \u2265 0.8 g per lb of bodyweight and calories \u2265 1400. Use the target history and adherence: if they consistently missed a target, don't just repeat it; if they're hitting recent targets and progressing, keep them. With no logs, use Mifflin-St Jeor from the profile. Never assume zero intake when logging is missing.
 6. Training: 4-6 exercises per training day with sets and rep ranges; rest and active recovery days have none. Fit the count to the session length (30 min 3-4, 45 min 4-5, 60 min 5-6, 90 min 6-8). Respect the equipment strictly and work around stated limitations. Use the top lifts for weight guidance; for beginners give a starting-weight note on each exercise.
 7. Be concise everywhere. Plain words, no emoji.`;
   const plan = await callTool(prompt, planTool, 8192);
+  use();
   plan.summary = plan.coach.headline;
-  plan.priorityActions = plan.coach.actions;
+  plan.priorityActions = plan.coach.actions.map(actionText);
   plan.preferences = prefs ?? void 0;
   plan.checkedInAt = (/* @__PURE__ */ new Date()).toISOString();
+  plan.changesSinceLast = previous?.coach || previous?.summary ? summarizeChanges(previous, plan) : [];
+  plan.conversation = previous?.conversation ?? [];
+  plan.history = previous?.history ?? [];
+  plan.resolved = previous?.resolved ?? {};
   await storage.saveAiCoachPlan(userId, plan);
   return plan;
+}
+var actionText = (a2) => typeof a2 === "string" ? a2 : a2?.text ?? "";
+var STATUS_LABEL = { on_track: "On track", ahead: "Ahead of plan", behind: "Behind plan", getting_started: "Getting started" };
+function summarizeChanges(prev, next) {
+  const out = [];
+  const num = (n2) => Math.round(n2).toLocaleString("en-US");
+  const a2 = prev.nutrition, b2 = next.nutrition;
+  if (a2 && b2) {
+    if (Math.abs(a2.calories - b2.calories) >= 25) out.push(`Calories ${num(a2.calories)} \u2192 ${num(b2.calories)}`);
+    if (Math.abs(a2.proteinG - b2.proteinG) >= 5) out.push(`Protein ${num(a2.proteinG)} g \u2192 ${num(b2.proteinG)} g`);
+    if (Math.abs(a2.carbsG - b2.carbsG) >= 10) out.push(`Carbs ${num(a2.carbsG)} g \u2192 ${num(b2.carbsG)} g`);
+    if (Math.abs(a2.fatG - b2.fatG) >= 5) out.push(`Fat ${num(a2.fatG)} g \u2192 ${num(b2.fatG)} g`);
+  }
+  const ta = prev.training, tb = next.training;
+  if (ta && tb) {
+    if (ta.daysPerWeek !== tb.daysPerWeek) out.push(`Training ${ta.daysPerWeek} \u2192 ${tb.daysPerWeek} days a week`);
+    if (ta.split && tb.split && ta.split.toLowerCase() !== tb.split.toLowerCase()) out.push(`Split: ${ta.split} \u2192 ${tb.split}`);
+  }
+  if (prev.hydration && next.hydration && Math.abs(prev.hydration.dailyOz - next.hydration.dailyOz) >= 8) {
+    out.push(`Water ${prev.hydration.dailyOz} \u2192 ${next.hydration.dailyOz} oz a day`);
+  }
+  const sa = prev.coach?.status, sb = next.coach?.status;
+  if (sa && sb && sa !== sb) out.push(`Status: ${STATUS_LABEL[sa] ?? sa} \u2192 ${STATUS_LABEL[sb] ?? sb}`);
+  return out.length ? out : ["No changes to your targets or training"];
 }
 var askTool = {
   name: "coach_reply",
@@ -257171,15 +257268,20 @@ var askTool = {
     required: ["reply", "proposals"]
   }
 };
-async function askCoach(userId, message, history) {
+var MAX_TURNS = 40;
+async function askCoach(userId, message) {
+  const use = quota(userId, "ask");
   const [plan, templates, goals2] = await Promise.all([
     storage.getAiCoachPlan(userId),
     storage.getTemplates(userId),
     storage.getGoals(userId)
   ]);
+  const history = plan?.conversation ?? [];
   const { text: text2 } = await buildContext(userId, plan?.preferences ?? null);
+  const routineExercises = /* @__PURE__ */ new Map();
   const routines = await Promise.all(templates.slice(0, 8).map(async (t2) => {
     const exs = await storage.getTemplateExercisesWithDetails(t2.id);
+    routineExercises.set(t2.id, exs.map((e2) => ({ name: e2.exerciseName ?? "?", sets: e2.targetSets, reps: e2.targetReps })));
     return `- [templateId:${t2.id}] "${t2.name}": ${exs.map((e2) => `${e2.exerciseName ?? "?"} ${e2.targetSets}\xD7${e2.targetReps}`).join(", ") || "no exercises"}`;
   }));
   const prompt = `You are the user's fitness and nutrition coach. Answer their message.
@@ -257189,10 +257291,10 @@ ${text2}
 THEIR ROUTINES:
 ${routines.join("\n") || "None yet."}
 ${plan?.coach ? `
-CURRENT PLAN: ${plan.coach.headline} Split: ${plan.training?.split ?? "\u2014"}. This week: ${(plan.coach.actions ?? []).join(" | ")}` : ""}
+CURRENT PLAN: ${plan.coach.headline} Split: ${plan.training?.split ?? "\u2014"}. This week: ${(plan.coach.actions ?? []).map(actionText).join(" | ")}` : ""}
 ${history.length ? `
 EARLIER IN THIS CONVERSATION:
-${history.slice(-6).map((h2) => `${h2.role === "user" ? "User" : "Coach"}: ${h2.text}`).join("\n")}` : ""}
+${history.slice(-8).map((h2) => `${h2.role === "user" ? "User" : "Coach"}: ${h2.text}`).join("\n")}` : ""}
 
 USER: ${message}
 
@@ -257204,12 +257306,71 @@ RULES
 - routine: use a templateId from THEIR ROUTINES and list the FULL updated routine, marking each exercise keep/modified/added/removed. Respect injuries and equipment.
 - For pain beyond normal soreness, suggest seeing a professional and don't program through it.`;
   const out = await callTool(prompt, askTool, 3e3);
+  use();
   const goalIds = new Set(goals2.filter((g2) => g2.isActive).map((g2) => g2.id));
   const templateIds = new Set(templates.map((t2) => t2.id));
   const proposals = (out.proposals ?? []).filter(
     (p3) => p3.kind === "nutrition" ? [p3.calories, p3.proteinG, p3.carbsG, p3.fatG].every((v2) => Number.isFinite(v2) && v2 > 0) && p3.calories >= 1200 : p3.kind === "deadline" ? goalIds.has(p3.goalId) && /^\d{4}-\d{2}-\d{2}$/.test(p3.newDeadline ?? "") : p3.kind === "routine" ? templateIds.has(p3.templateId) && Array.isArray(p3.exercises) && p3.exercises.some((e2) => e2.action !== "removed") : false
-  ).map((p3) => p3.kind === "routine" ? { ...p3, templateName: templates.find((t2) => t2.id === p3.templateId)?.name } : p3);
-  return { reply: out.reply, proposals };
+  ).map((p3) => p3.kind === "routine" ? { ...p3, templateName: templates.find((t2) => t2.id === p3.templateId)?.name, before: routineExercises.get(p3.templateId) ?? [] } : p3);
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const stamp = Date.now().toString(36);
+  const turns = [
+    { id: `u${stamp}`, role: "user", text: message, at: now },
+    { id: `c${stamp}`, role: "coach", text: out.reply, at: now, proposals }
+  ];
+  const saved = await storage.updateAiCoachPlan(userId, (p3) => ({ ...p3, conversation: [...p3.conversation ?? [], ...turns].slice(-MAX_TURNS) }));
+  return { reply: out.reply, proposals, conversation: saved.conversation };
+}
+async function clearConversation(userId) {
+  await storage.updateAiCoachPlan(userId, (p3) => ({ ...p3, conversation: [] }));
+}
+async function resolveSuggestion(userId, key, status, entry) {
+  const saved = await storage.updateAiCoachPlan(userId, (p3) => {
+    const resolved = { ...p3.resolved ?? {}, [key]: status };
+    const keys = Object.keys(resolved);
+    for (const k2 of keys.slice(0, Math.max(0, keys.length - 300))) delete resolved[k2];
+    const history = p3.history ?? [];
+    const next = status === "approved" && entry ? [{ id: Date.now().toString(36), at: (/* @__PURE__ */ new Date()).toISOString(), ...entry }, ...history].slice(0, 50) : history;
+    return { ...p3, resolved, history: next };
+  });
+  return { resolved: saved.resolved, history: saved.history };
+}
+async function markUndone(userId, id) {
+  const saved = await storage.updateAiCoachPlan(userId, (p3) => ({
+    ...p3,
+    history: (p3.history ?? []).map((h2) => h2.id === id ? { ...h2, undone: true } : h2)
+  }));
+  return { history: saved.history };
+}
+var addDays = (d2, n2) => {
+  const x2 = /* @__PURE__ */ new Date(d2 + "T12:00:00Z");
+  x2.setUTCDate(x2.getUTCDate() + n2);
+  return x2.toISOString().slice(0, 10);
+};
+async function weekProgress(userId, since) {
+  const until = addDays(since, 6);
+  const inWeek = (d2) => d2 >= since && d2 <= until;
+  const [target, sessions, food, measurements, water] = await Promise.all([
+    storage.getNutritionTarget(userId),
+    storage.getTrainingSessions(userId),
+    storage.getDailyFoodTotals(userId, since, until),
+    storage.getMeasurements(userId, 30),
+    storage.getWaterHistory(userId, 15)
+  ]);
+  const logged = food.filter((d2) => d2.calories > 0);
+  const dateStr = (d2) => d2 instanceof Date ? d2.toISOString().slice(0, 10) : String(d2).slice(0, 10);
+  return {
+    since,
+    until,
+    counts: {
+      workouts: sessions.filter((s2) => inWeek(s2.date)).length,
+      food_log_days: logged.length,
+      protein_days: target ? logged.filter((d2) => d2.protein >= target.proteinG * 0.95).length : 0,
+      calorie_days: target ? logged.filter((d2) => Math.abs(d2.calories - target.calories) <= target.calories * 0.1).length : 0,
+      weigh_ins: new Set(measurements.map((m3) => dateStr(m3.date)).filter(inWeek)).size,
+      water_days: water.filter((w2) => inWeek(dateStr(w2.date)) && Number(w2.totalMl) >= (target?.waterMl ?? 2500) * 0.95).length
+    }
+  };
 }
 
 // server/routes.ts
@@ -257451,13 +257612,30 @@ function registerRoutes(app2) {
   });
   app2.get("/api/goals", async (req, res) => {
     if (!requireAuth(req, res)) return;
-    res.json(await storage.getGoals(req.user.id));
+    const userId = req.user.id;
+    const goals2 = await storage.getGoals(userId);
+    if (!goals2.some((g2) => g2.type === "strength" && g2.exerciseId)) return res.json(goals2);
+    const best = new Map((await storage.getBestWeights(userId)).map((b2) => [b2.exerciseId, b2.bestGrams]));
+    res.json(goals2.map((g2) => g2.type === "strength" && g2.exerciseId ? { ...g2, currentValue: best.get(g2.exerciseId) ?? null } : g2));
+  });
+  app2.get("/api/goals/strength-options", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = req.user.id;
+    const [bests, exercises2] = await Promise.all([storage.getBestWeights(userId), storage.getExercises(userId)]);
+    const nameOf = new Map(exercises2.map((e2) => [e2.id, e2.name]));
+    res.json(bests.filter((b2) => nameOf.has(b2.exerciseId)).sort((a2, b2) => b2.sets - a2.sets).map((b2) => ({ exerciseId: b2.exerciseId, name: nameOf.get(b2.exerciseId), bestGrams: b2.bestGrams })));
   });
   app2.post("/api/goals", async (req, res) => {
     if (!requireAuth(req, res)) return;
     try {
       const userId = req.user.id;
       const data = insertGoalSchema.omit({ userId: true }).parse(req.body);
+      if (data.type === "strength" && data.exerciseId) {
+        const owned = (await storage.getExercises(userId)).some((e2) => e2.id === data.exerciseId);
+        if (!owned) return res.status(400).json({ message: "Pick one of your exercises" });
+        const best = (await storage.getBestWeights(userId)).find((b2) => b2.exerciseId === data.exerciseId);
+        data.startValue = best?.bestGrams ?? 0;
+      }
       const goal = await storage.createGoal({ ...data, userId });
       await recalculateTargets(userId);
       res.status(201).json(goal);
@@ -257468,7 +257646,16 @@ function registerRoutes(app2) {
   app2.patch("/api/goals/:id", async (req, res) => {
     if (!requireAuth(req, res)) return;
     const userId = req.user.id;
-    const goal = await storage.updateGoal(Number(req.params.id), userId, req.body);
+    const allowed = ["label", "targetValue", "unit", "deadline", "isActive", "notes", "exerciseId", "startValue"];
+    const patch = {};
+    for (const k2 of allowed) if (k2 in (req.body ?? {})) patch[k2] = req.body[k2];
+    if (patch.exerciseId != null) {
+      const owned = (await storage.getExercises(userId)).some((e2) => e2.id === Number(patch.exerciseId));
+      if (!owned) return res.status(400).json({ message: "Pick one of your exercises" });
+      const best = (await storage.getBestWeights(userId)).find((b2) => b2.exerciseId === Number(patch.exerciseId));
+      if (!("startValue" in patch)) patch.startValue = best?.bestGrams ?? 0;
+    }
+    const goal = await storage.updateGoal(Number(req.params.id), userId, patch);
     if (!goal) return res.sendStatus(404);
     await recalculateTargets(userId);
     res.json(goal);
@@ -257500,13 +257687,39 @@ function registerRoutes(app2) {
     if (!requireAuth(req, res)) return;
     const message = typeof req.body?.message === "string" ? req.body.message.trim().slice(0, 1e3) : "";
     if (!message) return res.status(400).json({ message: "Type a question for your coach." });
-    const history = Array.isArray(req.body?.history) ? req.body.history.filter((h2) => (h2?.role === "user" || h2?.role === "coach") && typeof h2?.text === "string").slice(-6).map((h2) => ({ role: h2.role, text: h2.text.slice(0, 1e3) })) : [];
     try {
-      res.json(await askCoach(req.user.id, message, history));
+      res.json(await askCoach(req.user.id, message));
     } catch (err) {
       if (!(err instanceof CoachError)) console.error("Coach ask error:", err);
       res.status(err instanceof CoachError ? err.status : 500).json({ message: err instanceof CoachError ? err.message : "The coach couldn't answer. Please try again." });
     }
+  });
+  app2.delete("/api/coach/conversation", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    await clearConversation(req.user.id);
+    res.sendStatus(204);
+  });
+  app2.post("/api/coach/resolve", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const { key, status, entry } = req.body ?? {};
+    if (typeof key !== "string" || !key || key.length > 120 || status !== "approved" && status !== "dismissed") {
+      return res.status(400).json({ message: "Invalid suggestion" });
+    }
+    let clean;
+    if (entry && typeof entry.label === "string") {
+      const undo = entry.undo && typeof entry.undo === "object" && JSON.stringify(entry.undo).length <= 2e4 ? entry.undo : void 0;
+      clean = { label: entry.label.slice(0, 200), detail: typeof entry.detail === "string" ? entry.detail.slice(0, 300) : void 0, undo };
+    }
+    res.json(await resolveSuggestion(req.user.id, key, status, clean));
+  });
+  app2.post("/api/coach/history/:id/undone", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    res.json(await markUndone(req.user.id, String(req.params.id).slice(0, 40)));
+  });
+  app2.get("/api/coach/progress", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const since = typeof req.query.since === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.since) ? req.query.since : new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10);
+    res.json(await weekProgress(req.user.id, since));
   });
   app2.get("/api/goals/ai-plan", async (req, res) => {
     if (!requireAuth(req, res)) return;
@@ -257526,7 +257739,7 @@ function registerRoutes(app2) {
         storage.getNutritionAdherence(userId, 14)
       ]);
       const activeGoals = goals2.filter((g2) => g2.isActive);
-      const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+      const today2 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
       let trendText = "Insufficient data for trend.";
       if (measurements.length >= 2) {
         const newest = measurements[0];
@@ -257553,7 +257766,7 @@ function registerRoutes(app2) {
         (p3) => `  ${p3.startDate} to ${p3.endDate} (target: ${Math.round(p3.calories)} kcal): logged ${p3.daysLogged} days, hit target (\xB110%) ${p3.daysHit}/${p3.daysLogged} days, avg intake ${p3.avgCalories} kcal, ${p3.avgProtein}g P / ${p3.avgCarbs}g C / ${p3.avgFat}g F`
       ).join("\n") : "No adherence data available.";
       const hasWeightGoal = activeGoals.some((g2) => g2.type === "weight_loss" || g2.type === "weight_gain");
-      const checkinPrompt = `You are a fitness coach giving a brief weekly check-in. Today is ${today}.
+      const checkinPrompt = `You are a fitness coach giving a brief weekly check-in. Today is ${today2}.
 
 ACTIVE GOALS:
 ${goalsText}
@@ -258636,11 +258849,11 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       if (req.body?.completedAt && w2.templateId != null) {
         const routine = await storage.getActiveRoutine(userId);
         if (routine) {
-          const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+          const today2 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
           const state = { days: routine.days, currentIndex: routine.currentIndex, lastCheckedDate: routine.lastCheckedDate };
-          const rolled = rollForward(state, today);
+          const rolled = rollForward(state, today2);
           if (rolled.days[rolled.currentIndex]?.templateId === w2.templateId) {
-            const advanced = completeCurrentDay(rolled, today);
+            const advanced = completeCurrentDay(rolled, today2);
             await storage.updateActiveRoutineState(routine.id, advanced.currentIndex, advanced.lastCheckedDate);
           } else if (rolled.currentIndex !== state.currentIndex || rolled.lastCheckedDate !== state.lastCheckedDate) {
             await storage.updateActiveRoutineState(routine.id, rolled.currentIndex, rolled.lastCheckedDate);
@@ -259245,8 +259458,8 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
         }
         day.templateId = template.id;
       }
-      const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-      const routine = await storage.setActiveRoutine(userId, days, today);
+      const today2 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+      const routine = await storage.setActiveRoutine(userId, days, today2);
       res.json(routine);
     } catch (err) {
       console.error("Apply routine error:", err);
@@ -259258,9 +259471,9 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const userId = req.user.id;
     const routine = await storage.getActiveRoutine(userId);
     if (!routine) return res.json(null);
-    const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+    const today2 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
     const state = { days: routine.days, currentIndex: routine.currentIndex, lastCheckedDate: routine.lastCheckedDate };
-    const rolled = rollForward(state, today);
+    const rolled = rollForward(state, today2);
     if (rolled.currentIndex !== state.currentIndex || rolled.lastCheckedDate !== state.lastCheckedDate) {
       await storage.updateActiveRoutineState(routine.id, rolled.currentIndex, rolled.lastCheckedDate);
     }

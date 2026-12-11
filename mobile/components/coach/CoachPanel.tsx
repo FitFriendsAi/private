@@ -1,14 +1,16 @@
 /**
  * The AI coach on the Goals & coach page.
  *  1. Coach card: status, a one-line headline, this week's three actions, one "Check in" button.
- *  2. Four rows that open in place: Nutrition targets, Training plan, Suggested changes, Goal outlook.
- *  3. Ask your coach: a question box; any change the coach proposes waits for Approve.
+ *     Trackable actions show progress for the week; "What changed" lists moves since the last check-in.
+ *  2. Rows that open in place: Nutrition targets, Training plan, Suggested changes, Goal outlook, Change history.
+ *  3. Ask your coach: a saved conversation; any change the coach proposes waits for Approve.
+ *  Approvals and dismissals are remembered on the server; approved changes can be undone from Change history.
  */
 import { useEffect, useState } from "react";
 import { View, Text, Pressable, TextInput, Modal, ActivityIndicator, Alert, Platform } from "react-native";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Sparkles, ChevronDown, ChevronRight, Utensils, Calendar, ListChecks, Target, Send, X, SlidersHorizontal,
+  Sparkles, ChevronDown, ChevronRight, Utensils, Calendar, ListChecks, Target, Send, X, SlidersHorizontal, Check, History,
 } from "lucide-react-native";
 import { apiRequest } from "@/lib/api";
 import { gramsToLbs } from "@/lib/utils";
@@ -31,8 +33,19 @@ type AdjustOption = {
   type: "extend_deadline" | "adjust_nutrition"; label: string; description: string;
   goalId?: number; newDeadline?: string; newCalories?: number; newProteinG?: number; newCarbsG?: number; newFatG?: number;
 };
+type Action = string | { text: string; metric: "workouts" | "protein_days" | "calorie_days" | "food_log_days" | "weigh_ins" | "water_days" | "none"; target: number };
+type Undo =
+  | { kind: "targets"; calories: number; proteinG: number; carbsG: number; fatG: number }
+  | { kind: "deadline"; goalId: number; deadline: string | null }
+  | { kind: "weight"; templateExerciseId: number; weightGrams: number | null }
+  | { kind: "routine"; templateId: number; exercises: { name: string; sets: number; reps: string }[] };
+type HistoryEntry = { id: string; at: string; label: string; detail?: string; undo?: Undo; undone?: boolean };
 type Plan = {
-  coach?: { status: "on_track" | "behind" | "ahead" | "getting_started"; headline: string; actions: string[] };
+  coach?: { status: "on_track" | "behind" | "ahead" | "getting_started"; headline: string; actions: Action[] };
+  changesSinceLast?: string[];
+  conversation?: Turn[];
+  history?: HistoryEntry[];
+  resolved?: Record<string, "approved" | "dismissed">;
   summary?: string; priorityActions?: string[]; checkedInAt?: string; preferences?: Prefs;
   nutrition?: { calories: number; proteinG: number; carbsG: number; fatG: number; reasoning: string; tips: string[] };
   hydration?: { dailyOz: number; reasoning: string; tips: string[] };
@@ -46,12 +59,13 @@ type Proposal = {
   calories?: number; proteinG?: number; carbsG?: number; fatG?: number;
   goalId?: number; newDeadline?: string;
   templateId?: number; templateName?: string; exercises?: { name: string; sets: number; reps: string; muscle?: string; action: string }[];
+  before?: { name: string; sets: number; reps: string }[];
 };
 type AdaptiveProposal = {
   templateExerciseId: number; templateName: string; exerciseName: string;
   field: "targetWeightGrams"; currentValue: number | null; proposedValue: number; reason: string;
 };
-type Turn = { role: "user" | "coach"; text: string; proposals?: Proposal[] };
+type Turn = { id: string; role: "user" | "coach"; text: string; at?: string; proposals?: Proposal[] };
 
 const STATUS = {
   on_track: "On track", ahead: "Ahead of plan", behind: "Behind plan", getting_started: "Getting started",
@@ -140,23 +154,34 @@ function SuggestionCard({ title, detail, reason, onApprove, onDismiss, busy, chi
   );
 }
 
+const pick = (t: Targets): Targets => ({ calories: t.calories, proteinG: t.proteinG, carbsG: t.carbsG, fatG: t.fatG });
 const macros = (t: Partial<Targets>) => `${kcal(t.calories ?? 0)} kcal · ${Math.round(t.proteinG ?? 0)}P / ${Math.round(t.carbsG ?? 0)}C / ${Math.round(t.fatG ?? 0)}F`;
 
 // ── Panel ────────────────────────────────────────────────────────────────────
+const localDate = (iso: string) => new Date(iso).toLocaleDateString("en-CA");
+const actionText = (a: Action) => typeof a === "string" ? a : a.text;
+
 export function CoachPanel({ goals, targets }: { goals: any[]; targets: Targets | undefined }) {
   const qc = useQueryClient();
-  const { data: plan } = useQuery<Plan | null>({ queryKey: ["/api/goals/ai-plan"], queryFn: () => apiRequest("GET", "/api/goals/ai-plan") });
+  const PLAN_KEY = ["/api/goals/ai-plan"];
+  const { data: plan } = useQuery<Plan | null>({ queryKey: PLAN_KEY, queryFn: () => apiRequest("GET", "/api/goals/ai-plan") });
   const { data: activeRoutine } = useQuery<any | null>({ queryKey: ["/api/routine/active"], queryFn: () => apiRequest("GET", "/api/routine/active") });
   const { data: adaptive } = useQuery<{ proposals: AdaptiveProposal[]; notes: string[] }>({
     queryKey: ["/api/routine/adapt-proposals"],
     queryFn: () => apiRequest("GET", "/api/routine/adapt-proposals"),
     enabled: !!activeRoutine,
   });
+  const hasPlan = !!(plan?.coach || plan?.summary);
+  const since = plan?.checkedInAt ? localDate(plan.checkedInAt) : null;
+  const { data: progress } = useQuery<{ counts: Record<string, number> }>({
+    queryKey: ["/api/coach/progress", since],
+    queryFn: () => apiRequest("GET", `/api/coach/progress?since=${since}`),
+    enabled: !!since,
+  });
 
-  const [open, setOpen] = useState<"nutrition" | "training" | "changes" | "outlook" | null>(null);
+  const patchPlan = (f: (p: Plan) => Plan) => qc.setQueryData<Plan | null>(PLAN_KEY, p => f(p ?? {}));
+  const [open, setOpen] = useState<"nutrition" | "training" | "changes" | "outlook" | "history" | null>(null);
   const toggle = (k: NonNullable<typeof open>) => setOpen(open === k ? null : k);
-  const [dismissed, setDismissed] = useState<Set<string>>(new Set());
-  const dismiss = (key: string) => setDismissed(prev => new Set(prev).add(key));
   const [error, setError] = useState<string | null>(null);
 
   // ── Preferences ──
@@ -164,38 +189,81 @@ export function CoachPanel({ goals, targets }: { goals: any[]; targets: Targets 
   const [prefs, setPrefs] = useState<Prefs>({ experience: "beginner", duration: 45, equipment: "full_gym", limitations: "" });
   useEffect(() => { if (plan?.preferences) setPrefs(p => ({ ...p, ...plan.preferences, limitations: plan.preferences?.limitations ?? "" })); }, [plan?.preferences]);
 
-  // ── Mutations ──
+  // ── Check-in ──
   const checkIn = useMutation({
     mutationFn: (p: Prefs | null) => apiRequest<Plan>("POST", "/api/coach/check-in", p ? { preferences: { ...p, limitations: p.limitations?.trim() || undefined } } : {}, 180_000),
     onSuccess: (data) => {
-      qc.setQueryData(["/api/goals/ai-plan"], data);
-      setShowPrefs(false); setError(null); setDismissed(new Set());
+      qc.setQueryData(PLAN_KEY, data);
+      qc.invalidateQueries({ queryKey: ["/api/coach/progress"] });
+      setShowPrefs(false); setError(null);
     },
     onError: (e: any) => { setShowPrefs(false); setError(e?.message ?? "The check-in didn't finish. Please try again."); },
   });
   const startCheckIn = () => (plan?.preferences ? checkIn.mutate(null) : setShowPrefs(true));
 
-  const setTargets = useMutation({
-    mutationFn: (t: Targets) => apiRequest("PATCH", "/api/targets", t, 30_000),
-    onSuccess: (data: any) => { if (data) qc.setQueryData(["/api/targets"], data); qc.invalidateQueries({ queryKey: ["/api/targets"] }); },
-    onError: (e: any) => Alert.alert("Couldn't update targets", e?.message ?? "Please try again."),
+  // ── Approve / dismiss (remembered on the server, with undo for approvals) ──
+  const resolved = plan?.resolved ?? {};
+  const isOpen = (key: string) => !resolved[key];
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const refreshAfterChange = () => {
+    for (const k of ["/api/targets", "/api/goals", "/api/templates", "/api/routine/adapt-proposals", "/api/coach/progress"]) qc.invalidateQueries({ queryKey: [k] });
+  };
+  const resolve = async (key: string, status: "approved" | "dismissed", entry?: { label: string; detail?: string; undo?: Undo }) => {
+    patchPlan(p => ({ ...p, resolved: { ...(p.resolved ?? {}), [key]: status } }));
+    try {
+      const r = await apiRequest<{ resolved: Record<string, "approved" | "dismissed">; history: HistoryEntry[] }>("POST", "/api/coach/resolve", { key, status, entry });
+      patchPlan(p => ({ ...p, resolved: r.resolved, history: r.history }));
+    } catch { /* the change itself already happened; only the bookkeeping failed */ }
+  };
+  const approve = async (key: string, apply: () => Promise<unknown>, entry: { label: string; detail?: string; undo?: Undo }) => {
+    setBusyKey(key);
+    try {
+      await apply();
+      await resolve(key, "approved", entry);
+      refreshAfterChange();
+    } catch (e: any) {
+      Alert.alert("Couldn't make that change", e?.message ?? "Please try again.");
+    } finally { setBusyKey(null); }
+  };
+
+  // The change each kind of suggestion makes, and how to put it back
+  const targetsChange = (t: Targets, why: string) => ({
+    apply: () => apiRequest("PATCH", "/api/targets", { ...t, __source: "coach", __reason: (why ?? "").slice(0, 200) }, 30_000),
+    entry: { label: `Nutrition targets: ${macros(t)}`, detail: targets ? `Was ${macros(targets)}` : undefined, undo: targets ? { kind: "targets" as const, ...pick(targets) } : undefined },
   });
-  const setDeadline = useMutation({
-    mutationFn: ({ goalId, deadline }: { goalId: number; deadline: string }) => apiRequest("PATCH", `/api/goals/${goalId}`, { deadline }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["/api/goals"] }); qc.invalidateQueries({ queryKey: ["/api/targets"] }); },
-    onError: (e: any) => Alert.alert("Couldn't change the deadline", e?.message ?? "Please try again."),
+  const deadlineChange = (goalId: number, deadline: string) => {
+    const goal = goals.find(g => g.id === goalId);
+    return {
+      apply: () => apiRequest("PATCH", `/api/goals/${goalId}`, { deadline }),
+      entry: { label: `${goal?.label ?? "Goal"}: deadline ${fmtDate(deadline)}`, detail: goal?.deadline ? `Was ${fmtDate(goal.deadline)}` : "Had no deadline", undo: { kind: "deadline" as const, goalId, deadline: goal?.deadline ?? null } },
+    };
+  };
+  const routineChange = (p: Proposal) => ({
+    apply: () => apiRequest("POST", "/api/routines/apply-adjustment", { templateId: p.templateId, exercises: p.exercises }, 30_000),
+    entry: { label: `${p.templateName ?? "Routine"}: ${p.title}`, undo: p.before?.length ? { kind: "routine" as const, templateId: p.templateId!, exercises: p.before } : undefined },
   });
-  const applyRoutine = useMutation({
-    mutationFn: ({ templateId, exercises }: { templateId: number; exercises: any[] }) =>
-      apiRequest("POST", "/api/routines/apply-adjustment", { templateId, exercises }, 30_000),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["/api/templates"] }),
-    onError: (e: any) => Alert.alert("Couldn't update the routine", e?.message ?? "Please try again."),
+  const weightChange = (p: AdaptiveProposal) => ({
+    apply: () => apiRequest("PATCH", `/api/template-exercises/${p.templateExerciseId}`, { [p.field]: p.proposedValue }),
+    entry: { label: `${p.exerciseName}: ${gramsToLbs(p.proposedValue)} lbs`, detail: p.currentValue != null ? `Was ${gramsToLbs(p.currentValue)} lbs` : undefined, undo: { kind: "weight" as const, templateExerciseId: p.templateExerciseId, weightGrams: p.currentValue } },
   });
-  const approveWeight = useMutation({
-    mutationFn: (p: AdaptiveProposal) => apiRequest("PATCH", `/api/template-exercises/${p.templateExerciseId}`, { [p.field]: p.proposedValue }),
-    onSuccess: (_d, p) => { dismiss(`w${p.templateExerciseId}`); qc.invalidateQueries({ queryKey: ["/api/templates"] }); },
-    onError: (e: any) => Alert.alert("Couldn't apply the change", e?.message ?? "Please try again."),
-  });
+
+  const undo = async (h: HistoryEntry) => {
+    const u = h.undo; if (!u) return;
+    setBusyKey(`undo${h.id}`);
+    try {
+      if (u.kind === "targets") await apiRequest("PATCH", "/api/targets", { calories: u.calories, proteinG: u.proteinG, carbsG: u.carbsG, fatG: u.fatG, __source: "coach", __reason: "Undid a coach change" }, 30_000);
+      else if (u.kind === "deadline") await apiRequest("PATCH", `/api/goals/${u.goalId}`, { deadline: u.deadline });
+      else if (u.kind === "weight") await apiRequest("PATCH", `/api/template-exercises/${u.templateExerciseId}`, { targetWeightGrams: u.weightGrams });
+      else if (u.kind === "routine") await apiRequest("POST", "/api/routines/apply-adjustment", { templateId: u.templateId, exercises: u.exercises.map(e => ({ ...e, action: "keep" })) }, 30_000);
+      const r = await apiRequest<{ history: HistoryEntry[] }>("POST", `/api/coach/history/${h.id}/undone`);
+      patchPlan(p => ({ ...p, history: r.history }));
+      refreshAfterChange();
+    } catch (e: any) {
+      Alert.alert("Couldn't undo", e?.message ?? "Please try again.");
+    } finally { setBusyKey(null); }
+  };
+
+  // ── Follow the plan as a routine ──
   const followPlan = useMutation({
     mutationFn: () => apiRequest("POST", "/api/routine/apply"),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["/api/routine/active"] }),
@@ -209,50 +277,59 @@ export function CoachPanel({ goals, targets }: { goals: any[]; targets: Targets 
   // ── Manual target editing ──
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState({ calories: "", proteinG: "", carbsG: "", fatG: "" });
+  const [savingTargets, setSavingTargets] = useState(false);
   const startEdit = () => {
     setDraft({ calories: String(Math.round(targets?.calories ?? 2000)), proteinG: String(Math.round(targets?.proteinG ?? 150)), carbsG: String(Math.round(targets?.carbsG ?? 200)), fatG: String(Math.round(targets?.fatG ?? 65)) });
     setEditing(true);
   };
-  const saveEdit = () => {
+  const saveEdit = async () => {
     const t = { calories: parseInt(draft.calories), proteinG: parseInt(draft.proteinG), carbsG: parseInt(draft.carbsG), fatG: parseInt(draft.fatG) };
     if (Object.values(t).some(isNaN) || t.calories <= 0) return Alert.alert("Check the numbers", "Enter a number for each target.");
-    setTargets.mutate(t, { onSuccess: () => setEditing(false) });
+    setSavingTargets(true);
+    try {
+      await apiRequest("PATCH", "/api/targets", t, 30_000);
+      qc.invalidateQueries({ queryKey: ["/api/targets"] });
+      setEditing(false);
+    } catch (e: any) { Alert.alert("Couldn't update targets", e?.message ?? "Please try again."); }
+    finally { setSavingTargets(false); }
   };
 
-  // ── Ask your coach ──
+  // ── Ask your coach (the conversation is saved with the plan) ──
+  const conversation = plan?.conversation ?? [];
   const [question, setQuestion] = useState("");
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const [pendingQ, setPendingQ] = useState<string | null>(null);
+  const [askError, setAskError] = useState<string | null>(null);
   const ask = useMutation({
-    mutationFn: (message: string) => apiRequest<{ reply: string; proposals: Proposal[] }>(
-      "POST", "/api/coach/ask", { message, history: turns.map(t => ({ role: t.role, text: t.text })) }, 120_000),
-    onMutate: (message) => { setTurns(t => [...t, { role: "user", text: message }]); setQuestion(""); },
-    onSuccess: (data) => setTurns(t => [...t, { role: "coach", text: data.reply, proposals: data.proposals }]),
-    onError: (e: any) => setTurns(t => [...t, { role: "coach", text: e?.message ?? "The coach couldn't answer. Please try again." }]),
+    mutationFn: (message: string) => apiRequest<{ conversation: Turn[] }>("POST", "/api/coach/ask", { message }, 120_000),
+    onMutate: (message) => { setPendingQ(message); setQuestion(""); setAskError(null); },
+    onSuccess: (data) => patchPlan(p => ({ ...p, conversation: data.conversation })),
+    onError: (e: any, message) => { setAskError(e?.message ?? "The coach couldn't answer. Please try again."); setQuestion(message); },
+    onSettled: () => setPendingQ(null),
   });
   const send = () => { const q = question.trim(); if (q && !ask.isPending) ask.mutate(q); };
-
-  const approveProposal = (p: Proposal, key: string) => {
-    const done = { onSuccess: () => dismiss(key) };
-    if (p.kind === "nutrition") setTargets.mutate({ calories: p.calories!, proteinG: p.proteinG!, carbsG: p.carbsG!, fatG: p.fatG! }, done);
-    else if (p.kind === "deadline") setDeadline.mutate({ goalId: p.goalId!, deadline: p.newDeadline! }, done);
-    else applyRoutine.mutate({ templateId: p.templateId!, exercises: p.exercises! }, done);
+  const clearChat = async () => {
+    try { await apiRequest("DELETE", "/api/coach/conversation"); patchPlan(p => ({ ...p, conversation: [] })); }
+    catch (e: any) { Alert.alert("Couldn't clear the conversation", e?.message ?? "Please try again."); }
   };
 
   // ── Derived ──
   const status = plan?.coach?.status;
   const headline = plan?.coach?.headline ?? plan?.summary;
-  const actions = (plan?.coach?.actions ?? plan?.priorityActions ?? []).slice(0, 3);
-  const due = !!plan && daysSince(plan.checkedInAt) >= 7;
+  const actions: Action[] = (plan?.coach?.actions ?? plan?.priorityActions ?? []).slice(0, 3);
+  const weekOver = !!plan?.checkedInAt && daysSince(plan.checkedInAt) >= 7;
+  const changesSinceLast = plan?.changesSinceLast ?? [];
 
-  // Suggested changes from the check-in (plus weight bumps from the routine you follow)
+  const stamp = plan?.checkedInAt ?? "earlier";
   const planTargets = plan?.nutrition;
-  const targetsDiffer = !!planTargets && !!targets && Math.abs(planTargets.calories - targets.calories) >= 50;
-  const options = (plan?.progressAdjustment?.needed ? plan.progressAdjustment.options : []).filter(o =>
-    o.type === "extend_deadline" ? goals.some(g => g.id === o.goalId && g.isActive && g.deadline !== o.newDeadline) : true);
-  const weightBumps = (adaptive?.proposals ?? []).filter(p => !dismissed.has(`w${p.templateExerciseId}`));
-  const showTargets = targetsDiffer && !dismissed.has("plan-targets") && !options.some(o => o.type === "adjust_nutrition");
-  const visibleOptions = options.filter((_, i) => !dismissed.has(`opt${i}`));
-  const changeCount = (showTargets ? 1 : 0) + visibleOptions.length + weightBumps.length;
+  const options = (plan?.progressAdjustment?.needed ? plan.progressAdjustment.options : [])
+    .map((o, i) => ({ o, key: `opt${i}@${stamp}` }))
+    .filter(({ o, key }) => isOpen(key) && (o.type === "extend_deadline" ? goals.some(g => g.id === o.goalId && g.isActive && g.deadline !== o.newDeadline) : true));
+  const targetsKey = `targets@${stamp}`;
+  const showTargets = !!planTargets && !!targets && Math.abs(planTargets.calories - targets.calories) >= 50
+    && isOpen(targetsKey) && !options.some(({ o }) => o.type === "adjust_nutrition");
+  const weightBumps = (adaptive?.proposals ?? []).map(p => ({ p, key: `w${p.templateExerciseId}:${p.proposedValue}` })).filter(({ key }) => isOpen(key));
+  const changeCount = (showTargets ? 1 : 0) + options.length + weightBumps.length;
+  const history = plan?.history ?? [];
 
   const outlook = plan?.goalFeasibility ?? [];
   const onTrack = outlook.filter(f => f.status === "on_track" || f.status === "achievable").length;
@@ -271,21 +348,48 @@ export function CoachPanel({ goals, targets }: { goals: any[]; targets: Targets 
           ) : null}
         </View>
 
-        {plan && headline ? (
+        {hasPlan && headline ? (
           <>
             <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 18, color: C.text, lineHeight: 25, marginTop: 12 }}>{headline}</Text>
+
+            {changesSinceLast.length > 0 && (
+              <View style={{ marginTop: 12, backgroundColor: inkA(0.05), borderRadius: 12, padding: 12 }}>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: C.muted, letterSpacing: 0.6, marginBottom: 6 }}>WHAT CHANGED</Text>
+                {changesSinceLast.map((c, i) => (
+                  <Text key={i} style={{ fontFamily: "Sora", fontSize: 12, color: C.text, lineHeight: 18 }}>{c}</Text>
+                ))}
+              </View>
+            )}
+
             {actions.length > 0 && (
               <>
-                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: C.muted, letterSpacing: 0.6, marginTop: 16, marginBottom: 8 }}>THIS WEEK</Text>
-                <View style={{ gap: 10 }}>
-                  {actions.map((a, i) => (
-                    <View key={i} style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
-                      <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: C.text, alignItems: "center", justifyContent: "center", marginTop: 1 }}>
-                        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: C.bg }}>{i + 1}</Text>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: C.muted, letterSpacing: 0.6, marginTop: 16, marginBottom: 8 }}>
+                  {weekOver ? "LAST WEEK" : since ? `THIS WEEK · SINCE ${fmtDate(since).toUpperCase()}` : "THIS WEEK"}
+                </Text>
+                <View style={{ gap: 12 }}>
+                  {actions.map((a, i) => {
+                    const t = typeof a === "string" || a.metric === "none" || !(a.target > 0) ? null : a;
+                    const count = t && progress ? Math.min(progress.counts[t.metric] ?? 0, t.target) : 0;
+                    const done = !!t && count >= t.target;
+                    return (
+                      <View key={i} style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
+                        <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: C.text, alignItems: "center", justifyContent: "center", marginTop: 1 }}>
+                          {done ? <Check size={13} color={C.bg} strokeWidth={3} /> : <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: C.bg }}>{i + 1}</Text>}
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontFamily: "Sora", fontSize: 14, color: done ? C.muted : C.text, lineHeight: 20 }}>{actionText(a)}</Text>
+                          {t && progress ? (
+                            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6 }}>
+                              <View style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: inkA(0.08), overflow: "hidden" }}>
+                                <View style={{ width: `${(count / t.target) * 100}%`, height: "100%", backgroundColor: C.text }} />
+                              </View>
+                              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: C.muted }}>{done ? "Done" : `${count} of ${t.target}`}</Text>
+                            </View>
+                          ) : null}
+                        </View>
                       </View>
-                      <Text style={{ flex: 1, fontFamily: "Sora", fontSize: 14, color: C.text, lineHeight: 20 }}>{a}</Text>
-                    </View>
-                  ))}
+                    );
+                  })}
                 </View>
               </>
             )}
@@ -298,25 +402,18 @@ export function CoachPanel({ goals, targets }: { goals: any[]; targets: Targets 
 
         {error ? <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.danger, marginTop: 12 }}>{error}</Text> : null}
 
-        <Pressable
-          onPress={startCheckIn}
-          disabled={checkIn.isPending}
-          style={({ pressed }) => ({
-            marginTop: 18, borderRadius: 14, paddingVertical: 14, backgroundColor: C.text,
-            flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
-            opacity: pressed || checkIn.isPending ? 0.7 : 1,
-          })}
-        >
+        <Pressable onPress={startCheckIn} disabled={checkIn.isPending}
+          style={({ pressed }) => ({ marginTop: 18, borderRadius: 14, paddingVertical: 14, backgroundColor: C.text, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, opacity: pressed || checkIn.isPending ? 0.7 : 1 })}>
           {checkIn.isPending ? <ActivityIndicator size="small" color={C.bg} /> : null}
           <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.bg }}>
-            {checkIn.isPending ? "Checking in… this can take a minute" : !plan ? "Start with your coach" : due ? "Weekly check-in due" : "Check in with coach"}
+            {checkIn.isPending ? "Checking in… this can take a minute" : !hasPlan ? "Start with your coach" : weekOver || !plan?.checkedInAt ? "Weekly check-in due" : "Check in with coach"}
           </Text>
         </Pressable>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 10 }}>
           <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted }}>
-            {plan?.checkedInAt ? `Last check-in ${fmtDate(plan.checkedInAt)}` : plan ? "Plan from an earlier version" : "Takes about a minute"}
+            {plan?.checkedInAt ? `Last check-in ${fmtDate(plan.checkedInAt)}` : hasPlan ? "Plan from an earlier version" : "Takes about a minute"}
           </Text>
-          {plan ? (
+          {hasPlan ? (
             <Pressable onPress={() => setShowPrefs(true)} hitSlop={8} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 5, opacity: pressed ? 0.5 : 1 })}>
               <SlidersHorizontal size={12} color={C.muted} />
               <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: C.muted }}>Preferences</Text>
@@ -340,7 +437,7 @@ export function CoachPanel({ goals, targets }: { goals: any[]; targets: Targets 
                 </View>
               ))}
               <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
-                <Button label="Save" onPress={saveEdit} busy={setTargets.isPending} />
+                <Button label="Save" onPress={saveEdit} busy={savingTargets} />
                 <Button label="Cancel" kind="secondary" onPress={() => setEditing(false)} />
               </View>
             </View>
@@ -383,9 +480,7 @@ export function CoachPanel({ goals, targets }: { goals: any[]; targets: Targets 
             </View>
           ) : null}
           {activeRoutine ? (
-            <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted, marginTop: 8, textAlign: "center" }}>
-              Missed days roll forward. The Train tab shows what's next.
-            </Text>
+            <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted, marginTop: 8, textAlign: "center" }}>Missed days roll forward. The Train tab shows what's next.</Text>
           ) : null}
         </Row>
 
@@ -394,36 +489,42 @@ export function CoachPanel({ goals, targets }: { goals: any[]; targets: Targets 
           {changeCount === 0 ? (
             <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted }}>Nothing to review right now. New suggestions appear after each check-in.</Text>
           ) : null}
-          {plan?.progressAdjustment?.needed && plan.progressAdjustment.observation && visibleOptions.length ? (
+          {plan?.progressAdjustment?.observation && options.length ? (
             <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.text, lineHeight: 18 }}>{plan.progressAdjustment.observation}</Text>
           ) : null}
-          {options.map((o, i) => dismissed.has(`opt${i}`) ? null : (
-            <SuggestionCard key={`opt${i}`} title={o.label} reason={o.description}
-              detail={o.type === "extend_deadline" && o.newDeadline ? `New deadline: ${fmtDate(o.newDeadline)}` : o.type === "adjust_nutrition" ? macros({ calories: o.newCalories, proteinG: o.newProteinG, carbsG: o.newCarbsG, fatG: o.newFatG }) : undefined}
-              busy={o.type === "extend_deadline" ? setDeadline.isPending : setTargets.isPending}
-              onDismiss={() => dismiss(`opt${i}`)}
-              onApprove={() => o.type === "extend_deadline"
-                ? setDeadline.mutate({ goalId: o.goalId!, deadline: o.newDeadline! }, { onSuccess: () => dismiss(`opt${i}`) })
-                : setTargets.mutate({ calories: o.newCalories!, proteinG: o.newProteinG!, carbsG: o.newCarbsG!, fatG: o.newFatG! }, { onSuccess: () => dismiss(`opt${i}`) })} />
-          ))}
-          {showTargets && planTargets ? (
-            <SuggestionCard title="Use your coach's nutrition targets" detail={macros(planTargets)} reason={planTargets.reasoning}
-              busy={setTargets.isPending} onDismiss={() => dismiss("plan-targets")}
-              onApprove={() => setTargets.mutate({ calories: planTargets.calories, proteinG: planTargets.proteinG, carbsG: planTargets.carbsG, fatG: planTargets.fatG }, { onSuccess: () => dismiss("plan-targets") })} />
-          ) : null}
-          {weightBumps.map(p => (
-            <SuggestionCard key={p.templateExerciseId} title={`${p.exerciseName}: go up to ${gramsToLbs(p.proposedValue)} lbs`}
-              detail={`${p.templateName}${p.currentValue != null ? ` · now ${gramsToLbs(p.currentValue)} lbs` : ""}`} reason={p.reason}
-              busy={approveWeight.isPending} onApprove={() => approveWeight.mutate(p)} onDismiss={() => dismiss(`w${p.templateExerciseId}`)} />
-          ))}
+          {options.map(({ o, key }) => {
+            const change = o.type === "extend_deadline"
+              ? deadlineChange(o.goalId!, o.newDeadline!)
+              : targetsChange({ calories: o.newCalories!, proteinG: o.newProteinG!, carbsG: o.newCarbsG!, fatG: o.newFatG! }, o.description);
+            return (
+              <SuggestionCard key={key} title={o.label} reason={o.description}
+                detail={o.type === "extend_deadline" && o.newDeadline ? `New deadline: ${fmtDate(o.newDeadline)}` : macros({ calories: o.newCalories, proteinG: o.newProteinG, carbsG: o.newCarbsG, fatG: o.newFatG })}
+                busy={busyKey === key} onDismiss={() => resolve(key, "dismissed")} onApprove={() => approve(key, change.apply, change.entry)} />
+            );
+          })}
+          {showTargets && planTargets ? (() => {
+            const change = targetsChange(pick(planTargets), planTargets.reasoning);
+            return (
+              <SuggestionCard title="Use your coach's nutrition targets" detail={macros(planTargets)} reason={planTargets.reasoning}
+                busy={busyKey === targetsKey} onDismiss={() => resolve(targetsKey, "dismissed")} onApprove={() => approve(targetsKey, change.apply, change.entry)} />
+            );
+          })() : null}
+          {weightBumps.map(({ p, key }) => {
+            const change = weightChange(p);
+            return (
+              <SuggestionCard key={key} title={`${p.exerciseName}: go up to ${gramsToLbs(p.proposedValue)} lbs`}
+                detail={`${p.templateName}${p.currentValue != null ? ` · now ${gramsToLbs(p.currentValue)} lbs` : ""}`} reason={p.reason}
+                busy={busyKey === key} onApprove={() => approve(key, change.apply, change.entry)} onDismiss={() => resolve(key, "dismissed")} />
+            );
+          })}
         </Row>
 
-        <Row Icon={Target} title="Goal outlook" open={open === "outlook"} onToggle={() => toggle("outlook")} last
+        <Row Icon={Target} title="Goal outlook" open={open === "outlook"} onToggle={() => toggle("outlook")}
           summary={outlook.length ? `${onTrack} of ${outlook.length} goal${outlook.length === 1 ? "" : "s"} on track` : goals.some(g => g.isActive) ? "Check in to see your outlook" : "No active goals"}>
           {outlook.length === 0 ? (
             <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted }}>Add a goal with a deadline and check in to see whether you're on pace.</Text>
-          ) : outlook.map(f => (
-            <View key={f.goalId} style={{ paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.line }}>
+          ) : outlook.map((f, i) => (
+            <View key={f.goalId} style={{ paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <Text style={{ flex: 1, fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text }}>{f.goalLabel}</Text>
                 <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: f.status === "not_achievable" ? C.danger : C.text }}>{OUTLOOK[f.status] ?? f.status}</Text>
@@ -437,33 +538,66 @@ export function CoachPanel({ goals, targets }: { goals: any[]; targets: Targets 
             </View>
           ))}
         </Row>
+
+        <Row Icon={History} title="Change history" open={open === "history"} onToggle={() => toggle("history")} last
+          summary={history.length ? `${history.length} approved change${history.length === 1 ? "" : "s"}` : "Changes you approve appear here"}>
+          {history.length === 0 ? (
+            <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted }}>When you approve a suggestion, it's listed here so you can undo it.</Text>
+          ) : history.map((h, i) => (
+            <View key={h.id} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: h.undone ? C.muted : C.text, textDecorationLine: h.undone ? "line-through" : "none" }}>{h.label}</Text>
+                <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted, marginTop: 2 }}>{fmtDate(h.at)}{h.detail ? ` · ${h.detail}` : ""}{h.undone ? " · Undone" : ""}</Text>
+              </View>
+              {h.undo && !h.undone ? (
+                <Pressable onPress={() => undo(h)} disabled={!!busyKey}
+                  style={({ pressed }) => ({ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, backgroundColor: inkA(0.07), opacity: pressed || busyKey ? 0.6 : 1 })}>
+                  {busyKey === `undo${h.id}` ? <ActivityIndicator size="small" color={C.text} /> : <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.text }}>Undo</Text>}
+                </Pressable>
+              ) : null}
+            </View>
+          ))}
+        </Row>
       </View>
 
       {/* ── 3. Ask your coach ── */}
       <View style={{ backgroundColor: C.card, borderRadius: 24, padding: 16, marginBottom: 24 }}>
-        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text, marginBottom: turns.length ? 12 : 4 }}>Ask your coach</Text>
-        {turns.length === 0 ? (
+        <View style={{ flexDirection: "row", alignItems: "center", marginBottom: conversation.length || pendingQ ? 12 : 4 }}>
+          <Text style={{ flex: 1, fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text }}>Ask your coach</Text>
+          {conversation.length ? (
+            <Pressable onPress={clearChat} hitSlop={8} style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.muted }}>Clear</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        {conversation.length === 0 && !pendingQ ? (
           <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted, marginBottom: 12, lineHeight: 17 }}>
             For example: "Make my workouts 30 minutes", "My shoulder hurts on bench" or "Am I eating enough protein?" Changes only happen when you approve them.
           </Text>
         ) : null}
-        {turns.map((t, i) => (
-          <View key={i} style={{ alignItems: t.role === "user" ? "flex-end" : "flex-start", marginBottom: 10 }}>
-            <View style={{
-              maxWidth: "88%", borderRadius: 16, paddingHorizontal: 12, paddingVertical: 9,
-              backgroundColor: t.role === "user" ? C.text : inkA(0.06),
-            }}>
+        {conversation.map(t => (
+          <View key={t.id} style={{ alignItems: t.role === "user" ? "flex-end" : "flex-start", marginBottom: 10 }}>
+            <View style={{ maxWidth: "88%", borderRadius: 16, paddingHorizontal: 12, paddingVertical: 9, backgroundColor: t.role === "user" ? C.text : inkA(0.06) }}>
               <Text style={{ fontFamily: "Sora", fontSize: 13, lineHeight: 19, color: t.role === "user" ? C.bg : C.text }}>{t.text}</Text>
             </View>
             {(t.proposals ?? []).map((p, j) => {
-              const key = `ask${i}-${j}`;
-              if (dismissed.has(key)) return null;
+              const key = `${t.id}:${j}`;
+              const state = resolved[key];
+              if (state) {
+                return (
+                  <Text key={key} style={{ alignSelf: "stretch", fontFamily: "Sora", fontSize: 11, color: C.muted, marginTop: 6 }}>
+                    {state === "approved" ? "Approved" : "Dismissed"}: {p.title}
+                  </Text>
+                );
+              }
+              const change = p.kind === "nutrition" ? targetsChange({ calories: p.calories!, proteinG: p.proteinG!, carbsG: p.carbsG!, fatG: p.fatG! }, p.reason)
+                : p.kind === "deadline" ? deadlineChange(p.goalId!, p.newDeadline!)
+                : routineChange(p);
               return (
                 <View key={key} style={{ alignSelf: "stretch" }}>
                   <SuggestionCard title={p.title} reason={p.reason}
                     detail={p.kind === "nutrition" ? macros(p) : p.kind === "deadline" && p.newDeadline ? `New deadline: ${fmtDate(p.newDeadline)}` : p.templateName ? `Routine: ${p.templateName}` : undefined}
-                    busy={setTargets.isPending || setDeadline.isPending || applyRoutine.isPending}
-                    onApprove={() => approveProposal(p, key)} onDismiss={() => dismiss(key)}>
+                    busy={busyKey === key} onApprove={() => approve(key, change.apply, change.entry)} onDismiss={() => resolve(key, "dismissed")}>
                     {p.kind === "routine" && p.exercises ? (
                       <View style={{ marginTop: 8, gap: 3 }}>
                         {p.exercises.map((e, k) => (
@@ -479,22 +613,24 @@ export function CoachPanel({ goals, targets }: { goals: any[]; targets: Targets 
             })}
           </View>
         ))}
-        {ask.isPending ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 }}>
-            <ActivityIndicator size="small" color={C.muted} />
-            <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted }}>Your coach is thinking…</Text>
-          </View>
+        {pendingQ ? (
+          <>
+            <View style={{ alignItems: "flex-end", marginBottom: 10 }}>
+              <View style={{ maxWidth: "88%", borderRadius: 16, paddingHorizontal: 12, paddingVertical: 9, backgroundColor: C.text }}>
+                <Text style={{ fontFamily: "Sora", fontSize: 13, lineHeight: 19, color: C.bg }}>{pendingQ}</Text>
+              </View>
+            </View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 }}>
+              <ActivityIndicator size="small" color={C.muted} />
+              <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted }}>Your coach is thinking…</Text>
+            </View>
+          </>
         ) : null}
+        {askError ? <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.danger, marginBottom: 10 }}>{askError}</Text> : null}
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
-          <TextInput
-            value={question}
-            onChangeText={setQuestion}
-            placeholder="Ask anything about your plan"
-            placeholderTextColor={C.muted}
-            multiline
+          <TextInput value={question} onChangeText={setQuestion} placeholder="Ask anything about your plan" placeholderTextColor={C.muted} multiline
             onKeyPress={(e: any) => { if (Platform.OS === "web" && e.nativeEvent.key === "Enter" && !e.nativeEvent.shiftKey) { e.preventDefault?.(); send(); } }}
-            style={{ flex: 1, minHeight: 42, maxHeight: 120, backgroundColor: C.bg, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, fontFamily: "Sora", fontSize: 13, color: C.text, borderWidth: 1, borderColor: C.line, outlineStyle: "none" } as any}
-          />
+            style={{ flex: 1, minHeight: 42, maxHeight: 120, backgroundColor: C.bg, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, fontFamily: "Sora", fontSize: 13, color: C.text, borderWidth: 1, borderColor: C.line, outlineStyle: "none" } as any} />
           <Pressable onPress={send} disabled={!question.trim() || ask.isPending} accessibilityLabel="Send"
             style={({ pressed }) => ({ width: 42, height: 42, borderRadius: 21, backgroundColor: C.text, alignItems: "center", justifyContent: "center", opacity: !question.trim() || ask.isPending || pressed ? 0.4 : 1 })}>
             <Send size={16} color={C.bg} />
@@ -503,7 +639,7 @@ export function CoachPanel({ goals, targets }: { goals: any[]; targets: Targets 
       </View>
 
       <PrefsModal visible={showPrefs} prefs={prefs} setPrefs={setPrefs} onClose={() => setShowPrefs(false)}
-        busy={checkIn.isPending} onSubmit={() => checkIn.mutate(prefs)} firstTime={!plan} />
+        busy={checkIn.isPending} onSubmit={() => checkIn.mutate(prefs)} firstTime={!hasPlan} />
     </View>
   );
 }

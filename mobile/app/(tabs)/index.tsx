@@ -150,6 +150,7 @@ export default function DashboardScreen() {
   const { data: water      = [] }  = useQuery<any[]>({ queryKey: ["/api/water",     today], queryFn: () => apiRequest("GET", `/api/water?date=${today}`) });
   const { data: supplements = [] } = useQuery<any[]>({ queryKey: ["/api/supplements", today], queryFn: () => apiRequest("GET", `/api/supplements?date=${today}`) });
   const { data: goals       = [] } = useQuery<any[]>({ queryKey: ["/api/goals"],    queryFn: () => apiRequest("GET", "/api/goals") });
+  const { data: coachPlan } = useQuery<any | null>({ queryKey: ["/api/goals/ai-plan"], queryFn: () => apiRequest("GET", "/api/goals/ai-plan") });
   const { data: measurements = [] }= useQuery<any[]>({ queryKey: ["/api/measurements"], queryFn: () => apiRequest("GET", "/api/measurements") });
   const { data: recentWorkouts = [] } = useQuery<any[]>({ queryKey: ["/api/workouts"], queryFn: () => apiRequest("GET", "/api/workouts?limit=35") });
   const [drafts, setDrafts] = useState(loadDrafts);
@@ -726,6 +727,36 @@ export default function DashboardScreen() {
         </View>
         <Text style={{ fontFamily: "Sora-Bold", fontSize: 34, color: C.text, letterSpacing: -1 }}>Today</Text>
         <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.muted, marginBottom: 18 }}>{dateLine}</Text>
+
+        {/* ── Weekly coach check-in reminder ── */}
+        {(() => {
+          const hasPlan = !!(coachPlan?.coach || coachPlan?.summary);
+          const days = coachPlan?.checkedInAt ? Math.floor((Date.now() - new Date(coachPlan.checkedInAt).getTime()) / 86400000) : null;
+          const due = hasPlan ? days === null || days >= 7 : !!targets;
+          if (!due) return null;
+          return (
+            <Pressable
+              onPress={() => router.navigate("/(tabs)/goals")}
+              style={({ pressed }) => ({
+                backgroundColor: C.card, borderRadius: 20, padding: 16, marginBottom: 10,
+                flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.85 : 1,
+              })}
+            >
+              <Sparkles size={18} color={C.text} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text }}>
+                  {hasPlan ? "Weekly check-in due" : "Meet your coach"}
+                </Text>
+                <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted, marginTop: 3, lineHeight: 16 }}>
+                  {hasPlan
+                    ? days === null ? "See where you stand and get this week's three actions." : `It's been ${days} days. See how your week went and get new actions.`
+                    : "Get a plan and three actions for this week."}
+                </Text>
+              </View>
+              <ChevronRight size={18} color={C.muted} />
+            </Pressable>
+          );
+        })()}
 
         {/* ── Off-track nudge ── */}
         {offTrackNudge && (

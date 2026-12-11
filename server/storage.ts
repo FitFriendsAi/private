@@ -1311,7 +1311,7 @@ export const storage = {
       .from(workoutSets)
       .innerJoin(workouts, eq(workoutSets.workoutId, workouts.id))
       .innerJoin(exercises, eq(workoutSets.exerciseId, exercises.id))
-      .where(and(eq(workouts.userId, userId), eq(workoutSets.isWarmup, false), gt(workoutSets.weightGrams, 0), gt(workoutSets.reps, 0)));
+      .where(and(eq(workouts.userId, userId), sql`coalesce(${workoutSets.isWarmup}, false) = false`, gt(workoutSets.weightGrams, 0), gt(workoutSets.reps, 0)));
     return rows.map(r => ({ ...r, date: norm(r.date) }));
   },
 
@@ -1356,6 +1356,50 @@ export const storage = {
     // Delete old, insert new (simple upsert pattern)
     await db.delete(aiCoachPlans).where(eq(aiCoachPlans.userId, userId));
     await db.insert(aiCoachPlans).values({ userId, planJson: plan });
+  },
+
+  /** Read-modify-write the stored coach plan JSON (creates an empty one if none exists). */
+  async updateAiCoachPlan(userId: number, update: (plan: any) => any): Promise<any> {
+    const [row] = await db.select().from(aiCoachPlans)
+      .where(eq(aiCoachPlans.userId, userId))
+      .orderBy(desc(aiCoachPlans.createdAt)).limit(1);
+    const next = update(row?.planJson ?? {});
+    if (row) await db.update(aiCoachPlans).set({ planJson: next }).where(eq(aiCoachPlans.id, row.id));
+    else await db.insert(aiCoachPlans).values({ userId, planJson: next });
+    return next;
+  },
+
+  /** Heaviest working-set weight per exercise the user has logged, with how many sets they've done. */
+  async getBestWeights(userId: number): Promise<{ exerciseId: number; bestGrams: number; sets: number }[]> {
+    const rows = await db
+      .select({
+        exerciseId: workoutSets.exerciseId,
+        bestGrams:  sql<number>`max(${workoutSets.weightGrams})`,
+        sets:       sql<number>`count(*)`,
+      })
+      .from(workoutSets)
+      .innerJoin(workouts, eq(workoutSets.workoutId, workouts.id))
+      .where(and(eq(workouts.userId, userId), sql`coalesce(${workoutSets.isWarmup}, false) = false`, gt(workoutSets.weightGrams, 0)))
+      .groupBy(workoutSets.exerciseId);
+    return rows.map(r => ({ exerciseId: r.exerciseId, bestGrams: Number(r.bestGrams), sets: Number(r.sets) }));
+  },
+
+  /** Calories and protein eaten per day between two dates (inclusive), days with logs only. */
+  async getDailyFoodTotals(userId: number, from: string, to: string): Promise<{ date: string; calories: number; protein: number }[]> {
+    const rows = await db
+      .select({
+        date:     foodLog.date,
+        calories: sql<number>`coalesce(sum(${foodLog.caloriesActual}), 0)`,
+        protein:  sql<number>`coalesce(sum(${foodLog.proteinActual}), 0)`,
+      })
+      .from(foodLog)
+      .where(and(eq(foodLog.userId, userId), gte(foodLog.date, from), lte(foodLog.date, to)))
+      .groupBy(foodLog.date);
+    return rows.map(r => ({
+      date: (r.date as any) instanceof Date ? (r.date as any).toISOString().slice(0, 10) : String(r.date).slice(0, 10),
+      calories: Number(r.calories),
+      protein: Number(r.protein),
+    }));
   },
 
   // ── Active Routine ─────────────────────────────────────────────────────────

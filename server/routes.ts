@@ -24,7 +24,7 @@ import {
   type InsertWorkoutSet, type Friendship,
 } from "../shared/schema.js";
 import { getStrengthStandard, computeThresholds, getLevelIndex, LEVEL_NAMES } from "../shared/strength-standards.js";
-import { runCheckIn, askCoach, CoachError } from "./services/coach.js";
+import { runCheckIn, askCoach, clearConversation, resolveSuggestion, markUndone, weekProgress, CoachError } from "./services/coach.js";
 import { z } from "zod";
 
 /**
@@ -305,7 +305,23 @@ export function registerRoutes(app: Express) {
   // ── Goals ───────────────────────────────────────────────────────────────────
   app.get("/api/goals", async (req, res) => {
     if (!requireAuth(req, res)) return;
-    res.json(await storage.getGoals((req.user as any).id));
+    const userId = (req.user as any).id;
+    const goals = await storage.getGoals(userId);
+    if (!goals.some(g => g.type === "strength" && g.exerciseId)) return res.json(goals);
+    const best = new Map((await storage.getBestWeights(userId)).map(b => [b.exerciseId, b.bestGrams]));
+    res.json(goals.map(g => g.type === "strength" && g.exerciseId ? { ...g, currentValue: best.get(g.exerciseId) ?? null } : g));
+  });
+
+  // Exercises a strength goal can track: everything the user has lifted, most-used first, with their best
+  app.get("/api/goals/strength-options", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = (req.user as any).id;
+    const [bests, exercises] = await Promise.all([storage.getBestWeights(userId), storage.getExercises(userId)]);
+    const nameOf = new Map(exercises.map(e => [e.id, e.name]));
+    res.json(bests
+      .filter(b => nameOf.has(b.exerciseId))
+      .sort((a, b) => b.sets - a.sets)
+      .map(b => ({ exerciseId: b.exerciseId, name: nameOf.get(b.exerciseId)!, bestGrams: b.bestGrams })));
   });
 
   app.post("/api/goals", async (req, res) => {
@@ -313,6 +329,13 @@ export function registerRoutes(app: Express) {
     try {
       const userId = (req.user as any).id;
       const data = insertGoalSchema.omit({ userId: true }).parse(req.body);
+      if (data.type === "strength" && data.exerciseId) {
+        const owned = (await storage.getExercises(userId)).some(e => e.id === data.exerciseId);
+        if (!owned) return res.status(400).json({ message: "Pick one of your exercises" });
+        // Progress starts from the best lift so far
+        const best = (await storage.getBestWeights(userId)).find(b => b.exerciseId === data.exerciseId);
+        data.startValue = best?.bestGrams ?? 0;
+      }
       const goal = await storage.createGoal({ ...data, userId });
       await recalculateTargets(userId);
       res.status(201).json(goal);
@@ -324,7 +347,17 @@ export function registerRoutes(app: Express) {
   app.patch("/api/goals/:id", async (req, res) => {
     if (!requireAuth(req, res)) return;
     const userId = (req.user as any).id;
-    const goal = await storage.updateGoal(Number(req.params.id), userId, req.body);
+    // Only these fields can be changed (never userId)
+    const allowed = ["label", "targetValue", "unit", "deadline", "isActive", "notes", "exerciseId", "startValue"] as const;
+    const patch: Record<string, unknown> = {};
+    for (const k of allowed) if (k in (req.body ?? {})) patch[k] = req.body[k];
+    if (patch.exerciseId != null) {
+      const owned = (await storage.getExercises(userId)).some(e => e.id === Number(patch.exerciseId));
+      if (!owned) return res.status(400).json({ message: "Pick one of your exercises" });
+      const best = (await storage.getBestWeights(userId)).find(b => b.exerciseId === Number(patch.exerciseId));
+      if (!("startValue" in patch)) patch.startValue = best?.bestGrams ?? 0;
+    }
+    const goal = await storage.updateGoal(Number(req.params.id), userId, patch as any);
     if (!goal) return res.sendStatus(404);
     await recalculateTargets(userId);
     res.json(goal);
@@ -362,17 +395,47 @@ export function registerRoutes(app: Express) {
     if (!requireAuth(req, res)) return;
     const message = typeof req.body?.message === "string" ? req.body.message.trim().slice(0, 1000) : "";
     if (!message) return res.status(400).json({ message: "Type a question for your coach." });
-    const history = Array.isArray(req.body?.history)
-      ? req.body.history
-          .filter((h: any) => (h?.role === "user" || h?.role === "coach") && typeof h?.text === "string")
-          .slice(-6).map((h: any) => ({ role: h.role, text: h.text.slice(0, 1000) }))
-      : [];
     try {
-      res.json(await askCoach((req.user as any).id, message, history));
+      res.json(await askCoach((req.user as any).id, message));
     } catch (err: any) {
       if (!(err instanceof CoachError)) console.error("Coach ask error:", err);
       res.status(err instanceof CoachError ? err.status : 500).json({ message: err instanceof CoachError ? err.message : "The coach couldn't answer. Please try again." });
     }
+  });
+
+  app.delete("/api/coach/conversation", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    await clearConversation((req.user as any).id);
+    res.sendStatus(204);
+  });
+
+  // Remember an approved or dismissed suggestion; approved ones go into the change history
+  // with what's needed to undo them (the client performs the undo through the normal endpoints).
+  app.post("/api/coach/resolve", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const { key, status, entry } = req.body ?? {};
+    if (typeof key !== "string" || !key || key.length > 120 || (status !== "approved" && status !== "dismissed")) {
+      return res.status(400).json({ message: "Invalid suggestion" });
+    }
+    let clean: { label: string; detail?: string; undo?: any } | undefined;
+    if (entry && typeof entry.label === "string") {
+      const undo = entry.undo && typeof entry.undo === "object" && JSON.stringify(entry.undo).length <= 20_000 ? entry.undo : undefined;
+      clean = { label: entry.label.slice(0, 200), detail: typeof entry.detail === "string" ? entry.detail.slice(0, 300) : undefined, undo };
+    }
+    res.json(await resolveSuggestion((req.user as any).id, key, status, clean));
+  });
+
+  app.post("/api/coach/history/:id/undone", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    res.json(await markUndone((req.user as any).id, String(req.params.id).slice(0, 40)));
+  });
+
+  // Counts for this week's coach actions; `since` is the user's local check-in date
+  app.get("/api/coach/progress", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const since = typeof req.query.since === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.since)
+      ? req.query.since : new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);
+    res.json(await weekProgress((req.user as any).id, since));
   });
 
   /**
