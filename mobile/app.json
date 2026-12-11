@@ -36,7 +36,7 @@
     "web": {
       "bundler": "metro",
       "output": "single",
-      "favicon": "./assets/icon.png",
+      "favicon": "./assets/favicon.png",
       "themeColor": "#ffffff",
       "backgroundColor": "#ffffff"
     },
