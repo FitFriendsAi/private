@@ -176,14 +176,7 @@ function DayRow({ date, today, expanded, onToggle, tasks, workouts, planned, onT
   const past = date < today, isToday = date === today;
   const d = asDate(date);
   const ink = past ? C.muted : C.text;
-  const doneCount = tasks.filter(t => t.done).length;
   const rest = planned && (planned.type === "rest" || planned.type === "active_recovery");
-
-  const summary = [
-    ...workouts.map(w => `${w.name}${w.completed ? " ✓" : ""}`),
-    planned ? (rest ? (planned.dayLabel || "Rest day") : planned.dayLabel || "Workout") : null,
-    tasks.length ? (doneCount ? `${doneCount} of ${tasks.length} done` : `${tasks.length} task${tasks.length > 1 ? "s" : ""}`) : null,
-  ].filter(Boolean).join(" · ");
 
   const submit = async () => {
     if (!draft.trim() || saving) return;
@@ -206,9 +199,6 @@ function DayRow({ date, today, expanded, onToggle, tasks, workouts, planned, onT
             </Text>
             {isToday && <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: C.text }} />}
           </View>
-          {!expanded && !!summary && (
-            <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: C.text2, marginTop: 6 }} numberOfLines={1}>{summary}</Text>
-          )}
         </Pressable>
 
         {expanded && (
