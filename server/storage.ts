@@ -1064,6 +1064,34 @@ export const storage = {
     }));
   },
 
+  /**
+   * Re-files the user's sets of one exercise under another, e.g. to undo an
+   * old Hevy import that put dumbbell bench sets on the barbell bench. Only
+   * sets inside this user's own workouts are touched. Filters narrow it to
+   * one workout, a date range, and/or untimed workouts (imports and other
+   * after-the-fact logs never get a `started_at`; live sessions always do).
+   * Returns how many sets moved.
+   */
+  async moveWorkoutSets(
+    userId: number,
+    fromExerciseId: number,
+    toExerciseId: number,
+    opts: { workoutId?: number; fromDate?: string; toDate?: string; importedOnly?: boolean } = {},
+  ): Promise<number> {
+    const conds = [eq(workouts.userId, userId)];
+    if (opts.workoutId) conds.push(eq(workouts.id, opts.workoutId));
+    if (opts.fromDate) conds.push(gte(workouts.date, opts.fromDate));
+    if (opts.toDate) conds.push(lte(workouts.date, opts.toDate));
+    if (opts.importedOnly) conds.push(isNull(workouts.startedAt));
+    const ownWorkouts = db.select({ id: workouts.id }).from(workouts).where(and(...conds));
+    const moved = await db
+      .update(workoutSets)
+      .set({ exerciseId: toExerciseId })
+      .where(and(eq(workoutSets.exerciseId, fromExerciseId), inArray(workoutSets.workoutId, ownWorkouts)))
+      .returning({ id: workoutSets.id });
+    return moved.length;
+  },
+
   /** Returns the distinct exercise IDs the user has ever logged a set for. */
   async getLoggedExerciseIds(userId: number): Promise<number[]> {
     const rows = await db

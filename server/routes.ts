@@ -34,6 +34,7 @@ import { isAudience, REPORT_REASONS, REPORT_HIDE_AT, reasonLabel } from "../shar
 import type { BadgeDef } from "../shared/badges.js";
 import { validateChallenge, summarize as summarizeChallenge, MAX_DAYS as MAX_CHALLENGE_DAYS, shiftYmd, challengeStatus, daysBetween, standings as challengeStandings, metricLabel, fmtValue as fmtChallengeValue, metricUnit as challengeMetricUnit, type ChallengeDetail, type ChallengeMember } from "../shared/challenges.js";
 import { z } from "zod";
+import { createExerciseMatcher } from "../shared/exercise-match.js";
 
 /**
  * Accepts either session auth (web) or Bearer JWT (mobile).
@@ -1725,6 +1726,52 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     res.json(history);
   });
 
+  /**
+   * POST /api/exercises/:id/move-sets — move the user's own sets of this
+   * exercise onto another one (fixes sets an earlier import filed under the
+   * wrong lift). Body: { toExerciseId, scope: "all" | "range" | "workout",
+   * fromDate?, toDate?, workoutId?, importedOnly? }.
+   */
+  const moveSetsBody = z.object({
+    toExerciseId: z.number().int().positive(),
+    scope: z.enum(["all", "range", "workout"]),
+    fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    workoutId: z.number().int().positive().optional(),
+    importedOnly: z.boolean().optional(),
+  });
+  app.post("/api/exercises/:id/move-sets", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = (req.user as any).id;
+    const fromExerciseId = Number(req.params.id);
+    const parsed = moveSetsBody.safeParse(req.body);
+    if (!Number.isInteger(fromExerciseId) || fromExerciseId <= 0 || !parsed.success) {
+      return res.status(400).json({ message: "Invalid request" });
+    }
+    const { toExerciseId, scope, fromDate, toDate, workoutId, importedOnly } = parsed.data;
+    if (toExerciseId === fromExerciseId) return res.status(400).json({ message: "Pick a different exercise." });
+    if (scope === "range" && !fromDate && !toDate) return res.status(400).json({ message: "Pick a date range." });
+    if (scope === "range" && fromDate && toDate && fromDate > toDate) return res.status(400).json({ message: "The start date is after the end date." });
+    if (scope === "workout" && !workoutId) return res.status(400).json({ message: "Pick a workout." });
+
+    // The target must be an exercise this user can see: a global one or their own.
+    const target = await storage.getExerciseById(toExerciseId);
+    if (!target || (target.userId != null && target.userId !== userId)) return res.status(404).json({ message: "Exercise not found" });
+
+    try {
+      const moved = await storage.moveWorkoutSets(userId, fromExerciseId, toExerciseId, {
+        workoutId: scope === "workout" ? workoutId : undefined,
+        fromDate: scope === "range" ? fromDate : undefined,
+        toDate: scope === "range" ? toDate : undefined,
+        importedOnly: importedOnly === true,
+      });
+      res.json({ moved, toExerciseId, toExerciseName: target.name });
+    } catch (err: any) {
+      console.error("[move-sets] failed:", err?.message ?? err);
+      res.status(500).json({ message: "Couldn't move the sets. Nothing was changed." });
+    }
+  });
+
   app.get("/api/exercises/:id/strength-standard", async (req, res) => {
     if (!requireAuth(req, res)) return;
     const userId = (req.user as any).id;
@@ -2068,37 +2115,18 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
         sessions.get(key)!.rows.push(cols);
       }
 
-      // Cache existing exercises by name (lowercase)
+      // Equipment-aware matcher over the user's visible exercises (see
+      // shared/exercise-match.ts). "Bench Press (Dumbbell)" goes to "Dumbbell
+      // Bench Press", never to the barbell lift.
       const allExercises = await storage.getExercises(userId);
-      const exerciseByName = new Map(allExercises.map(e => [e.name.toLowerCase(), e]));
+      const exerciseMatcher = createExerciseMatcher(allExercises);
 
       // Fetch existing workouts ONCE for duplicate detection
       const existingWorkouts = await storage.getWorkouts(userId, 2000);
       const existingKeys = new Set(existingWorkouts.map(w => `${w.name}|||${w.date}`));
 
-      // Exact match, then fuzzy word-overlap match against exerciseByName (mutated
-      // as new exercises are created below, so re-running this after bulk-create
-      // picks up exact matches for names created earlier in the same import).
-      function matchExercise(exName: string) {
-        let exercise = exerciseByName.get(exName.toLowerCase());
-        if (exercise) return exercise;
-        const norm = exName.toLowerCase().trim();
-        const stripped = norm.replace(/\s*\([^)]*\)\s*/g, " ").trim();
-        for (const [key, ex] of exerciseByName) {
-          const keyStripped = key.replace(/\s*\([^)]*\)\s*/g, " ").trim();
-          if (keyStripped === stripped || key === stripped || keyStripped === norm) return ex;
-        }
-        const words = new Set(stripped.split(/\s+/).filter(w => w.length > 2));
-        let bestMatch: any = undefined;
-        let bestScore = 0;
-        for (const [key, ex] of exerciseByName) {
-          const kw = new Set(key.replace(/\s*\([^)]*\)\s*/g, " ").trim().split(/\s+/).filter(w => w.length > 2));
-          let common = 0; for (const w of words) if (kw.has(w)) common++;
-          const score = Math.max(words.size, kw.size) > 0 ? common / Math.max(words.size, kw.size) : 0;
-          if (score > bestScore && score >= 0.6) { bestScore = score; bestMatch = ex; }
-        }
-        return bestMatch;
-      }
+      // Re-run after bulk-create below picks up exercises created earlier in the same import.
+      const matchExercise = (exName: string) => exerciseMatcher.match(exName);
 
       // ── Pass 1: filter to non-duplicate sessions, group each session's rows by exercise ──
       type SetRow = { setIndex: number; weightLbs: number | null; reps: number | null; setType: string };
@@ -2145,7 +2173,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
           name, primaryMuscle: "Other", secondaryMuscles: [], category: "compound",
           equipment: "other", isCustom: true, userId,
         })));
-        for (const ex of created) exerciseByName.set(ex.name.toLowerCase(), ex);
+        for (const ex of created) exerciseMatcher.add(ex);
       }
 
       // ── Pass 3: bulk-create all workouts, preserving order to map sets back to IDs ──
@@ -2163,6 +2191,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
         const workout = createdWorkouts[i];
         for (const [exName, sets] of s.exGroups) {
           const exercise = matchExercise(exName);
+          if (!exercise) throw new Error(`No exercise for "${exName}" after import setup`);
           const sortedSets = [...sets].sort((a, b) => a.setIndex - b.setIndex);
           for (const set of sortedSets) {
             setRows.push({
