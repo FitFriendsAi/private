@@ -1408,7 +1408,8 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     const days = Math.min(Math.max(parseInt(req.query.days as string) || 30, 7), 730);
     const rows: { date: string; calories: number; protein: number; carbs: number; fat: number }[] = [];
     const now = new Date();
-    for (let i = days - 1; i >= 0; i--) {
+    // i = days (one extra day): the server's clock (UTC) can be a day ahead of the user's
+    for (let i = days; i >= 0; i--) {
       const d = new Date(now);
       d.setDate(d.getDate() - i);
       const dateStr = d.toISOString().slice(0, 10);

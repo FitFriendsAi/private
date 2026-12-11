@@ -465,12 +465,17 @@ export default function DashboardScreen() {
   }, [expandAnim, contentAnim]);
 
   // Derived water history stats
-  const historyWithMl   = waterHistory.map(d => ({ ...d, cups: Math.round(mlToOz(d.totalMl) / 8) }));
-  const avgCups         = historyWithMl.length
-    ? Math.round(historyWithMl.reduce((s, d) => s + d.cups, 0) / historyWithMl.length)
+  const historyWithMl   = waterHistory.map(d => ({ ...d, cups: Math.round(mlToOz(Number(d.totalMl)) / 8) }));
+  // Stats cover only the selected period, by the phone's own date (the server may send an extra day)
+  const waterFrom       = (() => { const d = new Date(); d.setDate(d.getDate() - (waterPeriod - 1)); return d.toLocaleDateString("en-CA"); })();
+  const waterInPeriod   = historyWithMl.filter(d => d.date >= waterFrom && d.date <= today && d.cups > 0);
+  // Average leaves out today (still in progress) and days with nothing logged
+  const waterPastDays   = waterInPeriod.filter(d => d.date !== today);
+  const avgCups         = waterPastDays.length
+    ? Math.round(waterPastDays.reduce((s, d) => s + d.cups, 0) / waterPastDays.length)
     : 0;
-  const bestCups        = historyWithMl.length ? Math.max(...historyWithMl.map(d => d.cups)) : 0;
-  const goalMetDays     = historyWithMl.filter(d => d.cups >= targetCups).length;
+  const bestCups        = waterInPeriod.length ? Math.max(...waterInPeriod.map(d => d.cups)) : 0;
+  const goalMetDays     = waterInPeriod.filter(d => d.cups >= targetCups).length;
 
   // Build chart bars (zero-filled days for 7/30, weekly aggregates for 90)
   const chartBars = useMemo(() => {

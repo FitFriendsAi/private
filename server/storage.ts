@@ -528,7 +528,7 @@ export const storage = {
   },
   async getWaterHistory(userId: number, days: number): Promise<{ date: string; totalMl: number }[]> {
     const since = new Date();
-    since.setDate(since.getDate() - days + 1);
+    since.setDate(since.getDate() - days); // one extra day: the server's clock (UTC) can be a day ahead of the user's
     const sinceStr = since.toISOString().slice(0, 10);
     const rows = await db
       .select({ date: waterLog.date, totalMl: sql<number>`sum(${waterLog.amountMl})` })
@@ -552,7 +552,7 @@ export const storage = {
   },
   async getSupplementHistory(userId: number, days: number, supplement: string): Promise<{ date: string; totalG: number }[]> {
     const since = new Date();
-    since.setDate(since.getDate() - days + 1);
+    since.setDate(since.getDate() - days); // one extra day: the server's clock (UTC) can be a day ahead of the user's
     const sinceStr = since.toLocaleDateString("en-CA");
     return db
       .select({ date: supplementLog.date, totalG: sql<number>`sum(${supplementLog.amountG})` })

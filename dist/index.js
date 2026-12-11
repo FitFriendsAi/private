@@ -246287,7 +246287,7 @@ var storage = {
   },
   async getWaterHistory(userId, days) {
     const since = /* @__PURE__ */ new Date();
-    since.setDate(since.getDate() - days + 1);
+    since.setDate(since.getDate() - days);
     const sinceStr = since.toISOString().slice(0, 10);
     const rows = await db.select({ date: waterLog.date, totalMl: sql`sum(${waterLog.amountMl})` }).from(waterLog).where(and(eq(waterLog.userId, userId), gte(waterLog.date, sinceStr))).groupBy(waterLog.date).orderBy(waterLog.date);
     return rows;
@@ -246305,7 +246305,7 @@ var storage = {
   },
   async getSupplementHistory(userId, days, supplement) {
     const since = /* @__PURE__ */ new Date();
-    since.setDate(since.getDate() - days + 1);
+    since.setDate(since.getDate() - days);
     const sinceStr = since.toLocaleDateString("en-CA");
     return db.select({ date: supplementLog.date, totalG: sql`sum(${supplementLog.amountG})` }).from(supplementLog).where(and(eq(supplementLog.userId, userId), gte(supplementLog.date, sinceStr), eq(supplementLog.supplement, supplement))).groupBy(supplementLog.date).orderBy(supplementLog.date);
   },
@@ -257889,7 +257889,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     const days = Math.min(Math.max(parseInt(req.query.days) || 30, 7), 730);
     const rows = [];
     const now = /* @__PURE__ */ new Date();
-    for (let i2 = days - 1; i2 >= 0; i2--) {
+    for (let i2 = days; i2 >= 0; i2--) {
       const d2 = new Date(now);
       d2.setDate(d2.getDate() - i2);
       const dateStr = d2.toISOString().slice(0, 10);
