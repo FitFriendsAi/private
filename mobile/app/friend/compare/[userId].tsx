@@ -85,21 +85,23 @@ function LeadTag({ me, them }: { me: number; them: number }) {
   );
 }
 
-function PairBars({ label, me, them, format, meP, themP, meChange, themChange, showChange, meNote, themNote, hideLead }: {
+function PairBars({ label, me, them, format, meP, themP, meChange, themChange, showChange, meNote, themNote, hideLead, meMissing, themMissing }: {
   label: string; me: number; them: number; format: (n: number) => string; meP: any; themP: any;
   /** Each person's own % change vs their previous period (shown in a column on the right) */
   meChange?: number | null; themChange?: number | null; showChange?: boolean;
   meNote?: string; themNote?: string; hideLead?: boolean;
+  /** No value for this person (e.g. not enough sessions): shows "—" instead of a number */
+  meMissing?: boolean; themMissing?: boolean;
 }) {
   const max = Math.max(me, them, 1);
-  const row = (v: number, color: string, person: any, bold: boolean, chg: number | null | undefined, note?: string) => (
+  const row = (v: number, color: string, person: any, bold: boolean, chg: number | null | undefined, note?: string, missing?: boolean) => (
     <View style={{ marginTop: 8 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         {person ? <PersonAvatar person={person} size={22} /> : <View style={{ width: 22 }} />}
         <View style={{ flex: 1 }}>
           <View style={{ height: 10, borderRadius: 5, backgroundColor: color, width: `${Math.max((Math.max(v, 0) / max) * 100, v > 0 ? 3 : 1.5)}%` as any }} />
         </View>
-        <Text numberOfLines={1} style={{ minWidth: 44, flexShrink: 0, textAlign: "right", fontFamily: bold ? "Sora-SemiBold" : "Sora", fontSize: 13, color: bold ? C.text : C.muted }}>{format(v)}</Text>
+        <Text numberOfLines={1} style={{ minWidth: 44, flexShrink: 0, textAlign: "right", fontFamily: bold ? "Sora-SemiBold" : "Sora", fontSize: 13, color: bold ? C.text : C.muted }}>{missing ? "—" : format(v)}</Text>
         {showChange ? <ChangeTag pct={chg} /> : null}
       </View>
       {note ? <Text numberOfLines={1} style={{ fontFamily: "Sora", fontSize: 11, color: C.muted, marginLeft: 32, marginTop: 3 }}>{note}</Text> : null}
@@ -111,8 +113,8 @@ function PairBars({ label, me, them, format, meP, themP, meChange, themChange, s
         <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.text }}>{label}</Text>
         {hideLead ? null : <LeadTag me={me} them={them} />}
       </View>
-      {row(me, ME, meP, me >= them, meChange, meNote)}
-      {row(them, THEM, themP, them > me, themChange, themNote)}
+      {row(me, ME, meP, !meMissing && (themMissing || me >= them), meChange, meNote, meMissing)}
+      {row(them, THEM, themP, !themMissing && (meMissing || them > me), themChange, themNote, themMissing)}
     </View>
   );
 }
@@ -168,7 +170,8 @@ function ExerciseSheet({ friendId, name, meP, themP, onClose }: { friendId: numb
     return bothBw ? s.perBodyweight ?? 0 : s.gainPct ?? 0;
   };
   const tie = (s: ExSide) => s?.bestSetLbs ?? 0;
-  const winner = me && them
+  const comparable = !(fair && !bothBw && (me?.gainPct == null || them?.gainPct == null));
+  const winner = me && them && comparable
     ? score(me) !== score(them) ? (score(me) > score(them) ? "me" : "them")
       : !fair && tie(me) !== tie(them) ? (tie(me) > tie(them) ? "me" : "them") : null
     : null;
@@ -243,7 +246,9 @@ function ExerciseSheet({ friendId, name, meP, themP, onClose }: { friendId: numb
                     Bodyweight comparison needs a weigh-in from {me?.perBodyweight == null && them?.perBodyweight == null ? "both of you" : me?.perBodyweight == null ? "you" : themName}.
                   </Text>
                 )}
-                <PairBars label="Gain since first session" me={me?.gainPct ?? 0} them={them?.gainPct ?? 0} format={fmtPct} meP={meP} themP={themP} hideLead />
+                <PairBars label="Gain since first session" me={me?.gainPct ?? 0} them={them?.gainPct ?? 0} format={fmtPct} meP={meP} themP={themP} hideLead
+                  meMissing={me?.gainPct == null} themMissing={them?.gainPct == null}
+                  meNote={me?.gainPct == null ? "Needs at least two sessions" : undefined} themNote={them?.gainPct == null ? "Needs at least two sessions" : undefined} />
                 <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted, lineHeight: 18 }}>
                   Fair compares you to your own body and starting point, so size and experience matter less. Heaviest weight is from any set, warm-ups left out.
                 </Text>
@@ -359,7 +364,7 @@ export default function CompareScreen() {
               {(() => {
                 const showChange = stats.me.previous != null;
                 const chg = (side: Side, key: keyof Totals) => change(side[key], side.previous?.[key]);
-                const gainNote = (g: Gain) => g ? `${g.name} · ${g.fromLbs} → ${g.toLbs} lbs` : "No gain to show on a shared exercise";
+                const gainNote = (g: Gain) => g ? `${g.name} · ${g.fromLbs} → ${g.toLbs} lbs` : "Not enough sessions on a shared exercise yet";
                 return (
                   <>
                     <PairBars label="Workouts" me={stats.me.workouts} them={stats.friend.workouts} format={n => String(n)} meP={me} themP={friend}
@@ -370,6 +375,7 @@ export default function CompareScreen() {
                       showChange={showChange} meChange={chg(stats.me, "volumeLbs")} themChange={chg(stats.friend, "volumeLbs")} />
                     <PairBars label="Biggest gain on a shared exercise" hideLead
                       me={stats.me.bestGain?.pct ?? 0} them={stats.friend.bestGain?.pct ?? 0} format={fmtPct} meP={me} themP={friend}
+                      meMissing={!stats.me.bestGain} themMissing={!stats.friend.bestGain}
                       meNote={gainNote(stats.me.bestGain)} themNote={gainNote(stats.friend.bestGain)} />
                     {showChange && (
                       <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted, marginTop: -8, marginBottom: 16, lineHeight: 16 }}>
