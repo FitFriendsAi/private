@@ -9,7 +9,7 @@ import { parseNutritionLabel, parseMealText, parseMealPhoto, type ParsedMealItem
 import { calculateMacroTargets, getAgeFromBirthDate, estimateAdaptiveTDEE, calculateBMR, calculateTDEE, type AdaptiveTDEEResult, type ActivityLevel, type Sex } from "./services/goal-engine.js";
 import { wilksScore, sessionBests, currentBests, avgProgressPct, avgProgressAbsKg, streakFromDates } from "./services/scoring.js";
 import { fetchExerciseGif } from "./services/exercise-gif.js";
-import { sendInviteEmail, sendInviteSms } from "./services/notifications.js";
+import { sendInviteEmail, sendInviteSms, sendPasswordResetEmail, emailConfigured } from "./services/notifications.js";
 import { rollForward, completeCurrentDay, buildDaysFromSchedule, type ActiveRoutineState } from "./services/active-routine.js";
 import { generateAdaptiveProposals } from "./services/training-coach.js";
 import { checkAndAwardBadges } from "./services/badges.js";
@@ -188,6 +188,56 @@ export function registerRoutes(app: Express) {
     const user = await storage.getUserById(mobile.id);
     if (!user) return res.sendStatus(404);
     res.json({ id: user.id, email: user.email, name: user.name });
+  });
+
+  // ── Password reset ──────────────────────────────────────────────────────────
+  // The link carries a token signed with the current password hash, so it stops
+  // working as soon as the password changes (single use) and after an hour.
+  const resetSecret = (passwordHash: string) => `${JWT_SECRET}:reset:${passwordHash}`;
+  const resetAskedAt = new Map<string, number>();
+
+  app.post("/api/auth/forgot-password", async (req, res) => {
+    const parsed = z.object({ email: z.string().email() }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Enter a valid email address." });
+    if (!emailConfigured()) {
+      return res.status(503).json({ message: "Password reset by email isn't set up yet. Ask the app owner to reset it for you." });
+    }
+    const email = parsed.data.email.trim().toLowerCase();
+    // At most one email a minute per address
+    if (Date.now() - (resetAskedAt.get(email) ?? 0) > 60_000) {
+      resetAskedAt.set(email, Date.now());
+      try {
+        const user = await storage.getUserByEmail(email);
+        if (user) {
+          const token = jwt.sign({ userId: user.id, purpose: "reset" }, resetSecret(user.passwordHash), { expiresIn: "1h" });
+          await sendPasswordResetEmail({ toEmail: user.email, name: user.name, token });
+        }
+      } catch (err: any) {
+        console.error("forgot-password failed:", err.message);
+      }
+    }
+    // Same answer whether or not the account exists
+    res.json({ ok: true });
+  });
+
+  app.post("/api/auth/reset-password", async (req, res) => {
+    const parsed = z.object({ token: z.string().min(1), password: z.string().min(8) }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Password must be at least 8 characters." });
+    const { token, password } = parsed.data;
+    const expired = () => res.status(400).json({ message: "This link has expired or was already used. Ask for a new one." });
+
+    const claimed = jwt.decode(token) as { userId?: number } | null;
+    const user = claimed?.userId ? await storage.getUserById(claimed.userId) : undefined;
+    if (!user) return expired();
+    try {
+      const payload = jwt.verify(token, resetSecret(user.passwordHash)) as { userId: number; purpose?: string };
+      if (payload.purpose !== "reset" || payload.userId !== user.id) return expired();
+    } catch {
+      return expired();
+    }
+    await storage.updateUserPassword(user.id, await hashPassword(password));
+    const loginToken = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: "90d" });
+    res.json({ token: loginToken, user: { id: user.id, email: user.email, name: user.name } });
   });
 
   // ── Profile ─────────────────────────────────────────────────────────────────

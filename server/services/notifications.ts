@@ -119,6 +119,58 @@ export async function sendInviteEmail(opts: {
   if (error) throw new Error(error.message ?? "Failed to send email");
 }
 
+export function emailConfigured(): boolean {
+  return !!process.env.RESEND_API_KEY;
+}
+
+export async function sendPasswordResetEmail(opts: { toEmail: string; name: string; token: string }): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) throw new Error("Email is not configured. Set RESEND_API_KEY in the server environment.");
+  const link = `${APP_URL}/reset-password?token=${encodeURIComponent(opts.token)}`;
+  const first = opts.name.split(" ")[0] || "there";
+
+  const html = `
+<!DOCTYPE html>
+<html lang="en">
+<body style="margin:0;padding:0;background:#f4f4f4;font-family:'Helvetica Neue',Arial,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f4;padding:40px 0;">
+    <tr><td align="center">
+      <table width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:20px;">
+        <tr><td style="padding:36px 32px 8px;">
+          <p style="margin:0 0 24px;font-size:22px;font-weight:700;letter-spacing:-0.5px;color:#000;">${APP_NAME}.</p>
+          <p style="margin:0 0 12px;font-size:16px;color:#000;">Hi ${first},</p>
+          <p style="margin:0 0 28px;font-size:14px;line-height:1.6;color:#444;">
+            Someone asked to reset the password for your ${APP_NAME} account. Tap the button to choose a new one.
+            The link works once and expires in an hour.
+          </p>
+          <a href="${link}" style="display:inline-block;background:#000;color:#fff;text-decoration:none;font-size:14px;font-weight:600;padding:14px 28px;border-radius:12px;">Reset password</a>
+        </td></tr>
+        <tr><td style="padding:28px 32px 32px;">
+          <p style="margin:0;font-size:12px;line-height:1.6;color:#888;">
+            If you didn't ask for this, ignore this email and your password stays the same.
+          </p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+
+  const { error } = await new Resend(apiKey).emails.send({
+    from: `${APP_NAME} <${FROM_EMAIL}>`,
+    to: opts.toEmail,
+    subject: `Reset your ${APP_NAME} password`,
+    html,
+    text: `Hi ${first},
+
+Reset your ${APP_NAME} password here (works once, expires in an hour):
+${link}
+
+If you didn't ask for this, ignore this email.`,
+  });
+  if (error) throw new Error(error.message ?? "Failed to send email");
+}
+
 // ── SMS via Twilio ──────────────────────────────────────────────────────────
 export async function sendInviteSms(opts: {
   toPhone: string;

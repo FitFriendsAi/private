@@ -64,6 +64,9 @@ export const storage = {
     const [user] = await db.select().from(users).where(eq(users.id, id));
     return user;
   },
+  async updateUserPassword(id: number, passwordHash: string): Promise<void> {
+    await db.update(users).set({ passwordHash }).where(eq(users.id, id));
+  },
 
   // ── Profile ────────────────────────────────────────────────────────────────
   async getProfile(userId: number): Promise<UserProfile | undefined> {

@@ -169,6 +169,15 @@ export default function LoginScreen() {
               }}
             />
           </View>
+          {tab === "login" && (
+            <Pressable
+              onPress={() => router.push({ pathname: "/forgot-password", params: email.trim() ? { email: email.trim() } : {} })}
+              hitSlop={8}
+              style={{ alignSelf: "flex-end", marginTop: 12 }}
+            >
+              <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: "#6A6A6A" }}>Forgot password?</Text>
+            </Pressable>
+          )}
         </ScrollView>
 
         {/* Submit button */}
