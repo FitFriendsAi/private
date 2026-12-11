@@ -25,6 +25,7 @@ import { C, inkA, paperA, isDark } from "@/lib/theme";
 import { Ring } from "@/components/ui/Ring";
 import { Tile } from "@/components/ui/Tile";
 import { ActivityTiles } from "@/components/activity/ActivityTiles";
+import { WorkoutCalendar } from "@/components/WorkoutCalendar";
 import { BalunceMark } from "@/components/brand/BalunceLogo";
 import { DailyGoalsModal, type GoalField } from "@/components/DailyGoalsModal";
 
@@ -286,19 +287,6 @@ export default function DashboardScreen() {
     return workoutHistory.filter(w => w.date >= ymd(d)).length;
   }, [workoutHistory]);
   // Month-by-month calendar, newest first (always includes this month)
-  const workoutMonths = useMemo(() => {
-    const byMonth: Record<string, Record<number, string>> = {};
-    workoutHistory.forEach(w => {
-      const ym = w.date.substring(0, 7), day = parseInt(w.date.split("-")[2]);
-      (byMonth[ym] ??= {})[day] ??= w.name || "Workout";
-    });
-    byMonth[ymd(new Date()).substring(0, 7)] ??= {};
-    return Object.keys(byMonth).sort().reverse().map(ym => {
-      const [year, month] = ym.split("-").map(Number);
-      return { ym, year, month, daysInMonth: new Date(year, month, 0).getDate(), firstDay: new Date(year, month - 1, 1).getDay(), byDay: byMonth[ym] };
-    });
-  }, [workoutHistory]);
-
   // Streak — use local date to match how workouts are stored
   let streak = 0;
   for (let i = 0; i <= 60; i++) {
@@ -904,41 +892,7 @@ export default function DashboardScreen() {
         ]}
         logSection={
           <View style={{ marginTop: 8 }}>
-            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: inkA(0.4), letterSpacing: 0.6, marginBottom: 18 }}>WORKOUT CALENDAR</Text>
-            {workoutMonths.map(({ ym, year, month, daysInMonth, firstDay, byDay }) => (
-              <View key={ym} style={{ marginBottom: 26 }}>
-                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text, marginBottom: 10 }}>{MONTH_ABBR[month - 1]} {year}</Text>
-                <View style={{ flexDirection: "row", marginBottom: 4 }}>
-                  {["S","M","T","W","T","F","S"].map((d, i) => (
-                    <View key={i} style={{ flex: 1, alignItems: "center" }}>
-                      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 9, color: inkA(0.35) }}>{d}</Text>
-                    </View>
-                  ))}
-                </View>
-                <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-                  {Array.from({ length: firstDay }).map((_, i) => <View key={`b${i}`} style={{ width: "14.28%" }} />)}
-                  {Array.from({ length: daysInMonth }, (_, i) => i + 1).map(day => {
-                    const ds = `${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
-                    const name = byDay[day];
-                    const isTodayCell = ds === today;
-                    return (
-                      <View key={day} style={{ width: "14.28%", alignItems: "center", marginBottom: 7 }}>
-                        <View style={{
-                          width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center",
-                          backgroundColor: name ? C.text : "transparent",
-                          borderWidth: isTodayCell && !name ? 1 : 0, borderColor: inkA(0.3),
-                        }}>
-                          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, color: name ? C.bg : isTodayCell ? C.text : inkA(0.45) }}>{day}</Text>
-                        </View>
-                        {name ? (
-                          <Text numberOfLines={1} style={{ fontFamily: "Sora", fontSize: 7, color: inkA(0.55), textAlign: "center", marginTop: 2, width: "100%" }}>{name}</Text>
-                        ) : null}
-                      </View>
-                    );
-                  })}
-                </View>
-              </View>
-            ))}
+            <WorkoutCalendar workouts={workoutHistory} today={today} />
           </View>
         }
       >
