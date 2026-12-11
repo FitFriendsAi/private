@@ -247215,35 +247215,35 @@ import { randomBytes as randomBytes2 } from "crypto";
 var SLOTS = ["breakfast", "lunch", "dinner", "snack"];
 var SLOT_LABEL = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" };
 var DIETS = [
-  { key: "none", label: "None", emoji: "\u{1F6AB}" },
-  { key: "vegetarian", label: "Vegetarian", emoji: "\u{1F955}" },
-  { key: "vegan", label: "Vegan", emoji: "\u{1F331}" },
-  { key: "pescatarian", label: "Pescatarian", emoji: "\u{1F41F}" },
-  { key: "low_carb", label: "Low-carb", emoji: "\u{1F951}" },
-  { key: "paleo", label: "Paleo", emoji: "\u{1F95A}" },
-  { key: "keto", label: "Keto", emoji: "\u{1F9C0}" },
-  { key: "mediterranean", label: "Mediterranean", emoji: "\u{1FAD2}" }
+  { key: "none", label: "None", icon: "none" },
+  { key: "vegetarian", label: "Vegetarian", icon: "vegetarian" },
+  { key: "vegan", label: "Vegan", icon: "vegan" },
+  { key: "pescatarian", label: "Pescatarian", icon: "pescatarian" },
+  { key: "low_carb", label: "Low-carb", icon: "low_carb" },
+  { key: "paleo", label: "Paleo", icon: "paleo" },
+  { key: "keto", label: "Keto", icon: "keto" },
+  { key: "mediterranean", label: "Mediterranean", icon: "mediterranean" }
 ];
 var ALLERGENS = ["Gluten", "Dairy", "Egg", "Soy", "Peanut", "Tree nut", "Fish", "Shellfish", "Sesame"];
 var FOOD_GOALS = [
-  { key: "healthy", label: "Eat healthy", emoji: "\u2764\uFE0F" },
-  { key: "plan", label: "Plan better", emoji: "\u{1F4C5}" },
-  { key: "quick", label: "Quick & easy", emoji: "\u23F1\uFE0F" },
-  { key: "budget", label: "Save money", emoji: "\u{1F4B0}" },
-  { key: "muscle", label: "Build muscle", emoji: "\u{1F4AA}" },
-  { key: "lean", label: "Lose fat", emoji: "\u{1F525}" },
-  { key: "waste", label: "Waste less", emoji: "\u267B\uFE0F" }
+  { key: "healthy", label: "Eat healthy", icon: "healthy" },
+  { key: "plan", label: "Plan better", icon: "plan" },
+  { key: "quick", label: "Quick & easy", icon: "quick" },
+  { key: "budget", label: "Save money", icon: "budget" },
+  { key: "muscle", label: "Build muscle", icon: "muscle" },
+  { key: "lean", label: "Lose fat", icon: "lean" },
+  { key: "waste", label: "Waste less", icon: "waste" }
 ];
 var DEFAULT_PREFS = { diet: "none", allergies: [], goals: [], dislikes: "", done: false };
 var PANTRY_CATEGORIES = [
-  { key: "produce", label: "Fruit & veg", emoji: "\u{1F966}" },
-  { key: "protein", label: "Meat & fish", emoji: "\u{1F357}" },
-  { key: "dairy", label: "Dairy & eggs", emoji: "\u{1F9C0}" },
-  { key: "grains", label: "Grains & bread", emoji: "\u{1F35E}" },
-  { key: "canned", label: "Cans & jars", emoji: "\u{1F96B}" },
-  { key: "spices", label: "Spices & sauces", emoji: "\u{1F9C2}" },
-  { key: "frozen", label: "Frozen", emoji: "\u{1F9CA}" },
-  { key: "other", label: "Other", emoji: "\u{1F6D2}" }
+  { key: "produce", label: "Fruit & veg", icon: "produce" },
+  { key: "protein", label: "Meat & fish", icon: "protein" },
+  { key: "dairy", label: "Dairy & eggs", icon: "dairy" },
+  { key: "grains", label: "Grains & bread", icon: "grains" },
+  { key: "canned", label: "Cans & jars", icon: "canned" },
+  { key: "spices", label: "Spices & sauces", icon: "spices" },
+  { key: "frozen", label: "Frozen", icon: "frozen" },
+  { key: "other", label: "Other", icon: "other" }
 ];
 var ZERO = { calories: 0, proteinG: 0, carbsG: 0, fatG: 0 };
 var MAX_TITLE = 80;

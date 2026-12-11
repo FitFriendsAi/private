@@ -1,10 +1,10 @@
 /**
  * BALUNCE wordmark and "Ā" mark, traced from the brand logo so they stay sharp
- * at any size. The bar over the A is very slightly tilted, as in the original.
+ * at any size. The bar over the A is level.
  */
 import Svg, { Path } from "react-native-svg";
 
-const BAR = "M304 122.5 L521 128 L520 178 L303 172.5 Z";
+const BAR = "M304 125.25 H521 V175.25 H304 Z";
 const A = "M283 440 L389 175 H434 L541 440 H483 L411.5 262 L341 440 Z";
 
 export const LETTERS = [
