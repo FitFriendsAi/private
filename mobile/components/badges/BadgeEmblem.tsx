@@ -71,9 +71,10 @@ function Emblem({ family, color, sw, fill }: { family: Family; color: string; sw
         <Path d="M25 55 L27 45 H37 L39 55 Z" {...gold} />
         <Path d={starPath(32, 21.5, 5.5)} {...p} />
       </>);
-    case "ohp": // figure with arms raised, with bursts
+    case "ohp": // gold disc, black figure with arms raised, with bursts
       return (<>
-        <Circle cx={32} cy={14} r={5} {...p} />
+        {fill && <Circle cx={32} cy={32} r={27} {...gold} />}
+        <Circle cx={32} cy={14} r={5} {...ink} />
         <Path d="M32 21 V38 M32 25 L22 11 M32 25 L42 11 M32 38 L25 54 M32 38 L39 54" {...p} />
         <Path d="M12 22 L16 24 M52 22 L48 24 M11 33 H16 M53 33 H48 M14 44 L18 42 M50 44 L46 42" {...p} />
       </>);
@@ -100,16 +101,16 @@ function Emblem({ family, color, sw, fill }: { family: Family; color: string; sw
         <Path d="M12 30 L25 18 L33 24 L50 9" {...p} />
         <Path d="M42 9 H50 V17" {...p} />
       </>);
-    case "first": // flag
+    case "first": // gold flag on a black pole
       return (<>
         <Path d="M22 56 V8" {...p} />
-        <Path d="M22 10 H46 L41 18.5 L46 27 H22" {...p} />
+        <Path d="M22 10 H46 L41 18.5 L46 27 H22 Z" {...gold} />
         <Path d="M14 56 H34" {...p} />
       </>);
-    default: // seal with a check
+    default: // black seal with a gold check
       return (<>
-        <Path d={sealPath(32, 32, 26)} {...p} />
-        <Path d="M23 32.5 L29.5 39 L42 26" {...p} />
+        <Path d={sealPath(32, 32, 26)} {...ink} />
+        <Path d="M23 32.5 L29.5 39 L42 26" {...p} {...(fill ? { stroke: fill.gold, strokeWidth: sw * 1.6 } : {})} />
       </>);
   }
 }
