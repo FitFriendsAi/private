@@ -15,6 +15,7 @@ import {
   addDays, addMacros, perServing, projectLb, projectionDays, ZERO,
   type FoodPrefs, type Ingredient, type Macros, type PantryItem, type Product, type ProductRef, type PlanDay, type PlanEntry, type Recipe, type RecipeCard, type Slot, type WeekPlan,
 } from "../../shared/meals.js";
+import { AISLE_ORDER, aisleOf, needsFromPlan, type ShoppingItem } from "../../shared/shopping.js";
 
 const rowsOf = (r: any): any[] => r?.rows ?? [];
 const PHOTO_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
@@ -121,6 +122,18 @@ export function mealOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor, ready: 
         "created_at" timestamp DEFAULT now() NOT NULL
       )`);
       await db.execute(sql`CREATE INDEX IF NOT EXISTS "meal_plan_user_day_idx" ON "meal_plan" ("user_id", "day")`);
+      await db.execute(sql`CREATE TABLE IF NOT EXISTS "shopping_items" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "user_id" integer NOT NULL REFERENCES "users"("id"),
+        "name" text NOT NULL,
+        "qty" text,
+        "category" text NOT NULL DEFAULT 'other',
+        "store" text,
+        "checked" boolean NOT NULL DEFAULT false,
+        "price_cents" integer,
+        "created_at" timestamp DEFAULT now() NOT NULL
+      )`);
+      await db.execute(sql`CREATE INDEX IF NOT EXISTS "shopping_items_user_idx" ON "shopping_items" ("user_id")`);
     })().catch(e => { made = null; throw e; });
     return made;
   };
@@ -449,8 +462,97 @@ export function mealOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor, ready: 
     return { start, days, target, tdee, projectedLb: projectLb(days, tdee), plannedDays: days.filter(d => d.calories > 0).length, projectedDays: projectionDays(days, tdee).length };
   }
 
+  // ── Shopping list ────────────────────────────────────────────────────────
+  const SHOPPING_MAX = 200;
+  const toShopping = (r: any): ShoppingItem => ({
+    id: Number(r.id), name: r.name, qty: r.qty ?? null, category: r.category, store: r.store ?? null,
+    checked: !!r.checked, priceCents: r.price_cents == null ? null : Number(r.price_cents),
+  });
+  const cleanShopping = (p: Partial<ShoppingItem>) => {
+    const name = String(p.name ?? "").trim().replace(/\s+/g, " ").slice(0, 60);
+    if (!name) throw new MealError("Give the item a name.");
+    const cents = Math.round(Number(p.priceCents));
+    return {
+      name,
+      qty: String(p.qty ?? "").trim().slice(0, 30) || null,
+      category: PANTRY_CATEGORIES.some(c => c.key === p.category) ? p.category! : aisleOf(name),
+      store: String(p.store ?? "").trim().slice(0, 30) || null,
+      priceCents: cents > 0 && cents < 1_000_000 ? cents : null,
+    };
+  };
+
+  async function shopping(userId: number): Promise<ShoppingItem[]> {
+    await ensure();
+    const rows = rowsOf(await db.execute(sql`SELECT * FROM "shopping_items" WHERE "user_id" = ${userId} ORDER BY "checked", "id"`));
+    return rows.map(toShopping).sort((a, b) => Number(a.checked) - Number(b.checked) || AISLE_ORDER.indexOf(a.category) - AISLE_ORDER.indexOf(b.category) || a.id - b.id);
+  }
+
+  /** Adds items; one that's already unchecked on the list (same name and store) is left as it is. */
+  async function addShopping(userId: number, items: Partial<ShoppingItem>[]): Promise<ShoppingItem[]> {
+    await ensure();
+    const have = await shopping(userId);
+    const key = (n: string, s: string | null) => `${n.toLowerCase()}|${(s ?? "").toLowerCase()}`;
+    const seen = new Set(have.filter(i => !i.checked).map(i => key(i.name, i.store)));
+    const add = [];
+    for (const c of items.slice(0, 100).map(cleanShopping)) {
+      const k = key(c.name, c.store);
+      if (seen.has(k)) continue;
+      seen.add(k); add.push(c);
+    }
+    if (have.length + add.length > SHOPPING_MAX) throw new MealError(`Your list is full (${SHOPPING_MAX} items). Clear some bought items first.`);
+    for (const c of add) {
+      await db.execute(sql`INSERT INTO "shopping_items" ("user_id", "name", "qty", "category", "store", "price_cents")
+        VALUES (${userId}, ${c.name}, ${c.qty}, ${c.category}, ${c.store}, ${c.priceCents})`);
+    }
+    return shopping(userId);
+  }
+
+  async function updateShopping(userId: number, id: number, p: Partial<ShoppingItem>): Promise<ShoppingItem> {
+    await ensure();
+    const cur = await one(sql`SELECT * FROM "shopping_items" WHERE "id" = ${id} AND "user_id" = ${userId}`);
+    if (!cur) throw new MealError("Not found", 404);
+    const c = cleanShopping({ ...toShopping(cur), ...p });
+    const checked = typeof p.checked === "boolean" ? p.checked : !!cur.checked;
+    const r = await one(sql`UPDATE "shopping_items" SET "name" = ${c.name}, "qty" = ${c.qty}, "category" = ${c.category}, "store" = ${c.store},
+      "price_cents" = ${c.priceCents}, "checked" = ${checked} WHERE "id" = ${id} AND "user_id" = ${userId} RETURNING *`);
+    return toShopping(r);
+  }
+
+  async function removeShopping(userId: number, ids: number[]): Promise<void> {
+    await ensure();
+    const clean = ids.filter(i => Number.isInteger(i) && i > 0).slice(0, SHOPPING_MAX);
+    if (!clean.length) return;
+    await db.execute(sql`DELETE FROM "shopping_items" WHERE "user_id" = ${userId} AND "id" IN (${sql.join(clean.map(i => sql`${i}`), sql`, `)})`);
+  }
+
+  /** Puts what the planned meals need (beyond the pantry) on the list. Meals already eaten are skipped. */
+  async function shoppingFromPlan(userId: number, from: string, to: string): Promise<{ added: number; items: ShoppingItem[] }> {
+    await ensure();
+    if (!DAY_RE.test(from) || !DAY_RE.test(to)) throw new MealError("Pick a valid date range.");
+    const rows = rowsOf(await db.execute(sql`SELECT m."servings" AS planned, r."servings" AS recipe_servings, r."ingredients"
+      FROM "meal_plan" m JOIN "recipes" r ON r."id" = m."recipe_id"
+      WHERE m."user_id" = ${userId} AND m."day" >= ${from}::date AND m."day" <= ${to}::date AND m."logged_at" IS NULL`));
+    const names = (await pantry(userId)).map(i => i.name);
+    const needs = needsFromPlan(rows.map(r => ({ servingsPlanned: Number(r.planned), recipeServings: Number(r.recipe_servings), ingredients: r.ingredients ?? [] })), names);
+    const before = (await shopping(userId)).length;
+    const items = await addShopping(userId, needs);
+    return { added: items.length - before, items };
+  }
+
+  /** Moves ticked items into the pantry and takes them off the list. */
+  async function boughtToPantry(userId: number): Promise<{ moved: number; items: ShoppingItem[] }> {
+    await ensure();
+    const bought = (await shopping(userId)).filter(i => i.checked);
+    for (let n = 0; n < bought.length; n += 50) {
+      await addPantry(userId, bought.slice(n, n + 50).map(i => ({ name: i.name, category: i.category, qty: i.qty })));
+    }
+    await removeShopping(userId, bought.map(i => i.id));
+    return { moved: bought.length, items: await shopping(userId) };
+  }
+
   return {
     ensure, prefs, setPrefs, pantry, addPantry, updatePantry, removePantry,
+    shopping, addShopping, updateShopping, removeShopping, shoppingFromPlan, boughtToPantry,
     createRecipe, updateRecipe, deleteRecipe, recipe, recipes, setSaved, report, photo,
     addToPlan, updatePlan, removeFromPlan, takeForLog, unmarkLogged, week,
   };

@@ -81,6 +81,7 @@ export default function RootLayout() {
             <Stack.Screen name="meals/generate" options={{ headerShown: false, animation: "slide_from_right" }} />
             <Stack.Screen name="meals/new" options={{ headerShown: false, animation: "slide_from_right" }} />
             <Stack.Screen name="meals/pantry" options={{ headerShown: false, animation: "slide_from_right" }} />
+            <Stack.Screen name="meals/shopping" options={{ headerShown: false, animation: "slide_from_right" }} />
             <Stack.Screen name="meals/scan" options={{ headerShown: false, animation: "slide_from_right" }} />
             <Stack.Screen name="meals/prefs" options={{ headerShown: false, animation: "slide_from_right" }} />
             <Stack.Screen name="meals/recipe/[id]" options={{ headerShown: false, animation: "slide_from_right" }} />

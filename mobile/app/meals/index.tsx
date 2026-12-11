@@ -4,7 +4,7 @@ import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-nati
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, ChevronLeft, ChevronRight, Plus, Refrigerator, SlidersHorizontal, Sparkles } from "lucide-react-native";
+import { BookOpen, ChevronLeft, ChevronRight, Plus, Refrigerator, ShoppingCart, SlidersHorizontal, Sparkles } from "lucide-react-native";
 import { C } from "@/lib/theme";
 import { apiRequest } from "@/lib/api";
 import { todayStr } from "@/lib/utils";
@@ -39,6 +39,7 @@ export default function MealPlan() {
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={["top"]}>
       <Header title="Meal plan" right={
         <>
+          <Pressable onPress={() => router.push("/meals/shopping" as any)} hitSlop={8} accessibilityLabel="Shopping list"><ShoppingCart size={22} color={C.text} strokeWidth={1.75} /></Pressable>
           <Pressable onPress={() => router.push("/meals/pantry" as any)} hitSlop={8} accessibilityLabel="Pantry"><Refrigerator size={22} color={C.text} strokeWidth={1.75} /></Pressable>
           <Pressable onPress={() => router.push("/meals/browse" as any)} hitSlop={8} accessibilityLabel="Recipes"><BookOpen size={22} color={C.text} strokeWidth={1.75} /></Pressable>
           <Pressable onPress={() => router.push("/meals/prefs" as any)} hitSlop={8} accessibilityLabel="Food preferences"><SlidersHorizontal size={21} color={C.text} strokeWidth={1.75} /></Pressable>

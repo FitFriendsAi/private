@@ -4,7 +4,7 @@ import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-nati
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useMutation } from "@tanstack/react-query";
-import { Camera, Package, Plus, Receipt, Sparkles, Trash2 } from "lucide-react-native";
+import { Camera, Package, Plus, Receipt, ShoppingCart, Sparkles, Trash2 } from "lucide-react-native";
 import { C } from "@/lib/theme";
 import { apiRequest } from "@/lib/api";
 import { todayStr } from "@/lib/utils";
@@ -29,7 +29,7 @@ export default function Pantry() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={["top"]}>
-      <Header title="Pantry" />
+      <Header title="Pantry" right={<Pressable onPress={() => router.push("/meals/shopping" as any)} hitSlop={8} accessibilityLabel="Shopping list"><ShoppingCart size={22} color={C.text} strokeWidth={1.75} /></Pressable>} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 140 }}>
         <Text style={{ fontFamily: "Sora", fontSize: 14, color: C.text2, lineHeight: 20, marginBottom: 16 }}>
           Add what you have and we'll suggest meals that use it up, soonest-to-expire first.

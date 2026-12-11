@@ -3314,6 +3314,45 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       res.json({ recipe: await importFromImages((req.user as any).id, images) });
     } catch (err) { mealFail(res, err, "Couldn't read that recipe. Please try again."); }
   });
+  // ── Shopping list ──
+  app.get("/api/shopping", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try { res.json(await meals.shopping((req.user as any).id)); } catch (err) { mealFail(res, err, "Couldn't load your shopping list."); }
+  });
+  /** POST /api/shopping { items: [{ name, qty?, category?, store?, priceCents? }] } */
+  app.post("/api/shopping", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try {
+      const items = (Array.isArray(req.body?.items) ? req.body.items : []).filter((i: unknown) => i && typeof i === "object");
+      res.json(await meals.addShopping((req.user as any).id, items));
+    } catch (err) { mealFail(res, err, "Couldn't add to your list."); }
+  });
+  /** POST /api/shopping/from-plan { from, to } → adds what the planned meals need beyond the pantry */
+  app.post("/api/shopping/from-plan", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try { res.json(await meals.shoppingFromPlan((req.user as any).id, String(req.body?.from ?? ""), String(req.body?.to ?? ""))); }
+    catch (err) { mealFail(res, err, "Couldn't build your list from the plan."); }
+  });
+  /** POST /api/shopping/bought → ticked items move to the pantry */
+  app.post("/api/shopping/bought", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try { res.json(await meals.boughtToPantry((req.user as any).id)); } catch (err) { mealFail(res, err, "Couldn't move those to your pantry."); }
+  });
+  /** POST /api/shopping/remove { ids } */
+  app.post("/api/shopping/remove", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try {
+      const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number);
+      await meals.removeShopping((req.user as any).id, ids);
+      res.json(await meals.shopping((req.user as any).id));
+    } catch (err) { mealFail(res, err, "Couldn't remove those."); }
+  });
+  app.patch("/api/shopping/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = idOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Bad id" });
+    try { res.json(await meals.updateShopping((req.user as any).id, id, req.body ?? {})); } catch (err) { mealFail(res, err, "Couldn't update that item."); }
+  });
   /** POST /api/pantry/scan { kind: "receipt"|"shelf", images, today } → items to review; nothing is saved */
   app.post("/api/pantry/scan", async (req, res) => {
     if (!requireAuth(req, res)) return;

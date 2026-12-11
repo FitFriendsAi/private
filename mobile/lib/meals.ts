@@ -5,14 +5,17 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { shrink } from "@/components/social";
 import { apiRequest } from "@/lib/api";
 import type { FoodPrefs, PantryItem, RecipeCard, WeekPlan } from "@shared/meals";
+import type { ShoppingItem } from "@shared/shopping";
 
 export const PREFS_KEY = ["/api/meal-prefs"];
 export const PANTRY_KEY = ["/api/pantry"];
+export const SHOPPING_KEY = ["/api/shopping"];
 export const PLAN_KEY = "/api/meal-plan";
 export const RECIPES_KEY = "/api/recipes";
 
 export const usePrefs = () => useQuery<FoodPrefs>({ queryKey: PREFS_KEY, queryFn: () => apiRequest("GET", "/api/meal-prefs") });
 export const usePantry = () => useQuery<PantryItem[]>({ queryKey: PANTRY_KEY, queryFn: () => apiRequest("GET", "/api/pantry") });
+export const useShopping = () => useQuery<ShoppingItem[]>({ queryKey: SHOPPING_KEY, queryFn: () => apiRequest("GET", "/api/shopping") });
 export const useWeekPlan = (start: string, today: string) =>
   useQuery<WeekPlan>({ queryKey: [PLAN_KEY, start], queryFn: () => apiRequest("GET", `${PLAN_KEY}?start=${start}&today=${today}`) });
 
