@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { View, Text, ScrollView, Pressable, Modal, TextInput, ActivityIndicator } from "react-native";
+import { View, Text, ScrollView, Pressable, Modal, TextInput, ActivityIndicator, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronDown, Navigation, Search, X, Sun, Moon } from "lucide-react-native";
+import { ChevronDown, Navigation, Search, X, Sun, Moon } from "lucide-react-native";
 import { C, inkA } from "@/lib/theme";
 import {
   useWeather, locateMe, savePlace, searchCities, canLocate, type Place, type CityResult,
@@ -17,34 +17,38 @@ export default function WeatherScreen() {
   const router = useRouter();
   const { data: w, place, placeFetched, units, isLoading, error, refetch } = useWeather();
   const [picking, setPicking] = useState(false);
+  const { width: winW, height: winH } = useWindowDimensions();
+  const contentW = Math.min(winW, 560) - 56;
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)"));
 
   // Date line at the place ("Thursday, December 10")
   const dateLine = w ? new Date(`${w.now.slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : "";
   const tempStr = w ? `${w.temp}°` : "";
-  const bigSize = tempStr.length <= 3 ? 168 : 128;
+  // As big as fits the width, like the reference (shrinks for "-12°" or "104°")
+  const bigSize = Math.min(230, Math.floor(contentW / (tempStr.length <= 3 ? 1.5 : 2.05)));
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={["top"]}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingTop: 8, paddingBottom: 48, width: "100%", maxWidth: 560, alignSelf: "center" }}
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingTop: 22, paddingBottom: 34, width: "100%", maxWidth: 560, alignSelf: "center", flexGrow: 1, minHeight: winH - 40 }}
         showsVerticalScrollIndicator={false}>
-        <Pressable onPress={back} hitSlop={10} accessibilityLabel="Back" style={{ marginLeft: -6, marginBottom: 18, width: 32, height: 32, justifyContent: "center" }}>
-          <ChevronLeft size={24} color={C.text} strokeWidth={1.75} />
-        </Pressable>
-
-        {/* Place + date, day/night mark */}
+        {/* Place + date, day/night mark, close */}
         <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" }}>
           <Pressable onPress={() => setPicking(true)} hitSlop={6} style={{ flex: 1 }} accessibilityLabel="Change location">
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 20, color: C.text, letterSpacing: -0.4 }} numberOfLines={1}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 22, color: C.text, letterSpacing: -0.5 }} numberOfLines={1}>
                 {place?.name ?? "Weather"}
               </Text>
               <ChevronDown size={16} color={C.muted} />
             </View>
-            {!!dateLine && <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.muted, marginTop: 3 }}>{dateLine}</Text>}
+            {!!dateLine && <Text style={{ fontFamily: "Sora", fontSize: 14, color: C.muted, marginTop: 4 }}>{dateLine}</Text>}
           </Pressable>
-          {w ? (w.isDay ? <Sun size={26} color={C.text} strokeWidth={1.25} /> : <Moon size={26} color={C.text} strokeWidth={1.25} />) : null}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 18, paddingTop: 2 }}>
+            {w ? (w.isDay ? <Sun size={28} color={C.text} strokeWidth={1.25} /> : <Moon size={28} color={C.text} strokeWidth={1.25} />) : null}
+            <Pressable onPress={back} hitSlop={10} accessibilityLabel="Close">
+              <X size={22} color={C.muted} strokeWidth={1.5} />
+            </Pressable>
+          </View>
         </View>
 
         {!placeFetched || (place && isLoading) ? (
@@ -59,27 +63,27 @@ export default function WeatherScreen() {
             </Pressable>
           </View>
         ) : (
-          <>
+          <View style={{ flex: 1, justifyContent: "space-between", paddingTop: 18 }}>
             {/* Giant temperature */}
             <Text accessibilityLabel={`${w.temp} degrees`}
-              style={{ fontFamily: "Sora-Bold", fontSize: bigSize, lineHeight: bigSize * 1.08, color: C.text, letterSpacing: -bigSize * 0.07, marginTop: 34, marginLeft: -6 }}>
+              style={{ fontFamily: "Sora-Bold", fontSize: bigSize, lineHeight: bigSize * 0.98, color: C.text, letterSpacing: -bigSize * 0.07, marginLeft: -bigSize * 0.04 }}>
               {tempStr}
             </Text>
 
             {/* Hourly */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 30, marginHorizontal: -28 }}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 16, marginHorizontal: -28, flexGrow: 0 }}
               contentContainerStyle={{ paddingHorizontal: 28, gap: 6 }}>
               {w.hours.map((h, i) => (
-                <View key={h.time} style={{ width: 48, alignItems: "flex-start" }}>
-                  <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted }}>{i === 0 ? "Now" : hourLabel(h.time)}</Text>
-                  <View style={{ marginVertical: 8 }}><WeatherIcon code={h.code} isDay={h.isDay} size={26} color={C.text} /></View>
-                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.text }}>{h.temp}°</Text>
+                <View key={h.time} style={{ width: 52, alignItems: "flex-start" }}>
+                  <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.muted }}>{i === 0 ? "Now" : hourLabel(h.time)}</Text>
+                  <View style={{ marginVertical: 9 }}><WeatherIcon code={h.code} isDay={h.isDay} size={28} color={C.text} /></View>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 16, color: C.text }}>{h.temp}°</Text>
                 </View>
               ))}
             </ScrollView>
 
             {/* Details */}
-            <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 44, rowGap: 26 }}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 28, rowGap: 22 }}>
               <Stat label="Sunrise" value={clockLabel(w.sunrise)} />
               <Stat label="Sunset" value={clockLabel(w.sunset)} />
               <Stat label="Feels like" value={`${w.feelsLike}°`} />
@@ -91,17 +95,19 @@ export default function WeatherScreen() {
             </View>
 
             {/* Next six days */}
-            <View style={{ flexDirection: "row", marginTop: 54, marginHorizontal: -4 }}>
+            <View>
+            <View style={{ flexDirection: "row", marginTop: 28, marginHorizontal: -4 }}>
               {w.days.slice(1, 7).map(d => (
                 <View key={d.date} style={{ flex: 1, paddingHorizontal: 2 }}>
-                  <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted }} numberOfLines={1}>{`${Number(d.date.slice(8, 10))} ${MONTHS[Number(d.date.slice(5, 7)) - 1]}`}</Text>
-                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, letterSpacing: -0.4, color: C.text, marginTop: 5 }} numberOfLines={1} adjustsFontSizeToFit>{d.min}°/{d.max}°</Text>
+                  <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted }} numberOfLines={1}>{`${Number(d.date.slice(8, 10))} ${MONTHS[Number(d.date.slice(5, 7)) - 1]}`}</Text>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, letterSpacing: -0.5, color: C.text, marginTop: 5 }} numberOfLines={1} adjustsFontSizeToFit>{d.min}°/{d.max}°</Text>
                 </View>
               ))}
             </View>
 
-            <Text style={{ fontFamily: "Sora", fontSize: 10, color: C.faint, marginTop: 40 }}>Weather data by Open-Meteo.com</Text>
-          </>
+            <Text style={{ fontFamily: "Sora", fontSize: 10, color: C.faint, marginTop: 14 }}>Weather data by Open-Meteo.com</Text>
+            </View>
+          </View>
         )}
       </ScrollView>
 
@@ -113,8 +119,8 @@ export default function WeatherScreen() {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ width: "50%", paddingRight: 8 }}>
-      <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.muted }}>{label}</Text>
-      <Text style={{ fontFamily: "Sora-Medium", fontSize: 20, color: C.text, marginTop: 5, letterSpacing: -0.3 }}>{value}</Text>
+      <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.muted }} numberOfLines={1}>{label}</Text>
+      <Text style={{ fontFamily: "Sora-Medium", fontSize: 22, color: C.text, marginTop: 5, letterSpacing: -0.4 }}>{value}</Text>
     </View>
   );
 }

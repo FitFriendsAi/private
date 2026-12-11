@@ -100,7 +100,7 @@ export default function ScheduleScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={["top"]}>
       <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 8, paddingBottom: 60, width: "100%", maxWidth: 560, alignSelf: "center" }}>
+        contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 8, paddingBottom: 60, width: "100%", maxWidth: 560, alignSelf: "center" }}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
           <Pressable onPress={goBack} hitSlop={10} accessibilityLabel="Back" style={{ marginLeft: -6, width: 32, height: 32, justifyContent: "center" }}>
             <ChevronLeft size={24} color={C.text} strokeWidth={1.75} />
@@ -120,7 +120,7 @@ export default function ScheduleScreen() {
           return (
             <View key={date}>
               {newMonth && (
-                <Text style={{ fontFamily: "Sora-Bold", fontSize: 30, color: C.faint, letterSpacing: -1, marginTop: i === 0 ? 10 : 30, marginBottom: 6 }}>
+                <Text style={{ fontFamily: "Sora-Bold", fontSize: 38, color: C.faint, letterSpacing: -1.5, marginTop: i === 0 ? 10 : 34, marginBottom: 8 }}>
                   {MONTH_NAMES[Number(date.slice(5, 7)) - 1]}
                 </Text>
               )}
@@ -150,7 +150,7 @@ export default function ScheduleScreen() {
 
 // ── Day row: rotated date on the side, weekday across the top ────────────────
 
-const DATE_W = 54, DATE_H = 104, DATE_FS = 50;
+const DATE_W = 74, DATE_H = 132, DATE_FS = 80;
 
 function RotatedDate({ n, color }: { n: number; color: string }) {
   return (
@@ -158,7 +158,7 @@ function RotatedDate({ n, color }: { n: number; color: string }) {
       <Text style={{
         position: "absolute", width: DATE_H, height: DATE_W, lineHeight: DATE_W,
         left: (DATE_W - DATE_H) / 2, top: (DATE_H - DATE_W) / 2,
-        fontFamily: "Sora-Bold", fontSize: DATE_FS, letterSpacing: -2, color, textAlign: "right",
+        fontFamily: "Sora-Bold", fontSize: DATE_FS, letterSpacing: -4, color, textAlign: "center",
         transform: [{ rotate: "-90deg" }],
       }}>{n}</Text>
     </View>
@@ -192,30 +192,27 @@ function DayRow({ date, today, expanded, onToggle, tasks, workouts, planned, onT
   };
 
   return (
-    <View style={{ flexDirection: "row", borderTopWidth: 1, borderTopColor: C.line, paddingVertical: 16 }}>
+    <View style={{ flexDirection: "row", borderTopWidth: 1, borderTopColor: C.line, paddingVertical: 18 }}>
       <Pressable onPress={onToggle} accessibilityLabel={`${DAY_NAMES[d.getDay()]} ${d.getDate()}`}>
         <RotatedDate n={d.getDate()} color={ink} />
       </Pressable>
-      <View style={{ width: 1, height: DATE_H, backgroundColor: C.line, marginHorizontal: 14 }} />
+      <View style={{ width: 1, height: DATE_H, backgroundColor: C.line, marginLeft: 12, marginRight: 16 }} />
 
-      <View style={{ flex: 1, minHeight: DATE_H }}>
+      <View style={{ flex: 1, minHeight: DATE_H, justifyContent: expanded ? "flex-start" : "center" }}>
         <Pressable onPress={onToggle}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Text style={{ fontFamily: "Sora-Bold", fontSize: 28, letterSpacing: -0.8, color: ink }} numberOfLines={1} adjustsFontSizeToFit>
+            <Text style={{ fontFamily: "Sora-Bold", fontSize: 31, letterSpacing: -1, color: ink }} numberOfLines={1} adjustsFontSizeToFit>
               {DAY_NAMES[d.getDay()]}
             </Text>
             {isToday && <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: C.text }} />}
           </View>
-          <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted, marginTop: 2 }}>
-            {`${MONTH_NAMES[d.getMonth()]} ${d.getDate()}`}{isToday ? " — Today" : ""}
-          </Text>
           {!expanded && !!summary && (
-            <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: C.text2, marginTop: 10 }} numberOfLines={1}>{summary}</Text>
+            <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: C.text2, marginTop: 6 }} numberOfLines={1}>{summary}</Text>
           )}
         </Pressable>
 
         {expanded && (
-          <View style={{ marginTop: 12 }}>
+          <View style={{ marginTop: 14 }}>
             {/* Workouts: logged, then planned */}
             {workouts.map(w => (
               <Item key={`w${w.id}`} kicker={w.completed ? "Workout done" : "Workout in progress"} title={w.name}
