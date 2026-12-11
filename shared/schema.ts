@@ -1,4 +1,4 @@
-import { pgTable, serial, text, integer, real, boolean, timestamp, date, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, integer, real, boolean, timestamp, date, jsonb, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -8,6 +8,10 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
   name: text("name").notNull(),
+  bio: text("bio"),
+  // When each photo last changed (null = none). The image itself lives in user_photos.
+  avatarUpdatedAt: timestamp("avatar_updated_at"),
+  coverUpdatedAt: timestamp("cover_updated_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -315,6 +319,33 @@ export const friendships = pgTable("friendships", {
 export const insertFriendshipSchema = createInsertSchema(friendships).omit({ id: true, createdAt: true });
 export type Friendship = typeof friendships.$inferSelect;
 export type InsertFriendship = z.infer<typeof insertFriendshipSchema>;
+// A row now means "userId follows friendId": pending until friendId approves, then accepted.
+
+// ─── Profile + cover photos ───────────────────────────────────────────────────
+export const userPhotos = pgTable("user_photos", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  kind: text("kind").notNull(), // "avatar" | "cover"
+  data: text("data").notNull(), // data: URL (resized JPEG)
+}, (t) => ({
+  userKindIdx: uniqueIndex("user_photos_user_kind_idx").on(t.userId, t.kind),
+}));
+
+// ─── Direct messages ──────────────────────────────────────────────────────────
+export const messages = pgTable("messages", {
+  id: serial("id").primaryKey(),
+  senderId: integer("sender_id").notNull().references(() => users.id),
+  recipientId: integer("recipient_id").notNull().references(() => users.id),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  readAt: timestamp("read_at"),
+}, (t) => ({
+  pairIdx: index("messages_pair_idx").on(t.senderId, t.recipientId, t.createdAt),
+}));
+
+export const insertMessageSchema = createInsertSchema(messages).omit({ id: true, createdAt: true, readAt: true });
+export type Message = typeof messages.$inferSelect;
+export type InsertMessage = z.infer<typeof insertMessageSchema>;
 
 // ─── Workout Sets ─────────────────────────────────────────────────────────────
 export const workoutSets = pgTable("workout_sets", {

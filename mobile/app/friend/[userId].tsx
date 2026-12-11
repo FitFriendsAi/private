@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { View, Text, ScrollView, Pressable, Modal } from "react-native";
+import { View, Text, ScrollView, Pressable, Modal, Image } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
@@ -10,9 +10,10 @@ import { gramsToLbs } from "@/lib/utils";
 import Svg, { Circle, Polyline, Rect, Line } from "react-native-svg";
 import {
   ArrowLeft, Scale, Dumbbell, ChevronDown, X, Flame, BarChart2,
-  GitCompareArrows,
+  GitCompareArrows, MessageCircle,
 } from "lucide-react-native";
 import { C } from "@/lib/theme";
+import { PersonAvatar, confirmUnfollow, photoUri, useFollowActions } from "@/components/social";
 
 const LIME   = C.text;
 const BLUE   = C.text2;
@@ -214,20 +215,6 @@ function StrengthLine({
   );
 }
 
-// ── Avatar ───────────────────────────────────────────────────────────────────
-function Avatar({ initials, color, size = 56 }: { initials: string; color: string; size?: number }) {
-  return (
-    <View style={{
-      width: size, height: size, borderRadius: size / 2,
-      backgroundColor: color, alignItems: "center", justifyContent: "center",
-    }}>
-      <Text style={{ fontFamily: "Sora-Bold", fontSize: size * 0.36, color: C.bg }}>
-        {initials}
-      </Text>
-    </View>
-  );
-}
-
 // ── Legend chip ────────────────────────────────────────────────────────────────
 function LegendChip({ color, label }: { color: string; label: string }) {
   const { palette } = useTheme();
@@ -245,6 +232,7 @@ export default function FriendProfileScreen() {
   const friendId   = Number(userId);
   const router     = useRouter();
   const { user }   = useAuth();
+  const { unfollow } = useFollowActions();
   const { palette } = useTheme();
   const { card, cardBorder: border, text, muted, bg } = palette;
 
@@ -397,9 +385,13 @@ export default function FriendProfileScreen() {
 
         {/* ── Profile card ── */}
         {friendCard && (
-          <View style={{ marginHorizontal: 16, marginBottom: 16, backgroundColor: card, borderRadius: 20, borderWidth: 1, borderColor: border, padding: 20 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 16, marginBottom: 16 }}>
-              <Avatar initials={friendCard.initials} color={friendCard.color} size={64} />
+          <View style={{ marginHorizontal: 16, marginBottom: 16, backgroundColor: card, borderRadius: 20, borderWidth: 1, borderColor: border, padding: 20, overflow: "hidden" }}>
+            {friendCard.coverUrl ? (
+              <Image source={{ uri: photoUri(friendCard.coverUrl)! }} resizeMode="cover"
+                style={{ height: 120, marginTop: -20, marginHorizontal: -20, marginBottom: 16 }} />
+            ) : null}
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 16, marginBottom: friendCard.bio ? 10 : 16 }}>
+              <PersonAvatar person={friendCard} size={64} />
               <View style={{ flex: 1 }}>
                 <Text style={{ fontFamily: "Sora-Bold", fontSize: 22, color: text }}>{friendCard.name}</Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 3 }}>
@@ -416,6 +408,25 @@ export default function FriendProfileScreen() {
                 <Text style={{ fontFamily: "Sora", fontSize: 10, color: muted }}>pts</Text>
               </View>
             </View>
+
+            {friendCard.bio ? (
+              <Text style={{ fontFamily: "Sora", fontSize: 13, lineHeight: 19, color: C.text2, marginBottom: 16 }}>{friendCard.bio}</Text>
+            ) : null}
+
+            {friendCard.id !== user?.id && (
+              <View style={{ flexDirection: "row", gap: 8, marginBottom: 8 }}>
+                <Pressable onPress={() => router.push(`/messages/${friendCard.id}` as any)}
+                  style={({ pressed }) => ({ flex: 1, height: 44, borderRadius: 999, backgroundColor: C.text, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1 })}>
+                  <MessageCircle size={16} color={C.bg} />
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.bg }}>Message</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => confirmUnfollow(friendCard.name, () => unfollow.mutate(friendCard.id, { onSuccess: () => router.back() }))}
+                  style={({ pressed }) => ({ flex: 1, height: 44, borderRadius: 999, borderWidth: 1, borderColor: C.line, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1 })}>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text }}>Following</Text>
+                </Pressable>
+              </View>
+            )}
 
             {/* Compare toggle */}
             <Pressable

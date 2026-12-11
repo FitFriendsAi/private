@@ -21,7 +21,7 @@ import {
   insertExerciseSchema, insertWorkoutTemplateSchema, insertTemplateExerciseSchema,
   insertWorkoutSchema, insertWorkoutSetSchema, insertHeartRateLogSchema,
   insertSavedMealSchema, insertMealIngredientSchema,
-  type InsertWorkoutSet,
+  type InsertWorkoutSet, type Friendship,
 } from "../shared/schema.js";
 import { getStrengthStandard, computeThresholds, getLevelIndex, LEVEL_NAMES } from "../shared/strength-standards.js";
 import { z } from "zod";
@@ -106,6 +106,18 @@ async function recalculateTargets(userId: number) {
   await storage.upsertNutritionTarget(userId, { effectiveDate: new Date().toISOString().slice(0, 10), ...targets, source: "auto_calc", reason: blendedTdee ? `blended TDEE (${adaptive!.confidence} confidence)` : null });
 }
 
+/** Address of a user's photo; the v= part changes whenever the photo does, so it can be cached forever. */
+function avatarUrl(u: { id: number; avatarUpdatedAt?: Date | null }): string | null {
+  return u.avatarUpdatedAt ? `/api/users/${u.id}/avatar?v=${new Date(u.avatarUpdatedAt).getTime().toString(36)}` : null;
+}
+function coverUrl(u: { id: number; coverUpdatedAt?: Date | null }): string | null {
+  return u.coverUpdatedAt ? `/api/users/${u.id}/cover?v=${new Date(u.coverUpdatedAt).getTime().toString(36)}` : null;
+}
+
+function publicMe(u: { id: number; email: string; name: string; bio?: string | null; avatarUpdatedAt?: Date | null; coverUpdatedAt?: Date | null }) {
+  return { id: u.id, email: u.email, name: u.name, bio: u.bio ?? null, avatarUrl: avatarUrl(u), coverUrl: coverUrl(u) };
+}
+
 export function registerRoutes(app: Express) {
   // ── Auth ────────────────────────────────────────────────────────────────────
   app.post("/api/auth/register", async (req, res) => {
@@ -117,7 +129,7 @@ export function registerRoutes(app: Express) {
       const user = await storage.createUser({ email, name, passwordHash });
       req.login(user, (err) => {
         if (err) return res.sendStatus(500);
-        res.json({ id: user.id, email: user.email, name: user.name });
+        res.json(publicMe(user));
       });
     } catch (err: any) {
       res.status(400).json({ message: err.message });
@@ -130,7 +142,7 @@ export function registerRoutes(app: Express) {
       if (!user) return res.status(401).json({ message: info?.message || "Invalid credentials" });
       req.login(user, (err) => {
         if (err) return next(err);
-        res.json({ id: user.id, email: user.email, name: user.name });
+        res.json(publicMe(user));
       });
     })(req, res, next);
   });
@@ -170,7 +182,7 @@ export function registerRoutes(app: Express) {
       const ok = await verifyPassword(password, user.passwordHash);
       if (!ok) return res.status(401).json({ message: "Invalid credentials" });
       const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: "90d" });
-      res.json({ token, user: { id: user.id, email: user.email, name: user.name } });
+      res.json({ token, user: publicMe(user) });
     } catch (err: any) {
       // Distinguish DB errors from validation errors
       const isDbError = err.code && /^[0-9A-Z]{5}$/.test(err.code);
@@ -187,7 +199,7 @@ export function registerRoutes(app: Express) {
     if (!mobile) return;
     const user = await storage.getUserById(mobile.id);
     if (!user) return res.sendStatus(404);
-    res.json({ id: user.id, email: user.email, name: user.name });
+    res.json(publicMe(user));
   });
 
   // ── Password reset ──────────────────────────────────────────────────────────
@@ -237,7 +249,7 @@ export function registerRoutes(app: Express) {
     }
     await storage.updateUserPassword(user.id, await hashPassword(password));
     const loginToken = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: "90d" });
-    res.json({ token: loginToken, user: { id: user.id, email: user.email, name: user.name } });
+    res.json({ token: loginToken, user: publicMe(user) });
   });
 
   // ── Profile ─────────────────────────────────────────────────────────────────
@@ -1751,9 +1763,8 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     if (!friendUserId) return res.status(400).json({ message: "friendUserId is required" });
 
     try {
-      const friendship = await storage.getFriendship(userId, friendUserId);
-      if (!friendship || friendship.status !== "accepted") {
-        return res.status(403).json({ message: "You can only share routines with accepted friends" });
+      if (!(await storage.canInteract(userId, friendUserId))) {
+        return res.status(403).json({ message: "You can only share routines with people you follow or who follow you" });
       }
 
       const userTemplates = await storage.getTemplates(userId);
@@ -2809,6 +2820,9 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     return {
       id:       user.id,
       name:     user.name,
+      bio:      user.bio ?? null,
+      avatarUrl: avatarUrl(user),
+      coverUrl: coverUrl(user),
       initials: (user.name[0] ?? "?").toUpperCase(),
       color:    friendColor(user.id),
       streak:   score.streak,
@@ -2881,8 +2895,11 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       name:             u.name,
       initials:         (u.name[0] ?? "?").toUpperCase(),
       color:            friendColor(u.id),
+      avatarUrl:        avatarUrl(u),
+      bio:              u.bio ?? null,
       friendshipStatus: u.friendshipStatus,
       friendshipId:     u.friendshipId,
+      followsMe:        u.followsMe,
     })));
   });
 
@@ -2891,9 +2908,9 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     if (!requireAuth(req, res)) return;
     const userId = (req.user as any).id;
     const { targetId } = z.object({ targetId: z.number().int().positive() }).parse(req.body);
-    if (targetId === userId) return res.status(400).json({ message: "Cannot add yourself" });
+    if (targetId === userId) return res.status(400).json({ message: "You can't follow yourself" });
     const existing = await storage.getFriendship(userId, targetId);
-    if (existing) return res.status(409).json({ message: "Friendship already exists" });
+    if (existing) return res.status(409).json({ message: existing.status === "accepted" ? "You already follow them" : "Follow request already sent" });
     const target = await storage.getUserById(targetId);
     if (!target) return res.status(404).json({ message: "User not found" });
     const f = await storage.sendFriendRequest(userId, targetId);
@@ -3014,6 +3031,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       id:        p.friendship.id,
       senderId:  p.sender.id,
       senderName: p.sender.name,
+      avatarUrl: avatarUrl(p.sender),
       color:     friendColor(p.sender.id),
       initials:  (p.sender.name[0] ?? "?").toUpperCase(),
     })));
@@ -3026,9 +3044,9 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const { email } = z.object({ email: z.string().email() }).parse(req.body);
     const target = await storage.getUserByEmail(email);
     if (!target) return res.status(404).json({ message: "No user with that email" });
-    if (target.id === userId) return res.status(400).json({ message: "Cannot add yourself" });
+    if (target.id === userId) return res.status(400).json({ message: "You can't follow yourself" });
     const existing = await storage.getFriendship(userId, target.id);
-    if (existing) return res.status(409).json({ message: "Friendship already exists" });
+    if (existing) return res.status(409).json({ message: existing.status === "accepted" ? "You already follow them" : "Follow request already sent" });
     const f = await storage.sendFriendRequest(userId, target.id);
     res.status(201).json(f);
   });
@@ -3100,6 +3118,154 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     }
     const data = await storage.getExerciseHistory(exerciseId, friendId);
     res.json(data);
+  });
+
+  // ── Profile info (name, bio, photo) ────────────────────────────────────────
+  app.patch("/api/me", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = (req.user as any).id;
+    const photo = z.string().regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/, "Photo must be a JPEG, PNG or WebP image")
+      .max(3_000_000, "Photo is too large").nullable().optional();
+    const parsed = z.object({
+      name:   z.string().trim().min(1, "Name can't be empty").max(60).optional(),
+      bio:    z.string().trim().max(160, "Bio is limited to 160 characters").nullable().optional(),
+      avatar: photo,
+      cover:  photo,
+    }).strict().safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? "Invalid profile" });
+    const { avatar, cover, ...info } = parsed.data;
+    if (info.bio === "") info.bio = null;
+    let user = await storage.getUserById(userId);
+    if (!user) return res.sendStatus(404);
+    if (Object.keys(info).length) user = await storage.updateUserProfileInfo(userId, info) ?? user;
+    if (avatar !== undefined) user = await storage.setUserPhoto(userId, "avatar", avatar) ?? user;
+    if (cover !== undefined) user = await storage.setUserPhoto(userId, "cover", cover) ?? user;
+    res.json(publicMe(user));
+  });
+
+  /** Profile and cover photos are public, like on most social apps; the URL changes when the photo does. */
+  app.get("/api/users/:id/:kind(avatar|cover)", async (req, res) => {
+    const data = await storage.getUserPhoto(Number(req.params.id), req.params.kind as "avatar" | "cover");
+    const m = data?.match(/^data:(image\/[a-z]+);base64,(.+)$/);
+    if (!m) return res.sendStatus(404);
+    res.set("Content-Type", m[1]);
+    res.set("Cache-Control", "public, max-age=31536000, immutable");
+    res.send(Buffer.from(m[2], "base64"));
+  });
+
+  // ── Followers / following ──────────────────────────────────────────────────
+  /** Everyone around me, with the state of the button next to each person */
+  app.get("/api/follows", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = (req.user as any).id;
+    const rows = await storage.getFollowRows(userId);
+    const ids = [...new Set(rows.map(r => (r.userId === userId ? r.friendId : r.userId)))];
+    const people = await storage.usersByIds(ids);
+    const scores = new Map(await Promise.all(ids.map(async id => [id, await storage.getScore(id)] as const)));
+
+    const person = (id: number) => {
+      const u = people.get(id);
+      if (!u) return null;
+      const mine = rows.find(r => r.userId === userId && r.friendId === id);
+      const theirs = rows.find(r => r.userId === id && r.friendId === userId);
+      const score = scores.get(id);
+      return {
+        id, name: u.name, bio: u.bio ?? null, avatarUrl: avatarUrl(u),
+        initials: (u.name[0] ?? "?").toUpperCase(), color: friendColor(id),
+        streak: score?.streak ?? 0, workouts: score?.workouts ?? 0,
+        iFollow: mine?.status === "accepted" ? "following" : mine ? "requested" : "none",
+        followsMe: theirs?.status === "accepted",
+        requestId: theirs?.status === "pending" ? theirs.id : undefined,
+      };
+    };
+    const list = (pick: (r: Friendship) => number | null) =>
+      rows.map(pick).filter((id): id is number => id !== null).map(person).filter(Boolean)
+        .sort((a: any, b: any) => a.name.localeCompare(b.name));
+
+    res.json({
+      followers: list(r => (r.friendId === userId && r.status === "accepted" ? r.userId : null)),
+      following: list(r => (r.userId === userId && r.status === "accepted" ? r.friendId : null)),
+      requests:  list(r => (r.friendId === userId && r.status === "pending" ? r.userId : null)),
+    });
+  });
+
+  app.post("/api/follows/:userId", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = (req.user as any).id;
+    const targetId = Number(req.params.userId);
+    if (!Number.isInteger(targetId) || targetId === userId) return res.status(400).json({ message: "You can't follow yourself" });
+    if (!(await storage.getUserById(targetId))) return res.status(404).json({ message: "User not found" });
+    const existing = await storage.getFriendship(userId, targetId);
+    res.status(existing ? 200 : 201).json(existing ?? await storage.sendFriendRequest(userId, targetId));
+  });
+
+  /** Unfollow, or cancel a request I sent */
+  app.delete("/api/follows/:userId", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    await storage.removeFriendship((req.user as any).id, Number(req.params.userId));
+    res.sendStatus(204);
+  });
+
+  /** Remove someone who follows me, or decline their request */
+  app.delete("/api/followers/:userId", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    await storage.removeFriendship(Number(req.params.userId), (req.user as any).id);
+    res.sendStatus(204);
+  });
+
+  // ── Messages ───────────────────────────────────────────────────────────────
+  /** Conversations, newest first, with unread counts */
+  app.get("/api/messages", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = (req.user as any).id;
+    const recent = await storage.getRecentMessages(userId);
+    const byPerson = new Map<number, { last: typeof recent[number]; unread: number }>();
+    for (const m of recent) {
+      const other = m.senderId === userId ? m.recipientId : m.senderId;
+      const entry = byPerson.get(other) ?? { last: m, unread: 0 };
+      if (m.recipientId === userId && !m.readAt) entry.unread++;
+      byPerson.set(other, entry);
+    }
+    const people = await storage.usersByIds([...byPerson.keys()]);
+    res.json([...byPerson.entries()].flatMap(([id, { last, unread }]) => {
+      const u = people.get(id);
+      if (!u) return [];
+      return [{
+        user: { id, name: u.name, avatarUrl: avatarUrl(u), initials: (u.name[0] ?? "?").toUpperCase(), color: friendColor(id) },
+        last: { body: last.body, createdAt: last.createdAt, mine: last.senderId === userId },
+        unread,
+      }];
+    }));
+  });
+
+  app.get("/api/messages/:userId", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = (req.user as any).id;
+    const otherId = Number(req.params.userId);
+    const other = await storage.getUserById(otherId);
+    if (!other) return res.sendStatus(404);
+    const [thread, canMessage] = await Promise.all([storage.getThread(userId, otherId), storage.canInteract(userId, otherId)]);
+    // Only reveal a stranger's details if there is already a conversation
+    if (!canMessage && thread.length === 0) return res.status(403).json({ message: "You can message people you follow or who follow you" });
+    await storage.markThreadRead(userId, otherId);
+    res.json({
+      user: { id: otherId, name: other.name, avatarUrl: avatarUrl(other), initials: (other.name[0] ?? "?").toUpperCase(), color: friendColor(otherId) },
+      canMessage,
+      messages: thread.map(m => ({ id: m.id, body: m.body, createdAt: m.createdAt, mine: m.senderId === userId })),
+    });
+  });
+
+  app.post("/api/messages/:userId", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = (req.user as any).id;
+    const otherId = Number(req.params.userId);
+    const parsed = z.object({ body: z.string().trim().min(1).max(2000) }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Messages need 1–2000 characters" });
+    if (otherId === userId || !(await storage.canInteract(userId, otherId))) {
+      return res.status(403).json({ message: "You can message people you follow or who follow you" });
+    }
+    const m = await storage.sendMessage(userId, otherId, parsed.data.body);
+    res.status(201).json({ id: m.id, body: m.body, createdAt: m.createdAt, mine: true });
   });
 
   // ── Invitations ─────────────────────────────────────────────────────────────

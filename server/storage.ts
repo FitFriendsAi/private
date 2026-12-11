@@ -9,8 +9,8 @@ import {
   users, userProfiles, goals, bodyMeasurements, progressPhotos, foodItems, foodLog,
   nutritionTargets, waterLog, supplementLog, exercises, workoutTemplates,
   templateExercises, workouts, workoutSets, heartRateLog, savedMeals, mealIngredients,
-  friendships, aiCoachPlans, activeRoutines, userBadges,
-  type User, type UserProfile, type Goal, type BodyMeasurement, type ProgressPhoto, type FoodItem,
+  friendships, aiCoachPlans, activeRoutines, userBadges, messages, userPhotos,
+  type Message, type User, type UserProfile, type Goal, type BodyMeasurement, type ProgressPhoto, type FoodItem,
   type FoodLogEntry, type NutritionTarget, type WaterLogEntry, type SupplementLogEntry,
   type Exercise, type WorkoutTemplate, type TemplateExercise, type Workout, type WorkoutSet,
   type HeartRateLogEntry, type InsertHeartRateLogEntry,
@@ -66,6 +66,31 @@ export const storage = {
   },
   async updateUserPassword(id: number, passwordHash: string): Promise<void> {
     await db.update(users).set({ passwordHash }).where(eq(users.id, id));
+  },
+  async updateUserProfileInfo(id: number, data: { name?: string; bio?: string | null }): Promise<User | undefined> {
+    const [user] = await db.update(users).set(data).where(eq(users.id, id)).returning();
+    return user;
+  },
+
+  /** Save (or with null, remove) a user's profile or cover photo */
+  async setUserPhoto(userId: number, kind: "avatar" | "cover", dataUrl: string | null): Promise<User | undefined> {
+    if (dataUrl) {
+      await db.insert(userPhotos).values({ userId, kind, data: dataUrl })
+        .onConflictDoUpdate({ target: [userPhotos.userId, userPhotos.kind], set: { data: dataUrl } });
+    } else {
+      await db.delete(userPhotos).where(and(eq(userPhotos.userId, userId), eq(userPhotos.kind, kind)));
+    }
+    const stamp = dataUrl ? new Date() : null;
+    const [user] = await db.update(users)
+      .set(kind === "avatar" ? { avatarUpdatedAt: stamp } : { coverUpdatedAt: stamp })
+      .where(eq(users.id, userId)).returning();
+    return user;
+  },
+
+  async getUserPhoto(userId: number, kind: "avatar" | "cover"): Promise<string | undefined> {
+    const [row] = await db.select({ data: userPhotos.data }).from(userPhotos)
+      .where(and(eq(userPhotos.userId, userId), eq(userPhotos.kind, kind)));
+    return row?.data;
   },
 
   // ── Profile ────────────────────────────────────────────────────────────────
@@ -1040,25 +1065,25 @@ export const storage = {
     return entries;
   },
 
-  // ── Friendships ────────────────────────────────────────────────────────────
-  /** Return the friendship row (either direction) between two users, if any */
-  async getFriendship(userId: number, friendId: number): Promise<Friendship | undefined> {
+  // ── Follows ────────────────────────────────────────────────────────────
+  // A friendships row means "userId follows friendId". It is pending until
+  // friendId approves the request, then accepted.
+
+  /** The follow row from follower → target, if any */
+  async getFriendship(followerId: number, targetId: number): Promise<Friendship | undefined> {
     const [row] = await db.select().from(friendships).where(
-      or(
-        and(eq(friendships.userId, userId), eq(friendships.friendId, friendId)),
-        and(eq(friendships.userId, friendId), eq(friendships.friendId, userId)),
-      )
+      and(eq(friendships.userId, followerId), eq(friendships.friendId, targetId))
     );
     return row;
   },
 
-  /** Create a pending friend request (userId → friendId) */
-  async sendFriendRequest(userId: number, friendId: number): Promise<Friendship> {
-    const [row] = await db.insert(friendships).values({ userId, friendId, status: "pending" }).returning();
+  /** Ask to follow someone (pending until they approve) */
+  async sendFriendRequest(followerId: number, targetId: number): Promise<Friendship> {
+    const [row] = await db.insert(friendships).values({ userId: followerId, friendId: targetId, status: "pending" }).returning();
     return row;
   },
 
-  /** Accept a friend request — only the recipient (friendId) may accept */
+  /** Approve a follow request — only the person being followed may */
   async acceptFriendRequest(id: number, recipientUserId: number): Promise<Friendship | undefined> {
     const [row] = await db.update(friendships)
       .set({ status: "accepted" })
@@ -1067,48 +1092,86 @@ export const storage = {
     return row;
   },
 
-  /** Remove a friendship (either direction) */
-  async removeFriendship(userId: number, friendId: number): Promise<void> {
+  /** Stop following (or cancel a request): removes follower → target only */
+  async removeFriendship(followerId: number, targetId: number): Promise<void> {
     await db.delete(friendships).where(
-      or(
-        and(eq(friendships.userId, userId), eq(friendships.friendId, friendId)),
-        and(eq(friendships.userId, friendId), eq(friendships.friendId, userId)),
-      )
+      and(eq(friendships.userId, followerId), eq(friendships.friendId, targetId))
     );
   },
 
-  /** Get all accepted friends for a user, joined with their user record */
-  async getFriends(userId: number): Promise<{ friendship: Friendship; friend: User }[]> {
-    const rows = await db.select().from(friendships)
-      .where(and(
-        or(eq(friendships.userId, userId), eq(friendships.friendId, userId)),
-        eq(friendships.status, "accepted"),
-      ));
-    const result: { friendship: Friendship; friend: User }[] = [];
-    for (const f of rows) {
-      const friendUserId = f.userId === userId ? f.friendId : f.userId;
-      const [friend] = await db.select().from(users).where(eq(users.id, friendUserId));
-      if (friend) result.push({ friendship: f, friend });
-    }
-    return result;
+  async usersByIds(ids: number[]): Promise<Map<number, User>> {
+    if (!ids.length) return new Map();
+    const rows = await db.select().from(users).where(inArray(users.id, ids));
+    return new Map(rows.map(u => [u.id, u]));
   },
 
-  /** Pending requests incoming to this user */
+  /** People this user follows (accepted). Kept as getFriends for existing callers. */
+  async getFriends(userId: number): Promise<{ friendship: Friendship; friend: User }[]> {
+    const rows = await db.select().from(friendships)
+      .where(and(eq(friendships.userId, userId), eq(friendships.status, "accepted")));
+    const people = await this.usersByIds(rows.map(r => r.friendId));
+    return rows.flatMap(f => people.get(f.friendId) ? [{ friendship: f, friend: people.get(f.friendId)! }] : []);
+  },
+
+  /** People who follow this user (accepted) */
+  async getFollowers(userId: number): Promise<{ friendship: Friendship; follower: User }[]> {
+    const rows = await db.select().from(friendships)
+      .where(and(eq(friendships.friendId, userId), eq(friendships.status, "accepted")));
+    const people = await this.usersByIds(rows.map(r => r.userId));
+    return rows.flatMap(f => people.get(f.userId) ? [{ friendship: f, follower: people.get(f.userId)! }] : []);
+  },
+
+  /** Follow requests waiting for this user's approval */
   async getPendingRequests(userId: number): Promise<{ friendship: Friendship; sender: User }[]> {
     const rows = await db.select().from(friendships)
       .where(and(eq(friendships.friendId, userId), eq(friendships.status, "pending")));
-    const result: { friendship: Friendship; sender: User }[] = [];
-    for (const f of rows) {
-      const [sender] = await db.select().from(users).where(eq(users.id, f.userId));
-      if (sender) result.push({ friendship: f, sender });
-    }
-    return result;
+    const people = await this.usersByIds(rows.map(r => r.userId));
+    return rows.flatMap(f => people.get(f.userId) ? [{ friendship: f, sender: people.get(f.userId)! }] : []);
   },
 
-  /** Check if two users are accepted friends */
-  async areFriends(userId: number, friendId: number): Promise<boolean> {
-    const row = await this.getFriendship(userId, friendId);
+  /** Every follow row this user is part of, for computing button states */
+  async getFollowRows(userId: number): Promise<Friendship[]> {
+    return db.select().from(friendships)
+      .where(or(eq(friendships.userId, userId), eq(friendships.friendId, userId)));
+  },
+
+  /** True when viewer follows target (accepted) — what lets viewer see target's data */
+  async areFriends(viewerId: number, targetId: number): Promise<boolean> {
+    const row = await this.getFriendship(viewerId, targetId);
     return row?.status === "accepted";
+  },
+
+  /** Either one follows the other — enough to message or share a routine */
+  async canInteract(a: number, b: number): Promise<boolean> {
+    return (await this.areFriends(a, b)) || (await this.areFriends(b, a));
+  },
+
+  // ── Messages ───────────────────────────────────────────────────────────────
+  async sendMessage(senderId: number, recipientId: number, body: string): Promise<Message> {
+    const [m] = await db.insert(messages).values({ senderId, recipientId, body }).returning();
+    return m;
+  },
+
+  /** Newest `limit` messages between two people, returned oldest first */
+  async getThread(a: number, b: number, limit = 200): Promise<Message[]> {
+    const rows = await db.select().from(messages).where(or(
+      and(eq(messages.senderId, a), eq(messages.recipientId, b)),
+      and(eq(messages.senderId, b), eq(messages.recipientId, a)),
+    )).orderBy(desc(messages.createdAt), desc(messages.id)).limit(limit);
+    return rows.reverse();
+  },
+
+  async markThreadRead(readerId: number, otherId: number): Promise<void> {
+    await db.update(messages).set({ readAt: new Date() }).where(and(
+      eq(messages.senderId, otherId), eq(messages.recipientId, readerId), isNull(messages.readAt),
+    ));
+  },
+
+  /** Recent messages involving this user, newest first (grouped into conversations by the route) */
+  async getRecentMessages(userId: number, limit = 500): Promise<Message[]> {
+    return db.select().from(messages)
+      .where(or(eq(messages.senderId, userId), eq(messages.recipientId, userId)))
+      .orderBy(desc(messages.createdAt), desc(messages.id)).limit(limit);
   },
 
   /** Search users by name or email, excluding self, returning friendship status.
@@ -1116,8 +1179,11 @@ export const storage = {
   async searchUsers(currentUserId: number, query: string): Promise<Array<{
     id: number;
     name: string;
+    avatarUpdatedAt: Date | null;
+    bio: string | null;
     friendshipStatus: "none" | "pending_sent" | "pending_received" | "friends";
     friendshipId?: number;
+    followsMe: boolean;
   }>> {
     const q = query.trim();
     const results = await db.select().from(users)
@@ -1135,20 +1201,21 @@ export const storage = {
       .orderBy(users.name)
       .limit(50);
 
-    return await Promise.all(results.map(async (u) => {
-      const friendship = await this.getFriendship(currentUserId, u.id);
-      let friendshipStatus: "none" | "pending_sent" | "pending_received" | "friends" = "none";
-      if (friendship) {
-        if (friendship.status === "accepted") {
-          friendshipStatus = "friends";
-        } else if (friendship.userId === currentUserId) {
-          friendshipStatus = "pending_sent";
-        } else {
-          friendshipStatus = "pending_received";
-        }
-      }
-      return { id: u.id, name: u.name, friendshipStatus, friendshipId: friendship?.id };
-    }));
+    const rows = await this.getFollowRows(currentUserId);
+    return results.map(u => {
+      const mine = rows.find(r => r.userId === currentUserId && r.friendId === u.id);
+      const theirs = rows.find(r => r.userId === u.id && r.friendId === currentUserId);
+      const friendshipStatus: "none" | "pending_sent" | "pending_received" | "friends" =
+        mine?.status === "accepted" ? "friends"
+        : mine ? "pending_sent"
+        : theirs?.status === "pending" ? "pending_received"
+        : "none";
+      return {
+        id: u.id, name: u.name, avatarUpdatedAt: u.avatarUpdatedAt, bio: u.bio, friendshipStatus,
+        friendshipId: friendshipStatus === "pending_received" ? theirs?.id : mine?.id,
+        followsMe: theirs?.status === "accepted",
+      };
+    });
   },
 
   /**

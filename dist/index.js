@@ -476,22 +476,22 @@ var require_content_type = __commonJS({
       if (typeof header !== "string") {
         throw new TypeError("argument string is required to be a string");
       }
-      var index = header.indexOf(";");
-      var type = index !== -1 ? header.slice(0, index).trim() : header.trim();
+      var index2 = header.indexOf(";");
+      var type = index2 !== -1 ? header.slice(0, index2).trim() : header.trim();
       if (!TYPE_REGEXP.test(type)) {
         throw new TypeError("invalid media type");
       }
       var obj = new ContentType(type.toLowerCase());
-      if (index !== -1) {
+      if (index2 !== -1) {
         var key;
         var match;
         var value;
-        PARAM_REGEXP.lastIndex = index;
+        PARAM_REGEXP.lastIndex = index2;
         while (match = PARAM_REGEXP.exec(header)) {
-          if (match.index !== index) {
+          if (match.index !== index2) {
             throw new TypeError("invalid parameter format");
           }
-          index += match[0].length;
+          index2 += match[0].length;
           key = match[1].toLowerCase();
           value = match[2];
           if (value.charCodeAt(0) === 34) {
@@ -502,7 +502,7 @@ var require_content_type = __commonJS({
           }
           obj.parameters[key] = value;
         }
-        if (index !== header.length) {
+        if (index2 !== header.length) {
           throw new TypeError("invalid parameter format");
         }
       }
@@ -1063,16 +1063,16 @@ var require_debug = __commonJS({
         if ("string" !== typeof args[0]) {
           args.unshift("%O");
         }
-        var index = 0;
+        var index2 = 0;
         args[0] = args[0].replace(/%([a-zA-Z%])/g, function(match, format) {
           if (match === "%%") return match;
-          index++;
+          index2++;
           var formatter = exports.formatters[format];
           if ("function" === typeof formatter) {
-            var val = args[index];
+            var val = args[index2];
             match = formatter.call(self2, val);
-            args.splice(index, 1);
-            index--;
+            args.splice(index2, 1);
+            index2--;
           }
           return match;
         });
@@ -1170,13 +1170,13 @@ var require_browser = __commonJS({
       if (!useColors2) return;
       var c3 = "color: " + this.color;
       args.splice(1, 0, c3, "color: inherit");
-      var index = 0;
+      var index2 = 0;
       var lastC = 0;
       args[0].replace(/%[a-zA-Z%]/g, function(match) {
         if ("%%" === match) return;
-        index++;
+        index2++;
         if ("%c" === match) {
-          lastC = index;
+          lastC = index2;
         }
       });
       args.splice(lastC, 0, c3);
@@ -5432,19 +5432,19 @@ var require_media_typer = __commonJS({
       if (typeof string !== "string") {
         throw new TypeError("argument string is required to be a string");
       }
-      var index = string.indexOf(";");
-      var type = index !== -1 ? string.substr(0, index) : string;
+      var index2 = string.indexOf(";");
+      var type = index2 !== -1 ? string.substr(0, index2) : string;
       var key;
       var match;
       var obj = splitType(type);
       var params = {};
       var value;
-      paramRegExp.lastIndex = index;
+      paramRegExp.lastIndex = index2;
       while (match = paramRegExp.exec(string)) {
-        if (match.index !== index) {
+        if (match.index !== index2) {
           throw new TypeError("invalid parameter format");
         }
-        index += match[0].length;
+        index2 += match[0].length;
         key = match[1].toLowerCase();
         value = match[2];
         if (value[0] === '"') {
@@ -5452,7 +5452,7 @@ var require_media_typer = __commonJS({
         }
         params[key] = value;
       }
-      if (index !== -1 && index !== string.length) {
+      if (index2 !== -1 && index2 !== string.length) {
         throw new TypeError("invalid parameter format");
       }
       obj.parameters = params;
@@ -5484,10 +5484,10 @@ var require_media_typer = __commonJS({
       var type = match[1];
       var subtype = match[2];
       var suffix;
-      var index = subtype.lastIndexOf("+");
-      if (index !== -1) {
-        suffix = subtype.substr(index + 1);
-        subtype = subtype.substr(0, index);
+      var index2 = subtype.lastIndexOf("+");
+      if (index2 !== -1) {
+        suffix = subtype.substr(index2 + 1);
+        subtype = subtype.substr(0, index2);
       }
       var obj = {
         type,
@@ -14309,10 +14309,10 @@ var require_json = __commonJS({
       };
     }
     function createStrictSyntaxError(str, char2) {
-      var index = str.indexOf(char2);
+      var index2 = str.indexOf(char2);
       var partial = "";
-      if (index !== -1) {
-        partial = str.substring(0, index) + new Array(str.length - index + 1).join(JSON_SYNTAX_CHAR);
+      if (index2 !== -1) {
+        partial = str.substring(0, index2) + new Array(str.length - index2 + 1).join(JSON_SYNTAX_CHAR);
       }
       try {
         JSON.parse(partial);
@@ -14320,7 +14320,7 @@ var require_json = __commonJS({
       } catch (e2) {
         return normalizeJsonSyntaxError(e2, {
           message: e2.message.replace(JSON_SYNTAX_REGEXP, function(placeholder) {
-            return str.substring(index, index + placeholder.length);
+            return str.substring(index2, index2 + placeholder.length);
           }),
           stack: e2.stack
         });
@@ -16837,18 +16837,18 @@ var require_parse = __commonJS({
           obj = options.plainObjects ? { __proto__: null } : {};
           var cleanRoot = root.charAt(0) === "[" && root.charAt(root.length - 1) === "]" ? root.slice(1, -1) : root;
           var decodedRoot = options.decodeDotInKeys ? cleanRoot.replace(/%2E/g, ".") : cleanRoot;
-          var index = parseInt(decodedRoot, 10);
-          var isValidArrayIndex = !isNaN(index) && root !== decodedRoot && String(index) === decodedRoot && index >= 0 && options.parseArrays;
+          var index2 = parseInt(decodedRoot, 10);
+          var isValidArrayIndex = !isNaN(index2) && root !== decodedRoot && String(index2) === decodedRoot && index2 >= 0 && options.parseArrays;
           if (!options.parseArrays && decodedRoot === "") {
             obj = { 0: leaf };
-          } else if (isValidArrayIndex && index < options.arrayLimit) {
+          } else if (isValidArrayIndex && index2 < options.arrayLimit) {
             obj = [];
-            obj[index] = leaf;
+            obj[index2] = leaf;
           } else if (isValidArrayIndex && options.throwOnLimitExceeded) {
             throw new RangeError("Array limit exceeded. Only " + options.arrayLimit + " element" + (options.arrayLimit === 1 ? "" : "s") + " allowed in an array.");
           } else if (isValidArrayIndex) {
-            obj[index] = leaf;
-            utils.markOverflow(obj, index);
+            obj[index2] = leaf;
+            utils.markOverflow(obj, index2);
           } else if (decodedRoot !== "__proto__") {
             obj[decodedRoot] = leaf;
           }
@@ -17133,14 +17133,14 @@ var require_urlencoded = __commonJS({
     }
     function parameterCount(body, limit) {
       var count = 0;
-      var index = -1;
+      var index2 = -1;
       do {
         count++;
         if (count > limit) {
           return void 0;
         }
-        index = body.indexOf("&", index + 1);
-      } while (index !== -1);
+        index2 = body.indexOf("&", index2 + 1);
+      } while (index2 !== -1);
       return count;
     }
     function parser(name) {
@@ -17434,16 +17434,16 @@ var require_debug2 = __commonJS({
         if ("string" !== typeof args[0]) {
           args.unshift("%O");
         }
-        var index = 0;
+        var index2 = 0;
         args[0] = args[0].replace(/%([a-zA-Z%])/g, function(match, format) {
           if (match === "%%") return match;
-          index++;
+          index2++;
           var formatter = exports.formatters[format];
           if ("function" === typeof formatter) {
-            var val = args[index];
+            var val = args[index2];
             match = formatter.call(self2, val);
-            args.splice(index, 1);
-            index--;
+            args.splice(index2, 1);
+            index2--;
           }
           return match;
         });
@@ -17541,13 +17541,13 @@ var require_browser2 = __commonJS({
       if (!useColors2) return;
       var c3 = "color: " + this.color;
       args.splice(1, 0, c3, "color: inherit");
-      var index = 0;
+      var index2 = 0;
       var lastC = 0;
       args[0].replace(/%[a-zA-Z%]/g, function(match) {
         if ("%%" === match) return;
-        index++;
+        index2++;
         if ("%c" === match) {
-          lastC = index;
+          lastC = index2;
         }
       });
       args.splice(lastC, 0, c3);
@@ -17745,10 +17745,10 @@ var require_escape_html = __commonJS({
       }
       var escape2;
       var html = "";
-      var index = 0;
+      var index2 = 0;
       var lastIndex = 0;
-      for (index = match.index; index < str.length; index++) {
-        switch (str.charCodeAt(index)) {
+      for (index2 = match.index; index2 < str.length; index2++) {
+        switch (str.charCodeAt(index2)) {
           case 34:
             escape2 = "&quot;";
             break;
@@ -17767,13 +17767,13 @@ var require_escape_html = __commonJS({
           default:
             continue;
         }
-        if (lastIndex !== index) {
-          html += str.substring(lastIndex, index);
+        if (lastIndex !== index2) {
+          html += str.substring(lastIndex, index2);
         }
-        lastIndex = index + 1;
+        lastIndex = index2 + 1;
         html += escape2;
       }
-      return lastIndex !== index ? html + str.substring(lastIndex, index) : html;
+      return lastIndex !== index2 ? html + str.substring(lastIndex, index2) : html;
     }
   }
 });
@@ -18153,16 +18153,16 @@ var require_debug3 = __commonJS({
         if ("string" !== typeof args[0]) {
           args.unshift("%O");
         }
-        var index = 0;
+        var index2 = 0;
         args[0] = args[0].replace(/%([a-zA-Z%])/g, function(match, format) {
           if (match === "%%") return match;
-          index++;
+          index2++;
           var formatter = exports.formatters[format];
           if ("function" === typeof formatter) {
-            var val = args[index];
+            var val = args[index2];
             match = formatter.call(self2, val);
-            args.splice(index, 1);
-            index--;
+            args.splice(index2, 1);
+            index2--;
           }
           return match;
         });
@@ -18260,13 +18260,13 @@ var require_browser3 = __commonJS({
       if (!useColors2) return;
       var c3 = "color: " + this.color;
       args.splice(1, 0, c3, "color: inherit");
-      var index = 0;
+      var index2 = 0;
       var lastC = 0;
       args[0].replace(/%[a-zA-Z%]/g, function(match) {
         if ("%%" === match) return;
-        index++;
+        index2++;
         if ("%c" === match) {
-          lastC = index;
+          lastC = index2;
         }
       });
       args.splice(lastC, 0, c3);
@@ -19519,18 +19519,18 @@ var require_content_disposition = __commonJS({
       if (!match) {
         throw new TypeError("invalid type format");
       }
-      var index = match[0].length;
+      var index2 = match[0].length;
       var type = match[1].toLowerCase();
       var key;
       var names = [];
       var params = {};
       var value;
-      index = PARAM_REGEXP.lastIndex = match[0].substr(-1) === ";" ? index - 1 : index;
+      index2 = PARAM_REGEXP.lastIndex = match[0].substr(-1) === ";" ? index2 - 1 : index2;
       while (match = PARAM_REGEXP.exec(string)) {
-        if (match.index !== index) {
+        if (match.index !== index2) {
           throw new TypeError("invalid parameter format");
         }
-        index += match[0].length;
+        index2 += match[0].length;
         key = match[1].toLowerCase();
         value = match[2];
         if (names.indexOf(key) !== -1) {
@@ -19551,7 +19551,7 @@ var require_content_disposition = __commonJS({
         }
         params[key] = value;
       }
-      if (index !== -1 && index !== string.length) {
+      if (index2 !== -1 && index2 !== string.length) {
         throw new TypeError("invalid parameter format");
       }
       return new ContentDisposition(type, params);
@@ -19719,16 +19719,16 @@ var require_debug4 = __commonJS({
         if ("string" !== typeof args[0]) {
           args.unshift("%O");
         }
-        var index = 0;
+        var index2 = 0;
         args[0] = args[0].replace(/%([a-zA-Z%])/g, function(match, format) {
           if (match === "%%") return match;
-          index++;
+          index2++;
           var formatter = exports.formatters[format];
           if ("function" === typeof formatter) {
-            var val = args[index];
+            var val = args[index2];
             match = formatter.call(self2, val);
-            args.splice(index, 1);
-            index--;
+            args.splice(index2, 1);
+            index2--;
           }
           return match;
         });
@@ -19826,13 +19826,13 @@ var require_browser4 = __commonJS({
       if (!useColors2) return;
       var c3 = "color: " + this.color;
       args.splice(1, 0, c3, "color: inherit");
-      var index = 0;
+      var index2 = 0;
       var lastC = 0;
       args[0].replace(/%[a-zA-Z%]/g, function(match) {
         if ("%%" === match) return;
-        index++;
+        index2++;
         if ("%c" === match) {
-          lastC = index;
+          lastC = index2;
         }
       });
       args.splice(lastC, 0, c3);
@@ -20303,13 +20303,13 @@ var require_range_parser = __commonJS({
       if (typeof str !== "string") {
         throw new TypeError("argument str must be a string");
       }
-      var index = str.indexOf("=");
-      if (index === -1) {
+      var index2 = str.indexOf("=");
+      if (index2 === -1) {
         return -2;
       }
-      var arr = str.slice(index + 1).split(",");
+      var arr = str.slice(index2 + 1).split(",");
       var ranges = [];
-      ranges.type = str.slice(0, index);
+      ranges.type = str.slice(0, index2);
       for (var i2 = 0; i2 < arr.length; i2++) {
         var range = arr[i2].split("-");
         var start = parseInt(range[0], 10);
@@ -20353,11 +20353,11 @@ var require_range_parser = __commonJS({
       combined.type = ranges.type;
       return combined;
     }
-    function mapWithIndex(range, index) {
+    function mapWithIndex(range, index2) {
       return {
         start: range.start,
         end: range.end,
-        index
+        index: index2
       };
     }
     function mapWithoutIndex(range) {
@@ -20453,10 +20453,10 @@ var require_send = __commonJS({
       debug2("hidden %s", this._hidden);
       return this;
     }, "send.hidden: use dotfiles option");
-    SendStream.prototype.index = deprecate2.function(function index(paths) {
-      var index2 = !paths ? [] : normalizeList(paths, "paths argument");
+    SendStream.prototype.index = deprecate2.function(function index2(paths) {
+      var index3 = !paths ? [] : normalizeList(paths, "paths argument");
       debug2("index %o", paths);
-      this._index = index2;
+      this._index = index3;
       return this;
     }, "send.index: pass index as option");
     SendStream.prototype.root = function root(path2) {
@@ -22201,17 +22201,17 @@ var require_charset = __commonJS({
         i: i2
       };
     }
-    function getCharsetPriority(charset, accepted, index) {
+    function getCharsetPriority(charset, accepted, index2) {
       var priority = { o: -1, q: 0, s: 0 };
       for (var i2 = 0; i2 < accepted.length; i2++) {
-        var spec = specify(charset, accepted[i2], index);
+        var spec = specify(charset, accepted[i2], index2);
         if (spec && (priority.s - spec.s || priority.q - spec.q || priority.o - spec.o) < 0) {
           priority = spec;
         }
       }
       return priority;
     }
-    function specify(charset, spec, index) {
+    function specify(charset, spec, index2) {
       var s2 = 0;
       if (spec.charset.toLowerCase() === charset.toLowerCase()) {
         s2 |= 1;
@@ -22219,7 +22219,7 @@ var require_charset = __commonJS({
         return null;
       }
       return {
-        i: index,
+        i: index2,
         o: spec.i,
         q: spec.q,
         s: s2
@@ -22230,8 +22230,8 @@ var require_charset = __commonJS({
       if (!provided) {
         return accepts.filter(isQuality).sort(compareSpecs).map(getFullCharset);
       }
-      var priorities = provided.map(function getPriority(type, index) {
-        return getCharsetPriority(type, accepts, index);
+      var priorities = provided.map(function getPriority(type, index2) {
+        return getCharsetPriority(type, accepts, index2);
       });
       return priorities.filter(isQuality).sort(compareSpecs).map(function getCharset(priority) {
         return provided[priorities.indexOf(priority)];
@@ -22299,17 +22299,17 @@ var require_encoding = __commonJS({
         i: i2
       };
     }
-    function getEncodingPriority(encoding, accepted, index) {
+    function getEncodingPriority(encoding, accepted, index2) {
       var priority = { o: -1, q: 0, s: 0 };
       for (var i2 = 0; i2 < accepted.length; i2++) {
-        var spec = specify(encoding, accepted[i2], index);
+        var spec = specify(encoding, accepted[i2], index2);
         if (spec && (priority.s - spec.s || priority.q - spec.q || priority.o - spec.o) < 0) {
           priority = spec;
         }
       }
       return priority;
     }
-    function specify(encoding, spec, index) {
+    function specify(encoding, spec, index2) {
       var s2 = 0;
       if (spec.encoding.toLowerCase() === encoding.toLowerCase()) {
         s2 |= 1;
@@ -22317,7 +22317,7 @@ var require_encoding = __commonJS({
         return null;
       }
       return {
-        i: index,
+        i: index2,
         o: spec.i,
         q: spec.q,
         s: s2
@@ -22328,8 +22328,8 @@ var require_encoding = __commonJS({
       if (!provided) {
         return accepts.filter(isQuality).sort(compareSpecs).map(getFullEncoding);
       }
-      var priorities = provided.map(function getPriority(type, index) {
-        return getEncodingPriority(type, accepts, index);
+      var priorities = provided.map(function getPriority(type, index2) {
+        return getEncodingPriority(type, accepts, index2);
       });
       return priorities.filter(isQuality).sort(compareSpecs).map(function getEncoding(priority) {
         return provided[priorities.indexOf(priority)];
@@ -22388,17 +22388,17 @@ var require_language = __commonJS({
         full
       };
     }
-    function getLanguagePriority(language, accepted, index) {
+    function getLanguagePriority(language, accepted, index2) {
       var priority = { o: -1, q: 0, s: 0 };
       for (var i2 = 0; i2 < accepted.length; i2++) {
-        var spec = specify(language, accepted[i2], index);
+        var spec = specify(language, accepted[i2], index2);
         if (spec && (priority.s - spec.s || priority.q - spec.q || priority.o - spec.o) < 0) {
           priority = spec;
         }
       }
       return priority;
     }
-    function specify(language, spec, index) {
+    function specify(language, spec, index2) {
       var p3 = parseLanguage(language);
       if (!p3) return null;
       var s2 = 0;
@@ -22412,7 +22412,7 @@ var require_language = __commonJS({
         return null;
       }
       return {
-        i: index,
+        i: index2,
         o: spec.i,
         q: spec.q,
         s: s2
@@ -22423,8 +22423,8 @@ var require_language = __commonJS({
       if (!provided) {
         return accepts.filter(isQuality).sort(compareSpecs).map(getFullLanguage);
       }
-      var priorities = provided.map(function getPriority(type, index) {
-        return getLanguagePriority(type, accepts, index);
+      var priorities = provided.map(function getPriority(type, index2) {
+        return getLanguagePriority(type, accepts, index2);
       });
       return priorities.filter(isQuality).sort(compareSpecs).map(function getLanguage(priority) {
         return provided[priorities.indexOf(priority)];
@@ -22489,17 +22489,17 @@ var require_mediaType = __commonJS({
         i: i2
       };
     }
-    function getMediaTypePriority(type, accepted, index) {
+    function getMediaTypePriority(type, accepted, index2) {
       var priority = { o: -1, q: 0, s: 0 };
       for (var i2 = 0; i2 < accepted.length; i2++) {
-        var spec = specify(type, accepted[i2], index);
+        var spec = specify(type, accepted[i2], index2);
         if (spec && (priority.s - spec.s || priority.q - spec.q || priority.o - spec.o) < 0) {
           priority = spec;
         }
       }
       return priority;
     }
-    function specify(type, spec, index) {
+    function specify(type, spec, index2) {
       var p3 = parseMediaType(type);
       var s2 = 0;
       if (!p3) {
@@ -22526,7 +22526,7 @@ var require_mediaType = __commonJS({
         }
       }
       return {
-        i: index,
+        i: index2,
         o: spec.i,
         q: spec.q,
         s: s2
@@ -22537,8 +22537,8 @@ var require_mediaType = __commonJS({
       if (!provided) {
         return accepts.filter(isQuality).sort(compareSpecs).map(getFullType);
       }
-      var priorities = provided.map(function getPriority(type, index) {
-        return getMediaTypePriority(type, accepts, index);
+      var priorities = provided.map(function getPriority(type, index2) {
+        return getMediaTypePriority(type, accepts, index2);
       });
       return priorities.filter(isQuality).sort(compareSpecs).map(function getType3(priority) {
         return provided[priorities.indexOf(priority)];
@@ -22555,22 +22555,22 @@ var require_mediaType = __commonJS({
     }
     function quoteCount(string) {
       var count = 0;
-      var index = 0;
-      while ((index = string.indexOf('"', index)) !== -1) {
+      var index2 = 0;
+      while ((index2 = string.indexOf('"', index2)) !== -1) {
         count++;
-        index++;
+        index2++;
       }
       return count;
     }
     function splitKeyValuePair(str) {
-      var index = str.indexOf("=");
+      var index2 = str.indexOf("=");
       var key;
       var val;
-      if (index === -1) {
+      if (index2 === -1) {
         key = str;
       } else {
-        key = str.substr(0, index);
-        val = str.substr(index + 1);
+        key = str.substr(0, index2);
+        val = str.substr(index2 + 1);
       }
       return [key, val];
     }
@@ -22832,8 +22832,8 @@ var require_request = __commonJS({
         return proto;
       }
       var header = this.get("X-Forwarded-Proto") || proto;
-      var index = header.indexOf(",");
-      return index !== -1 ? header.substring(0, index).trim() : header.trim();
+      var index2 = header.indexOf(",");
+      return index2 !== -1 ? header.substring(0, index2).trim() : header.trim();
     });
     defineGetter(req, "secure", function secure() {
       return this.protocol === "https";
@@ -22868,8 +22868,8 @@ var require_request = __commonJS({
       }
       if (!host) return;
       var offset = host[0] === "[" ? host.indexOf("]") + 1 : 0;
-      var index = host.indexOf(":", offset);
-      return index !== -1 ? host.substring(0, index) : host;
+      var index2 = host.indexOf(":", offset);
+      return index2 !== -1 ? host.substring(0, index2) : host;
     });
     defineGetter(req, "host", deprecate2.function(function host() {
       return this.hostname;
@@ -22945,20 +22945,20 @@ var require_cookie = __commonJS({
       var len = str.length;
       if (len < 2) return obj;
       var dec = opt && opt.decode || decode;
-      var index = 0;
+      var index2 = 0;
       var eqIdx = 0;
       var endIdx = 0;
       do {
-        eqIdx = str.indexOf("=", index);
+        eqIdx = str.indexOf("=", index2);
         if (eqIdx === -1) break;
-        endIdx = str.indexOf(";", index);
+        endIdx = str.indexOf(";", index2);
         if (endIdx === -1) {
           endIdx = len;
         } else if (eqIdx > endIdx) {
-          index = str.lastIndexOf(";", eqIdx - 1) + 1;
+          index2 = str.lastIndexOf(";", eqIdx - 1) + 1;
           continue;
         }
-        var keyStartIdx = startIndex(str, index, eqIdx);
+        var keyStartIdx = startIndex(str, index2, eqIdx);
         var keyEndIdx = endIndex(str, eqIdx, keyStartIdx);
         var key = str.slice(keyStartIdx, keyEndIdx);
         if (!__hasOwnProperty.call(obj, key)) {
@@ -22971,21 +22971,21 @@ var require_cookie = __commonJS({
           var val = str.slice(valStartIdx, valEndIdx);
           obj[key] = tryDecode(val, dec);
         }
-        index = endIdx + 1;
-      } while (index < len);
+        index2 = endIdx + 1;
+      } while (index2 < len);
       return obj;
     }
-    function startIndex(str, index, max) {
+    function startIndex(str, index2, max) {
       do {
-        var code = str.charCodeAt(index);
-        if (code !== 32 && code !== 9) return index;
-      } while (++index < max);
+        var code = str.charCodeAt(index2);
+        if (code !== 32 && code !== 9) return index2;
+      } while (++index2 < max);
       return max;
     }
-    function endIndex(str, index, min) {
-      while (index > min) {
-        var code = str.charCodeAt(--index);
-        if (code !== 32 && code !== 9) return index + 1;
+    function endIndex(str, index2, min) {
+      while (index2 > min) {
+        var code = str.charCodeAt(--index2);
+        if (code !== 32 && code !== 9) return index2 + 1;
       }
       return min;
     }
@@ -24029,16 +24029,16 @@ var require_debug5 = __commonJS({
         if ("string" !== typeof args[0]) {
           args.unshift("%O");
         }
-        var index = 0;
+        var index2 = 0;
         args[0] = args[0].replace(/%([a-zA-Z%])/g, function(match, format) {
           if (match === "%%") return match;
-          index++;
+          index2++;
           var formatter = exports.formatters[format];
           if ("function" === typeof formatter) {
-            var val = args[index];
+            var val = args[index2];
             match = formatter.call(self2, val);
-            args.splice(index, 1);
-            index--;
+            args.splice(index2, 1);
+            index2--;
           }
           return match;
         });
@@ -24136,13 +24136,13 @@ var require_browser5 = __commonJS({
       if (!useColors2) return;
       var c3 = "color: " + this.color;
       args.splice(1, 0, c3, "color: inherit");
-      var index = 0;
+      var index2 = 0;
       var lastC = 0;
       args[0].replace(/%[a-zA-Z%]/g, function(match) {
         if ("%%" === match) return;
-        index++;
+        index2++;
         if ("%c" === match) {
-          lastC = index;
+          lastC = index2;
         }
       });
       args.splice(lastC, 0, c3);
@@ -25175,8 +25175,8 @@ var require_express_session = __commonJS({
         return req.secure === true;
       }
       var header = req.headers["x-forwarded-proto"] || "";
-      var index = header.indexOf(",");
-      var proto = index !== -1 ? header.substr(0, index).toLowerCase().trim() : header.toLowerCase().trim();
+      var index2 = header.indexOf(",");
+      var proto = index2 !== -1 ? header.substr(0, index2).toLowerCase().trim() : header.toLowerCase().trim();
       return proto === "https";
     }
     function setcookie(res, name, val, secret, options) {
@@ -26403,46 +26403,46 @@ var require_cert_signatures = __commonJS({
     function x509Error(msg, cert) {
       return new Error("SASL channel binding: " + msg + " when parsing public certificate " + cert.toString("base64"));
     }
-    function readASN1Length(data, index) {
-      let length = data[index++];
-      if (length < 128) return { length, index };
+    function readASN1Length(data, index2) {
+      let length = data[index2++];
+      if (length < 128) return { length, index: index2 };
       const lengthBytes = length & 127;
       if (lengthBytes > 4) throw x509Error("bad length", data);
       length = 0;
       for (let i2 = 0; i2 < lengthBytes; i2++) {
-        length = length << 8 | data[index++];
+        length = length << 8 | data[index2++];
       }
-      return { length, index };
+      return { length, index: index2 };
     }
-    function readASN1OID(data, index) {
-      if (data[index++] !== 6) throw x509Error("non-OID data", data);
-      const { length: OIDLength, index: indexAfterOIDLength } = readASN1Length(data, index);
-      index = indexAfterOIDLength;
-      const lastIndex = index + OIDLength;
-      const byte1 = data[index++];
+    function readASN1OID(data, index2) {
+      if (data[index2++] !== 6) throw x509Error("non-OID data", data);
+      const { length: OIDLength, index: indexAfterOIDLength } = readASN1Length(data, index2);
+      index2 = indexAfterOIDLength;
+      const lastIndex = index2 + OIDLength;
+      const byte1 = data[index2++];
       let oid = (byte1 / 40 >> 0) + "." + byte1 % 40;
-      while (index < lastIndex) {
+      while (index2 < lastIndex) {
         let value = 0;
-        while (index < lastIndex) {
-          const nextByte = data[index++];
+        while (index2 < lastIndex) {
+          const nextByte = data[index2++];
           value = value << 7 | nextByte & 127;
           if (nextByte < 128) break;
         }
         oid += "." + value;
       }
-      return { oid, index };
+      return { oid, index: index2 };
     }
-    function expectASN1Seq(data, index) {
-      if (data[index++] !== 48) throw x509Error("non-sequence data", data);
-      return readASN1Length(data, index);
+    function expectASN1Seq(data, index2) {
+      if (data[index2++] !== 48) throw x509Error("non-sequence data", data);
+      return readASN1Length(data, index2);
     }
-    function signatureAlgorithmHashFromCertificate(data, index) {
-      if (index === void 0) index = 0;
-      index = expectASN1Seq(data, index).index;
-      const { length: certInfoLength, index: indexAfterCertInfoLength } = expectASN1Seq(data, index);
-      index = indexAfterCertInfoLength + certInfoLength;
-      index = expectASN1Seq(data, index).index;
-      const { oid, index: indexAfterOID } = readASN1OID(data, index);
+    function signatureAlgorithmHashFromCertificate(data, index2) {
+      if (index2 === void 0) index2 = 0;
+      index2 = expectASN1Seq(data, index2).index;
+      const { length: certInfoLength, index: indexAfterCertInfoLength } = expectASN1Seq(data, index2);
+      index2 = indexAfterCertInfoLength + certInfoLength;
+      index2 = expectASN1Seq(data, index2).index;
+      const { oid, index: indexAfterOID } = readASN1OID(data, index2);
       switch (oid) {
         // RSA
         case "1.2.840.113549.1.1.4":
@@ -26474,12 +26474,12 @@ var require_cert_signatures = __commonJS({
           return "SHA-512";
         // RSASSA-PSS: hash is indicated separately
         case "1.2.840.113549.1.1.10": {
-          index = indexAfterOID;
-          index = expectASN1Seq(data, index).index;
-          if (data[index++] !== 160) throw x509Error("non-tag data", data);
-          index = readASN1Length(data, index).index;
-          index = expectASN1Seq(data, index).index;
-          const { oid: hashOID } = readASN1OID(data, index);
+          index2 = indexAfterOID;
+          index2 = expectASN1Seq(data, index2).index;
+          if (data[index2++] !== 160) throw x509Error("non-tag data", data);
+          index2 = readASN1Length(data, index2).index;
+          index2 = expectASN1Seq(data, index2).index;
+          const { oid: hashOID } = readASN1OID(data, index2);
           switch (hashOID) {
             // standalone hash OIDs
             case "1.2.840.113549.2.5":
@@ -29308,9 +29308,9 @@ var require_client = __commonJS({
             queryCallback(error);
             query.callback = () => {
             };
-            const index = this._queryQueue.indexOf(query);
-            if (index > -1) {
-              this._queryQueue.splice(index, 1);
+            const index2 = this._queryQueue.indexOf(query);
+            if (index2 > -1) {
+              this._queryQueue.splice(index2, 1);
             }
             this._pulseQueryQueue();
           }, readTimeout);
@@ -30104,9 +30104,9 @@ var require_client2 = __commonJS({
           queryCallback(error);
           query.callback = () => {
           };
-          const index = this._queryQueue.indexOf(query);
-          if (index > -1) {
-            this._queryQueue.splice(index, 1);
+          const index2 = this._queryQueue.indexOf(query);
+          if (index2 > -1) {
+            this._queryQueue.splice(index2, 1);
           }
           this._pulseQueryQueue();
         }, readTimeout);
@@ -33857,18 +33857,18 @@ var require_lib9 = __commonJS({
           throw new TypeError("Value of `this` is not a HeadersIterator");
         }
         var _INTERNAL = this[INTERNAL];
-        const target = _INTERNAL.target, kind2 = _INTERNAL.kind, index = _INTERNAL.index;
+        const target = _INTERNAL.target, kind2 = _INTERNAL.kind, index2 = _INTERNAL.index;
         const values = getHeaders(target, kind2);
         const len = values.length;
-        if (index >= len) {
+        if (index2 >= len) {
           return {
             value: void 0,
             done: true
           };
         }
-        this[INTERNAL].index = index + 1;
+        this[INTERNAL].index = index2 + 1;
         return {
-          value: values[index],
+          value: values[index2],
           done: false
         };
       }
@@ -38558,13 +38558,13 @@ var require_re = __commonJS({
     };
     var createToken = (name, value, isGlobal) => {
       const safe = makeSafeRegex(value);
-      const index = R2++;
-      debug2(name, index, value);
-      t2[name] = index;
-      src[index] = value;
-      safeSrc[index] = safe;
-      re2[index] = new RegExp(value, isGlobal ? "g" : void 0);
-      safeRe[index] = new RegExp(safe, isGlobal ? "g" : void 0);
+      const index2 = R2++;
+      debug2(name, index2, value);
+      t2[name] = index2;
+      src[index2] = value;
+      safeSrc[index2] = safe;
+      re2[index2] = new RegExp(value, isGlobal ? "g" : void 0);
+      safeRe[index2] = new RegExp(safe, isGlobal ? "g" : void 0);
     };
     createToken("NUMERICIDENTIFIER", "0|[1-9]\\d*");
     createToken("NUMERICIDENTIFIERLOOSE", "\\d+");
@@ -40769,17 +40769,17 @@ var require_lodash = __commonJS({
     var reIsUint = /^(?:0|[1-9]\d*)$/;
     var freeParseInt = parseInt;
     function arrayMap(array, iteratee) {
-      var index = -1, length = array ? array.length : 0, result = Array(length);
-      while (++index < length) {
-        result[index] = iteratee(array[index], index, array);
+      var index2 = -1, length = array ? array.length : 0, result = Array(length);
+      while (++index2 < length) {
+        result[index2] = iteratee(array[index2], index2, array);
       }
       return result;
     }
     function baseFindIndex(array, predicate, fromIndex, fromRight) {
-      var length = array.length, index = fromIndex + (fromRight ? 1 : -1);
-      while (fromRight ? index-- : ++index < length) {
-        if (predicate(array[index], index, array)) {
-          return index;
+      var length = array.length, index2 = fromIndex + (fromRight ? 1 : -1);
+      while (fromRight ? index2-- : ++index2 < length) {
+        if (predicate(array[index2], index2, array)) {
+          return index2;
         }
       }
       return -1;
@@ -40788,10 +40788,10 @@ var require_lodash = __commonJS({
       if (value !== value) {
         return baseFindIndex(array, baseIsNaN, fromIndex);
       }
-      var index = fromIndex - 1, length = array.length;
-      while (++index < length) {
-        if (array[index] === value) {
-          return index;
+      var index2 = fromIndex - 1, length = array.length;
+      while (++index2 < length) {
+        if (array[index2] === value) {
+          return index2;
         }
       }
       return -1;
@@ -40800,9 +40800,9 @@ var require_lodash = __commonJS({
       return value !== value;
     }
     function baseTimes(n2, iteratee) {
-      var index = -1, result = Array(n2);
-      while (++index < n2) {
-        result[index] = iteratee(index);
+      var index2 = -1, result = Array(n2);
+      while (++index2 < n2) {
+        result[index2] = iteratee(index2);
       }
       return result;
     }
@@ -43081,18 +43081,18 @@ var require_common = __commonJS({
           if (typeof args[0] !== "string") {
             args.unshift("%O");
           }
-          let index = 0;
+          let index2 = 0;
           args[0] = args[0].replace(/%([a-zA-Z%])/g, (match, format) => {
             if (match === "%%") {
               return "%";
             }
-            index++;
+            index2++;
             const formatter = createDebug.formatters[format];
             if (typeof formatter === "function") {
-              const val = args[index];
+              const val = args[index2];
               match = formatter.call(self2, val);
-              args.splice(index, 1);
-              index--;
+              args.splice(index2, 1);
+              index2--;
             }
             return match;
           });
@@ -43327,15 +43327,15 @@ var require_browser6 = __commonJS({
       }
       const c3 = "color: " + this.color;
       args.splice(1, 0, c3, "color: inherit");
-      let index = 0;
+      let index2 = 0;
       let lastC = 0;
       args[0].replace(/%[a-zA-Z%]/g, (match) => {
         if (match === "%%") {
           return;
         }
-        index++;
+        index2++;
         if (match === "%c") {
-          lastC = index;
+          lastC = index2;
         }
       });
       args.splice(lastC, 0, c3);
@@ -45653,10 +45653,10 @@ var require_axios = __commonJS({
             value = JSON.stringify(value);
           } else if (utils$1.isArray(value) && isFlatArray(value) || (utils$1.isFileList(value) || utils$1.endsWith(key, "[]")) && (arr = utils$1.toArray(value))) {
             key = removeBrackets(key);
-            arr.forEach(function each(el, index) {
+            arr.forEach(function each(el, index2) {
               !(utils$1.isUndefined(el) || el === null) && formData.append(
                 // eslint-disable-next-line no-nested-ternary
-                indexes === true ? renderKey([key], index, dots) : indexes === null ? key : key + "[]",
+                indexes === true ? renderKey([key], index2, dots) : indexes === null ? key : key + "[]",
                 convertValue(el)
               );
             });
@@ -45904,11 +45904,11 @@ var require_axios = __commonJS({
       return obj;
     }
     function formDataToJSON(formData) {
-      function buildPath(path2, value, target, index) {
-        let name = path2[index++];
+      function buildPath(path2, value, target, index2) {
+        let name = path2[index2++];
         if (name === "__proto__") return true;
         const isNumericKey = Number.isFinite(+name);
-        const isLast = index >= path2.length;
+        const isLast = index2 >= path2.length;
         name = !name && utils$1.isArray(target) ? target.length : name;
         if (isLast) {
           if (utils$1.hasOwnProp(target, name)) {
@@ -45921,7 +45921,7 @@ var require_axios = __commonJS({
         if (!utils$1.hasOwnProp(target, name) || !utils$1.isObject(target[name])) {
           target[name] = [];
         }
-        const result = buildPath(path2, value, target[name], index);
+        const result = buildPath(path2, value, target[name], index2);
         if (result && utils$1.isArray(target[name])) {
           target[name] = arrayToObject(target[name]);
         }
@@ -48768,9 +48768,9 @@ var require_axios = __commonJS({
         if (!this._listeners) {
           return;
         }
-        const index = this._listeners.indexOf(listener);
-        if (index !== -1) {
-          this._listeners.splice(index, 1);
+        const index2 = this._listeners.indexOf(listener);
+        if (index2 !== -1) {
+          this._listeners.splice(index2, 1);
         }
       }
       toAbortSignal() {
@@ -190902,7 +190902,7 @@ var require_syncListItem = __commonJS({
     var serialize = require_serialize();
     var utility_1 = require_utility();
     var SyncListItemContextImpl = class {
-      constructor(_version, serviceSid, listSid, index) {
+      constructor(_version, serviceSid, listSid, index2) {
         this._version = _version;
         if (!(0, utility_1.isValidPathParam)(serviceSid)) {
           throw new Error("Parameter 'serviceSid' is not valid.");
@@ -190910,11 +190910,11 @@ var require_syncListItem = __commonJS({
         if (!(0, utility_1.isValidPathParam)(listSid)) {
           throw new Error("Parameter 'listSid' is not valid.");
         }
-        if (!(0, utility_1.isValidPathParam)(index)) {
+        if (!(0, utility_1.isValidPathParam)(index2)) {
           throw new Error("Parameter 'index' is not valid.");
         }
-        this._solution = { serviceSid, listSid, index };
-        this._uri = `/Services/${serviceSid}/Lists/${listSid}/Items/${index}`;
+        this._solution = { serviceSid, listSid, index: index2 };
+        this._uri = `/Services/${serviceSid}/Lists/${listSid}/Items/${index2}`;
       }
       remove(params, callback) {
         if (params instanceof Function) {
@@ -191072,7 +191072,7 @@ var require_syncListItem = __commonJS({
     };
     exports.SyncListItemContextImpl = SyncListItemContextImpl;
     var SyncListItemInstance = class {
-      constructor(_version, payload, serviceSid, listSid, index) {
+      constructor(_version, payload, serviceSid, listSid, index2) {
         this._version = _version;
         this.index = deserialize.integer(payload.index);
         this.accountSid = payload.account_sid;
@@ -191085,7 +191085,7 @@ var require_syncListItem = __commonJS({
         this.dateCreated = deserialize.iso8601DateTime(payload.date_created);
         this.dateUpdated = deserialize.iso8601DateTime(payload.date_updated);
         this.createdBy = payload.created_by;
-        this._solution = { serviceSid, listSid, index: index || this.index };
+        this._solution = { serviceSid, listSid, index: index2 || this.index };
       }
       get _proxy() {
         this._context = this._context || new SyncListItemContextImpl(this._version, this._solution.serviceSid, this._solution.listSid, this._solution.index);
@@ -191155,9 +191155,9 @@ var require_syncListItem = __commonJS({
       if (!(0, utility_1.isValidPathParam)(listSid)) {
         throw new Error("Parameter 'listSid' is not valid.");
       }
-      const instance = (index) => instance.get(index);
-      instance.get = function get(index) {
-        return new SyncListItemContextImpl(version3, serviceSid, listSid, index);
+      const instance = (index2) => instance.get(index2);
+      instance.get = function get(index2) {
+        return new SyncListItemContextImpl(version3, serviceSid, listSid, index2);
       };
       instance._version = version3;
       instance._solution = { serviceSid, listSid };
@@ -227429,8 +227429,8 @@ var require_XMLDOMStringList = __commonJS({
           }
           // Returns the indexth item in the collection.
           // `index` index into the collection
-          item(index) {
-            return this.arr[index] || null;
+          item(index2) {
+            return this.arr[index2] || null;
           }
           // Test if a string is part of this DOMStringList.
           // `str` the string to look for
@@ -227693,8 +227693,8 @@ var require_XMLNamedNodeMap = __commonJS({
             delete this.nodes[name];
             return oldNode || null;
           }
-          item(index) {
-            return this.nodes[Object.keys(this.nodes)[index]] || null;
+          item(index2) {
+            return this.nodes[Object.keys(this.nodes)[index2]] || null;
           }
           // DOM level 2 functions to be implemented later
           getNamedItemNS(namespaceURI, localName) {
@@ -228852,8 +228852,8 @@ var require_XMLNodeList = __commonJS({
             return this.nodes = null;
           }
           // DOM Level 1
-          item(index) {
-            return this.nodes[index] || null;
+          item(index2) {
+            return this.nodes[index2] || null;
           }
         }
         ;
@@ -235255,8 +235255,8 @@ function haveSameKeys(left, right) {
   if (leftKeys.length !== rightKeys.length) {
     return false;
   }
-  for (const [index, key] of leftKeys.entries()) {
-    if (key !== rightKeys[index]) {
+  for (const [index2, key] of leftKeys.entries()) {
+    if (key !== rightKeys[index2]) {
       return false;
     }
   }
@@ -236748,6 +236748,118 @@ var pgTable = (name, columns, extraConfig) => {
   return pgTableWithSchema(name, columns, extraConfig, void 0);
 };
 
+// node_modules/drizzle-orm/pg-core/indexes.js
+var IndexBuilderOn = class {
+  constructor(unique, name) {
+    this.unique = unique;
+    this.name = name;
+  }
+  static [entityKind] = "PgIndexBuilderOn";
+  on(...columns) {
+    return new IndexBuilder(
+      columns.map((it2) => {
+        if (is(it2, SQL)) {
+          return it2;
+        }
+        it2 = it2;
+        const clonedIndexedColumn = new IndexedColumn(it2.name, !!it2.keyAsName, it2.columnType, it2.indexConfig);
+        it2.indexConfig = JSON.parse(JSON.stringify(it2.defaultConfig));
+        return clonedIndexedColumn;
+      }),
+      this.unique,
+      false,
+      this.name
+    );
+  }
+  onOnly(...columns) {
+    return new IndexBuilder(
+      columns.map((it2) => {
+        if (is(it2, SQL)) {
+          return it2;
+        }
+        it2 = it2;
+        const clonedIndexedColumn = new IndexedColumn(it2.name, !!it2.keyAsName, it2.columnType, it2.indexConfig);
+        it2.indexConfig = it2.defaultConfig;
+        return clonedIndexedColumn;
+      }),
+      this.unique,
+      true,
+      this.name
+    );
+  }
+  /**
+   * Specify what index method to use. Choices are `btree`, `hash`, `gist`, `spgist`, `gin`, `brin`, or user-installed access methods like `bloom`. The default method is `btree.
+   *
+   * If you have the `pg_vector` extension installed in your database, you can use the `hnsw` and `ivfflat` options, which are predefined types.
+   *
+   * **You can always specify any string you want in the method, in case Drizzle doesn't have it natively in its types**
+   *
+   * @param method The name of the index method to be used
+   * @param columns
+   * @returns
+   */
+  using(method, ...columns) {
+    return new IndexBuilder(
+      columns.map((it2) => {
+        if (is(it2, SQL)) {
+          return it2;
+        }
+        it2 = it2;
+        const clonedIndexedColumn = new IndexedColumn(it2.name, !!it2.keyAsName, it2.columnType, it2.indexConfig);
+        it2.indexConfig = JSON.parse(JSON.stringify(it2.defaultConfig));
+        return clonedIndexedColumn;
+      }),
+      this.unique,
+      true,
+      this.name,
+      method
+    );
+  }
+};
+var IndexBuilder = class {
+  static [entityKind] = "PgIndexBuilder";
+  /** @internal */
+  config;
+  constructor(columns, unique, only, name, method = "btree") {
+    this.config = {
+      name,
+      columns,
+      unique,
+      only,
+      method
+    };
+  }
+  concurrently() {
+    this.config.concurrently = true;
+    return this;
+  }
+  with(obj) {
+    this.config.with = obj;
+    return this;
+  }
+  where(condition) {
+    this.config.where = condition;
+    return this;
+  }
+  /** @internal */
+  build(table) {
+    return new Index(this.config, table);
+  }
+};
+var Index = class {
+  static [entityKind] = "PgIndex";
+  config;
+  constructor(config, table) {
+    this.config = { ...config, table };
+  }
+};
+function index(name) {
+  return new IndexBuilderOn(false, name);
+}
+function uniqueIndex(name) {
+  return new IndexBuilderOn(true, name);
+}
+
 // node_modules/drizzle-orm/pg-core/primary-keys.js
 var PrimaryKeyBuilder = class {
   static [entityKind] = "PgPrimaryKeyBuilder";
@@ -237406,8 +237518,8 @@ var PgDialect = class {
       return void 0;
     }
     const joinsArray = [];
-    for (const [index, joinMeta] of joins.entries()) {
-      if (index === 0) {
+    for (const [index2, joinMeta] of joins.entries()) {
+      if (index2 === 0) {
         joinsArray.push(sql` `);
       }
       const table = joinMeta.table;
@@ -237434,7 +237546,7 @@ var PgDialect = class {
           sql`${sql.raw(joinMeta.joinType)} join${lateralSql} ${table}${onSql}`
         );
       }
-      if (index < joins.length - 1) {
+      if (index2 < joins.length - 1) {
         joinsArray.push(sql` `);
       }
     }
@@ -243978,10 +244090,10 @@ var ZodObject = class _ZodObject extends ZodType {
   //   }) as any;
   //   return merged;
   // }
-  catchall(index) {
+  catchall(index2) {
     return new _ZodObject({
       ...this._def,
-      catchall: index
+      catchall: index2
     });
   }
   pick(mask) {
@@ -244299,9 +244411,9 @@ function mergeValues(a2, b2) {
       return { valid: false };
     }
     const newArray = [];
-    for (let index = 0; index < a2.length; index++) {
-      const itemA = a2[index];
-      const itemB = b2[index];
+    for (let index2 = 0; index2 < a2.length; index2++) {
+      const itemA = a2[index2];
+      const itemB = b2[index2];
       const sharedValue = mergeValues(itemA, itemB);
       if (!sharedValue.valid) {
         return { valid: false };
@@ -244507,10 +244619,10 @@ var ZodMap = class extends ZodType {
     }
     const keyType = this._def.keyType;
     const valueType = this._def.valueType;
-    const pairs = [...ctx.data.entries()].map(([key, value], index) => {
+    const pairs = [...ctx.data.entries()].map(([key, value], index2) => {
       return {
-        key: keyType._parse(new ParseInputLazyPath(ctx, key, ctx.path, [index, "key"])),
-        value: valueType._parse(new ParseInputLazyPath(ctx, value, ctx.path, [index, "value"]))
+        key: keyType._parse(new ParseInputLazyPath(ctx, key, ctx.path, [index2, "key"])),
+        value: valueType._parse(new ParseInputLazyPath(ctx, value, ctx.path, [index2, "value"]))
       };
     });
     if (ctx.common.async) {
@@ -245451,6 +245563,10 @@ var users = pgTable("users", {
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
   name: text("name").notNull(),
+  bio: text("bio"),
+  // When each photo last changed (null = none). The image itself lives in user_photos.
+  avatarUpdatedAt: timestamp("avatar_updated_at"),
+  coverUpdatedAt: timestamp("cover_updated_at"),
   createdAt: timestamp("created_at").defaultNow().notNull()
 });
 var insertUserSchema = c(users).omit({ id: true, createdAt: true });
@@ -245685,6 +245801,27 @@ var friendships = pgTable("friendships", {
   createdAt: timestamp("created_at").defaultNow()
 });
 var insertFriendshipSchema = c(friendships).omit({ id: true, createdAt: true });
+var userPhotos = pgTable("user_photos", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  kind: text("kind").notNull(),
+  // "avatar" | "cover"
+  data: text("data").notNull()
+  // data: URL (resized JPEG)
+}, (t2) => ({
+  userKindIdx: uniqueIndex("user_photos_user_kind_idx").on(t2.userId, t2.kind)
+}));
+var messages = pgTable("messages", {
+  id: serial("id").primaryKey(),
+  senderId: integer("sender_id").notNull().references(() => users.id),
+  recipientId: integer("recipient_id").notNull().references(() => users.id),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  readAt: timestamp("read_at")
+}, (t2) => ({
+  pairIdx: index("messages_pair_idx").on(t2.senderId, t2.recipientId, t2.createdAt)
+}));
+var insertMessageSchema = c(messages).omit({ id: true, createdAt: true, readAt: true });
 var workoutSets = pgTable("workout_sets", {
   id: serial("id").primaryKey(),
   workoutId: integer("workout_id").notNull().references(() => workouts.id, { onDelete: "cascade" }),
@@ -245762,6 +245899,25 @@ var storage = {
   },
   async updateUserPassword(id, passwordHash) {
     await db.update(users).set({ passwordHash }).where(eq(users.id, id));
+  },
+  async updateUserProfileInfo(id, data) {
+    const [user] = await db.update(users).set(data).where(eq(users.id, id)).returning();
+    return user;
+  },
+  /** Save (or with null, remove) a user's profile or cover photo */
+  async setUserPhoto(userId, kind2, dataUrl) {
+    if (dataUrl) {
+      await db.insert(userPhotos).values({ userId, kind: kind2, data: dataUrl }).onConflictDoUpdate({ target: [userPhotos.userId, userPhotos.kind], set: { data: dataUrl } });
+    } else {
+      await db.delete(userPhotos).where(and(eq(userPhotos.userId, userId), eq(userPhotos.kind, kind2)));
+    }
+    const stamp = dataUrl ? /* @__PURE__ */ new Date() : null;
+    const [user] = await db.update(users).set(kind2 === "avatar" ? { avatarUpdatedAt: stamp } : { coverUpdatedAt: stamp }).where(eq(users.id, userId)).returning();
+    return user;
+  },
+  async getUserPhoto(userId, kind2) {
+    const [row] = await db.select({ data: userPhotos.data }).from(userPhotos).where(and(eq(userPhotos.userId, userId), eq(userPhotos.kind, kind2)));
+    return row?.data;
   },
   // ── Profile ────────────────────────────────────────────────────────────────
   async getProfile(userId) {
@@ -246527,64 +246683,91 @@ var storage = {
     }))).returning();
     return entries;
   },
-  // ── Friendships ────────────────────────────────────────────────────────────
-  /** Return the friendship row (either direction) between two users, if any */
-  async getFriendship(userId, friendId) {
+  // ── Follows ────────────────────────────────────────────────────────────
+  // A friendships row means "userId follows friendId". It is pending until
+  // friendId approves the request, then accepted.
+  /** The follow row from follower → target, if any */
+  async getFriendship(followerId, targetId) {
     const [row] = await db.select().from(friendships).where(
-      or(
-        and(eq(friendships.userId, userId), eq(friendships.friendId, friendId)),
-        and(eq(friendships.userId, friendId), eq(friendships.friendId, userId))
-      )
+      and(eq(friendships.userId, followerId), eq(friendships.friendId, targetId))
     );
     return row;
   },
-  /** Create a pending friend request (userId → friendId) */
-  async sendFriendRequest(userId, friendId) {
-    const [row] = await db.insert(friendships).values({ userId, friendId, status: "pending" }).returning();
+  /** Ask to follow someone (pending until they approve) */
+  async sendFriendRequest(followerId, targetId) {
+    const [row] = await db.insert(friendships).values({ userId: followerId, friendId: targetId, status: "pending" }).returning();
     return row;
   },
-  /** Accept a friend request — only the recipient (friendId) may accept */
+  /** Approve a follow request — only the person being followed may */
   async acceptFriendRequest(id, recipientUserId) {
     const [row] = await db.update(friendships).set({ status: "accepted" }).where(and(eq(friendships.id, id), eq(friendships.friendId, recipientUserId))).returning();
     return row;
   },
-  /** Remove a friendship (either direction) */
-  async removeFriendship(userId, friendId) {
+  /** Stop following (or cancel a request): removes follower → target only */
+  async removeFriendship(followerId, targetId) {
     await db.delete(friendships).where(
-      or(
-        and(eq(friendships.userId, userId), eq(friendships.friendId, friendId)),
-        and(eq(friendships.userId, friendId), eq(friendships.friendId, userId))
-      )
+      and(eq(friendships.userId, followerId), eq(friendships.friendId, targetId))
     );
   },
-  /** Get all accepted friends for a user, joined with their user record */
-  async getFriends(userId) {
-    const rows = await db.select().from(friendships).where(and(
-      or(eq(friendships.userId, userId), eq(friendships.friendId, userId)),
-      eq(friendships.status, "accepted")
-    ));
-    const result = [];
-    for (const f3 of rows) {
-      const friendUserId = f3.userId === userId ? f3.friendId : f3.userId;
-      const [friend] = await db.select().from(users).where(eq(users.id, friendUserId));
-      if (friend) result.push({ friendship: f3, friend });
-    }
-    return result;
+  async usersByIds(ids) {
+    if (!ids.length) return /* @__PURE__ */ new Map();
+    const rows = await db.select().from(users).where(inArray(users.id, ids));
+    return new Map(rows.map((u2) => [u2.id, u2]));
   },
-  /** Pending requests incoming to this user */
+  /** People this user follows (accepted). Kept as getFriends for existing callers. */
+  async getFriends(userId) {
+    const rows = await db.select().from(friendships).where(and(eq(friendships.userId, userId), eq(friendships.status, "accepted")));
+    const people = await this.usersByIds(rows.map((r2) => r2.friendId));
+    return rows.flatMap((f3) => people.get(f3.friendId) ? [{ friendship: f3, friend: people.get(f3.friendId) }] : []);
+  },
+  /** People who follow this user (accepted) */
+  async getFollowers(userId) {
+    const rows = await db.select().from(friendships).where(and(eq(friendships.friendId, userId), eq(friendships.status, "accepted")));
+    const people = await this.usersByIds(rows.map((r2) => r2.userId));
+    return rows.flatMap((f3) => people.get(f3.userId) ? [{ friendship: f3, follower: people.get(f3.userId) }] : []);
+  },
+  /** Follow requests waiting for this user's approval */
   async getPendingRequests(userId) {
     const rows = await db.select().from(friendships).where(and(eq(friendships.friendId, userId), eq(friendships.status, "pending")));
-    const result = [];
-    for (const f3 of rows) {
-      const [sender] = await db.select().from(users).where(eq(users.id, f3.userId));
-      if (sender) result.push({ friendship: f3, sender });
-    }
-    return result;
+    const people = await this.usersByIds(rows.map((r2) => r2.userId));
+    return rows.flatMap((f3) => people.get(f3.userId) ? [{ friendship: f3, sender: people.get(f3.userId) }] : []);
   },
-  /** Check if two users are accepted friends */
-  async areFriends(userId, friendId) {
-    const row = await this.getFriendship(userId, friendId);
+  /** Every follow row this user is part of, for computing button states */
+  async getFollowRows(userId) {
+    return db.select().from(friendships).where(or(eq(friendships.userId, userId), eq(friendships.friendId, userId)));
+  },
+  /** True when viewer follows target (accepted) — what lets viewer see target's data */
+  async areFriends(viewerId, targetId) {
+    const row = await this.getFriendship(viewerId, targetId);
     return row?.status === "accepted";
+  },
+  /** Either one follows the other — enough to message or share a routine */
+  async canInteract(a2, b2) {
+    return await this.areFriends(a2, b2) || await this.areFriends(b2, a2);
+  },
+  // ── Messages ───────────────────────────────────────────────────────────────
+  async sendMessage(senderId, recipientId, body) {
+    const [m3] = await db.insert(messages).values({ senderId, recipientId, body }).returning();
+    return m3;
+  },
+  /** Newest `limit` messages between two people, returned oldest first */
+  async getThread(a2, b2, limit = 200) {
+    const rows = await db.select().from(messages).where(or(
+      and(eq(messages.senderId, a2), eq(messages.recipientId, b2)),
+      and(eq(messages.senderId, b2), eq(messages.recipientId, a2))
+    )).orderBy(desc(messages.createdAt), desc(messages.id)).limit(limit);
+    return rows.reverse();
+  },
+  async markThreadRead(readerId, otherId) {
+    await db.update(messages).set({ readAt: /* @__PURE__ */ new Date() }).where(and(
+      eq(messages.senderId, otherId),
+      eq(messages.recipientId, readerId),
+      isNull(messages.readAt)
+    ));
+  },
+  /** Recent messages involving this user, newest first (grouped into conversations by the route) */
+  async getRecentMessages(userId, limit = 500) {
+    return db.select().from(messages).where(or(eq(messages.senderId, userId), eq(messages.recipientId, userId))).orderBy(desc(messages.createdAt), desc(messages.id)).limit(limit);
   },
   /** Search users by name or email, excluding self, returning friendship status.
    *  When query is empty, returns all platform users (browse mode). */
@@ -246599,20 +246782,21 @@ var storage = {
         )
       ) : ne(users.id, currentUserId)
     ).orderBy(users.name).limit(50);
-    return await Promise.all(results.map(async (u2) => {
-      const friendship = await this.getFriendship(currentUserId, u2.id);
-      let friendshipStatus = "none";
-      if (friendship) {
-        if (friendship.status === "accepted") {
-          friendshipStatus = "friends";
-        } else if (friendship.userId === currentUserId) {
-          friendshipStatus = "pending_sent";
-        } else {
-          friendshipStatus = "pending_received";
-        }
-      }
-      return { id: u2.id, name: u2.name, friendshipStatus, friendshipId: friendship?.id };
-    }));
+    const rows = await this.getFollowRows(currentUserId);
+    return results.map((u2) => {
+      const mine = rows.find((r2) => r2.userId === currentUserId && r2.friendId === u2.id);
+      const theirs = rows.find((r2) => r2.userId === u2.id && r2.friendId === currentUserId);
+      const friendshipStatus = mine?.status === "accepted" ? "friends" : mine ? "pending_sent" : theirs?.status === "pending" ? "pending_received" : "none";
+      return {
+        id: u2.id,
+        name: u2.name,
+        avatarUpdatedAt: u2.avatarUpdatedAt,
+        bio: u2.bio,
+        friendshipStatus,
+        friendshipId: friendshipStatus === "pending_received" ? theirs?.id : mine?.id,
+        followsMe: theirs?.status === "accepted"
+      };
+    });
   },
   /**
    * Compute workout streak for a user: count consecutive days ending today
@@ -247506,9 +247690,9 @@ var SSEDecoder = class {
   }
 };
 function partition(str, delimiter) {
-  const index = str.indexOf(delimiter);
-  if (index !== -1) {
-    return [str.substring(0, index), delimiter, str.substring(index + delimiter.length)];
+  const index2 = str.indexOf(delimiter);
+  if (index2 !== -1) {
+    return [str.substring(0, index2), delimiter, str.substring(index2 + delimiter.length)];
   }
   return [str, "", ""];
 }
@@ -248938,12 +249122,12 @@ var PromptCachingBetaMessageStream = class _PromptCachingBetaMessageStream {
     runner._run(() => runner._fromReadableStream(stream));
     return runner;
   }
-  static createMessage(messages, params, options) {
+  static createMessage(messages2, params, options) {
     const runner = new _PromptCachingBetaMessageStream();
     for (const message of params.messages) {
       runner._addPromptCachingBetaMessageParam(message);
     }
-    runner._run(() => runner._createPromptCachingBetaMessage(messages, { ...params, stream: true }, { ...options, headers: { ...options?.headers, "X-Stainless-Helper-Method": "stream" } }));
+    runner._run(() => runner._createPromptCachingBetaMessage(messages2, { ...params, stream: true }, { ...options, headers: { ...options?.headers, "X-Stainless-Helper-Method": "stream" } }));
     return runner;
   }
   _run(executor) {
@@ -248961,7 +249145,7 @@ var PromptCachingBetaMessageStream = class _PromptCachingBetaMessageStream {
       this._emit("message", message);
     }
   }
-  async _createPromptCachingBetaMessage(messages, params, options) {
+  async _createPromptCachingBetaMessage(messages2, params, options) {
     const signal = options?.signal;
     if (signal) {
       if (signal.aborted)
@@ -248969,7 +249153,7 @@ var PromptCachingBetaMessageStream = class _PromptCachingBetaMessageStream {
       signal.addEventListener("abort", () => this.controller.abort());
     }
     __classPrivateFieldGet7(this, _PromptCachingBetaMessageStream_instances, "m", _PromptCachingBetaMessageStream_beginRequest).call(this);
-    const stream = await messages.create({ ...params, stream: true }, { ...options, signal: this.controller.signal });
+    const stream = await messages2.create({ ...params, stream: true }, { ...options, signal: this.controller.signal });
     this._connected();
     for await (const event of stream) {
       __classPrivateFieldGet7(this, _PromptCachingBetaMessageStream_instances, "m", _PromptCachingBetaMessageStream_addStreamEvent).call(this, event);
@@ -249020,9 +249204,9 @@ var PromptCachingBetaMessageStream = class _PromptCachingBetaMessageStream {
     const listeners = __classPrivateFieldGet7(this, _PromptCachingBetaMessageStream_listeners, "f")[event];
     if (!listeners)
       return this;
-    const index = listeners.findIndex((l2) => l2.listener === listener);
-    if (index >= 0)
-      listeners.splice(index, 1);
+    const index2 = listeners.findIndex((l2) => l2.listener === listener);
+    if (index2 >= 0)
+      listeners.splice(index2, 1);
     return this;
   }
   /**
@@ -249457,12 +249641,12 @@ var MessageStream = class _MessageStream {
     runner._run(() => runner._fromReadableStream(stream));
     return runner;
   }
-  static createMessage(messages, params, options) {
+  static createMessage(messages2, params, options) {
     const runner = new _MessageStream();
     for (const message of params.messages) {
       runner._addMessageParam(message);
     }
-    runner._run(() => runner._createMessage(messages, { ...params, stream: true }, { ...options, headers: { ...options?.headers, "X-Stainless-Helper-Method": "stream" } }));
+    runner._run(() => runner._createMessage(messages2, { ...params, stream: true }, { ...options, headers: { ...options?.headers, "X-Stainless-Helper-Method": "stream" } }));
     return runner;
   }
   _run(executor) {
@@ -249480,7 +249664,7 @@ var MessageStream = class _MessageStream {
       this._emit("message", message);
     }
   }
-  async _createMessage(messages, params, options) {
+  async _createMessage(messages2, params, options) {
     const signal = options?.signal;
     if (signal) {
       if (signal.aborted)
@@ -249488,7 +249672,7 @@ var MessageStream = class _MessageStream {
       signal.addEventListener("abort", () => this.controller.abort());
     }
     __classPrivateFieldGet8(this, _MessageStream_instances, "m", _MessageStream_beginRequest).call(this);
-    const stream = await messages.create({ ...params, stream: true }, { ...options, signal: this.controller.signal });
+    const stream = await messages2.create({ ...params, stream: true }, { ...options, signal: this.controller.signal });
     this._connected();
     for await (const event of stream) {
       __classPrivateFieldGet8(this, _MessageStream_instances, "m", _MessageStream_addStreamEvent).call(this, event);
@@ -249539,9 +249723,9 @@ var MessageStream = class _MessageStream {
     const listeners = __classPrivateFieldGet8(this, _MessageStream_listeners, "f")[event];
     if (!listeners)
       return this;
-    const index = listeners.findIndex((l2) => l2.listener === listener);
-    if (index >= 0)
-      listeners.splice(index, 1);
+    const index2 = listeners.findIndex((l2) => l2.listener === listener);
+    if (index2 >= 0)
+      listeners.splice(index2, 1);
     return this;
   }
   /**
@@ -256683,6 +256867,15 @@ async function recalculateTargets(userId) {
   });
   await storage.upsertNutritionTarget(userId, { effectiveDate: (/* @__PURE__ */ new Date()).toISOString().slice(0, 10), ...targets, source: "auto_calc", reason: blendedTdee ? `blended TDEE (${adaptive.confidence} confidence)` : null });
 }
+function avatarUrl(u2) {
+  return u2.avatarUpdatedAt ? `/api/users/${u2.id}/avatar?v=${new Date(u2.avatarUpdatedAt).getTime().toString(36)}` : null;
+}
+function coverUrl(u2) {
+  return u2.coverUpdatedAt ? `/api/users/${u2.id}/cover?v=${new Date(u2.coverUpdatedAt).getTime().toString(36)}` : null;
+}
+function publicMe(u2) {
+  return { id: u2.id, email: u2.email, name: u2.name, bio: u2.bio ?? null, avatarUrl: avatarUrl(u2), coverUrl: coverUrl(u2) };
+}
 function registerRoutes(app2) {
   app2.post("/api/auth/register", async (req, res) => {
     try {
@@ -256693,7 +256886,7 @@ function registerRoutes(app2) {
       const user = await storage.createUser({ email, name, passwordHash });
       req.login(user, (err) => {
         if (err) return res.sendStatus(500);
-        res.json({ id: user.id, email: user.email, name: user.name });
+        res.json(publicMe(user));
       });
     } catch (err) {
       res.status(400).json({ message: err.message });
@@ -256705,7 +256898,7 @@ function registerRoutes(app2) {
       if (!user) return res.status(401).json({ message: info?.message || "Invalid credentials" });
       req.login(user, (err2) => {
         if (err2) return next(err2);
-        res.json({ id: user.id, email: user.email, name: user.name });
+        res.json(publicMe(user));
       });
     })(req, res, next);
   });
@@ -256740,7 +256933,7 @@ function registerRoutes(app2) {
       const ok = await verifyPassword(password, user.passwordHash);
       if (!ok) return res.status(401).json({ message: "Invalid credentials" });
       const token = import_jsonwebtoken.default.sign({ userId: user.id }, JWT_SECRET, { expiresIn: "90d" });
-      res.json({ token, user: { id: user.id, email: user.email, name: user.name } });
+      res.json({ token, user: publicMe(user) });
     } catch (err) {
       const isDbError = err.code && /^[0-9A-Z]{5}$/.test(err.code);
       const status = isDbError ? 503 : 400;
@@ -256754,7 +256947,7 @@ function registerRoutes(app2) {
     if (!mobile) return;
     const user = await storage.getUserById(mobile.id);
     if (!user) return res.sendStatus(404);
-    res.json({ id: user.id, email: user.email, name: user.name });
+    res.json(publicMe(user));
   });
   const resetSecret = (passwordHash) => `${JWT_SECRET}:reset:${passwordHash}`;
   const resetAskedAt = /* @__PURE__ */ new Map();
@@ -256795,7 +256988,7 @@ function registerRoutes(app2) {
     }
     await storage.updateUserPassword(user.id, await hashPassword(password));
     const loginToken = import_jsonwebtoken.default.sign({ userId: user.id }, JWT_SECRET, { expiresIn: "90d" });
-    res.json({ token: loginToken, user: { id: user.id, email: user.email, name: user.name } });
+    res.json({ token: loginToken, user: publicMe(user) });
   });
   app2.get("/api/profile", async (req, res) => {
     if (!requireAuth(req, res)) return;
@@ -257971,9 +258164,8 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     const { friendUserId } = req.body;
     if (!friendUserId) return res.status(400).json({ message: "friendUserId is required" });
     try {
-      const friendship = await storage.getFriendship(userId, friendUserId);
-      if (!friendship || friendship.status !== "accepted") {
-        return res.status(403).json({ message: "You can only share routines with accepted friends" });
+      if (!await storage.canInteract(userId, friendUserId)) {
+        return res.status(403).json({ message: "You can only share routines with people you follow or who follow you" });
       }
       const userTemplates = await storage.getTemplates(userId);
       const srcTemplate = userTemplates.find((t2) => t2.id === templateId);
@@ -258852,6 +259044,9 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     return {
       id: user.id,
       name: user.name,
+      bio: user.bio ?? null,
+      avatarUrl: avatarUrl(user),
+      coverUrl: coverUrl(user),
       initials: (user.name[0] ?? "?").toUpperCase(),
       color: friendColor(user.id),
       streak: score.streak,
@@ -258923,17 +259118,20 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       name: u2.name,
       initials: (u2.name[0] ?? "?").toUpperCase(),
       color: friendColor(u2.id),
+      avatarUrl: avatarUrl(u2),
+      bio: u2.bio ?? null,
       friendshipStatus: u2.friendshipStatus,
-      friendshipId: u2.friendshipId
+      friendshipId: u2.friendshipId,
+      followsMe: u2.followsMe
     })));
   });
   app2.post("/api/friends/request-by-id", async (req, res) => {
     if (!requireAuth(req, res)) return;
     const userId = req.user.id;
     const { targetId } = external_exports.object({ targetId: external_exports.number().int().positive() }).parse(req.body);
-    if (targetId === userId) return res.status(400).json({ message: "Cannot add yourself" });
+    if (targetId === userId) return res.status(400).json({ message: "You can't follow yourself" });
     const existing = await storage.getFriendship(userId, targetId);
-    if (existing) return res.status(409).json({ message: "Friendship already exists" });
+    if (existing) return res.status(409).json({ message: existing.status === "accepted" ? "You already follow them" : "Follow request already sent" });
     const target = await storage.getUserById(targetId);
     if (!target) return res.status(404).json({ message: "User not found" });
     const f3 = await storage.sendFriendRequest(userId, targetId);
@@ -259057,6 +259255,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       id: p3.friendship.id,
       senderId: p3.sender.id,
       senderName: p3.sender.name,
+      avatarUrl: avatarUrl(p3.sender),
       color: friendColor(p3.sender.id),
       initials: (p3.sender.name[0] ?? "?").toUpperCase()
     })));
@@ -259067,9 +259266,9 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const { email } = external_exports.object({ email: external_exports.string().email() }).parse(req.body);
     const target = await storage.getUserByEmail(email);
     if (!target) return res.status(404).json({ message: "No user with that email" });
-    if (target.id === userId) return res.status(400).json({ message: "Cannot add yourself" });
+    if (target.id === userId) return res.status(400).json({ message: "You can't follow yourself" });
     const existing = await storage.getFriendship(userId, target.id);
-    if (existing) return res.status(409).json({ message: "Friendship already exists" });
+    if (existing) return res.status(409).json({ message: existing.status === "accepted" ? "You already follow them" : "Follow request already sent" });
     const f3 = await storage.sendFriendRequest(userId, target.id);
     res.status(201).json(f3);
   });
@@ -259128,6 +259327,136 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     }
     const data = await storage.getExerciseHistory(exerciseId, friendId);
     res.json(data);
+  });
+  app2.patch("/api/me", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = req.user.id;
+    const photo = external_exports.string().regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/, "Photo must be a JPEG, PNG or WebP image").max(3e6, "Photo is too large").nullable().optional();
+    const parsed = external_exports.object({
+      name: external_exports.string().trim().min(1, "Name can't be empty").max(60).optional(),
+      bio: external_exports.string().trim().max(160, "Bio is limited to 160 characters").nullable().optional(),
+      avatar: photo,
+      cover: photo
+    }).strict().safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? "Invalid profile" });
+    const { avatar, cover, ...info } = parsed.data;
+    if (info.bio === "") info.bio = null;
+    let user = await storage.getUserById(userId);
+    if (!user) return res.sendStatus(404);
+    if (Object.keys(info).length) user = await storage.updateUserProfileInfo(userId, info) ?? user;
+    if (avatar !== void 0) user = await storage.setUserPhoto(userId, "avatar", avatar) ?? user;
+    if (cover !== void 0) user = await storage.setUserPhoto(userId, "cover", cover) ?? user;
+    res.json(publicMe(user));
+  });
+  app2.get("/api/users/:id/:kind(avatar|cover)", async (req, res) => {
+    const data = await storage.getUserPhoto(Number(req.params.id), req.params.kind);
+    const m3 = data?.match(/^data:(image\/[a-z]+);base64,(.+)$/);
+    if (!m3) return res.sendStatus(404);
+    res.set("Content-Type", m3[1]);
+    res.set("Cache-Control", "public, max-age=31536000, immutable");
+    res.send(Buffer.from(m3[2], "base64"));
+  });
+  app2.get("/api/follows", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = req.user.id;
+    const rows = await storage.getFollowRows(userId);
+    const ids = [...new Set(rows.map((r2) => r2.userId === userId ? r2.friendId : r2.userId))];
+    const people = await storage.usersByIds(ids);
+    const scores = new Map(await Promise.all(ids.map(async (id) => [id, await storage.getScore(id)])));
+    const person = (id) => {
+      const u2 = people.get(id);
+      if (!u2) return null;
+      const mine = rows.find((r2) => r2.userId === userId && r2.friendId === id);
+      const theirs = rows.find((r2) => r2.userId === id && r2.friendId === userId);
+      const score = scores.get(id);
+      return {
+        id,
+        name: u2.name,
+        bio: u2.bio ?? null,
+        avatarUrl: avatarUrl(u2),
+        initials: (u2.name[0] ?? "?").toUpperCase(),
+        color: friendColor(id),
+        streak: score?.streak ?? 0,
+        workouts: score?.workouts ?? 0,
+        iFollow: mine?.status === "accepted" ? "following" : mine ? "requested" : "none",
+        followsMe: theirs?.status === "accepted",
+        requestId: theirs?.status === "pending" ? theirs.id : void 0
+      };
+    };
+    const list = (pick) => rows.map(pick).filter((id) => id !== null).map(person).filter(Boolean).sort((a2, b2) => a2.name.localeCompare(b2.name));
+    res.json({
+      followers: list((r2) => r2.friendId === userId && r2.status === "accepted" ? r2.userId : null),
+      following: list((r2) => r2.userId === userId && r2.status === "accepted" ? r2.friendId : null),
+      requests: list((r2) => r2.friendId === userId && r2.status === "pending" ? r2.userId : null)
+    });
+  });
+  app2.post("/api/follows/:userId", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = req.user.id;
+    const targetId = Number(req.params.userId);
+    if (!Number.isInteger(targetId) || targetId === userId) return res.status(400).json({ message: "You can't follow yourself" });
+    if (!await storage.getUserById(targetId)) return res.status(404).json({ message: "User not found" });
+    const existing = await storage.getFriendship(userId, targetId);
+    res.status(existing ? 200 : 201).json(existing ?? await storage.sendFriendRequest(userId, targetId));
+  });
+  app2.delete("/api/follows/:userId", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    await storage.removeFriendship(req.user.id, Number(req.params.userId));
+    res.sendStatus(204);
+  });
+  app2.delete("/api/followers/:userId", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    await storage.removeFriendship(Number(req.params.userId), req.user.id);
+    res.sendStatus(204);
+  });
+  app2.get("/api/messages", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = req.user.id;
+    const recent = await storage.getRecentMessages(userId);
+    const byPerson = /* @__PURE__ */ new Map();
+    for (const m3 of recent) {
+      const other = m3.senderId === userId ? m3.recipientId : m3.senderId;
+      const entry = byPerson.get(other) ?? { last: m3, unread: 0 };
+      if (m3.recipientId === userId && !m3.readAt) entry.unread++;
+      byPerson.set(other, entry);
+    }
+    const people = await storage.usersByIds([...byPerson.keys()]);
+    res.json([...byPerson.entries()].flatMap(([id, { last, unread }]) => {
+      const u2 = people.get(id);
+      if (!u2) return [];
+      return [{
+        user: { id, name: u2.name, avatarUrl: avatarUrl(u2), initials: (u2.name[0] ?? "?").toUpperCase(), color: friendColor(id) },
+        last: { body: last.body, createdAt: last.createdAt, mine: last.senderId === userId },
+        unread
+      }];
+    }));
+  });
+  app2.get("/api/messages/:userId", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = req.user.id;
+    const otherId = Number(req.params.userId);
+    const other = await storage.getUserById(otherId);
+    if (!other) return res.sendStatus(404);
+    const [thread, canMessage] = await Promise.all([storage.getThread(userId, otherId), storage.canInteract(userId, otherId)]);
+    if (!canMessage && thread.length === 0) return res.status(403).json({ message: "You can message people you follow or who follow you" });
+    await storage.markThreadRead(userId, otherId);
+    res.json({
+      user: { id: otherId, name: other.name, avatarUrl: avatarUrl(other), initials: (other.name[0] ?? "?").toUpperCase(), color: friendColor(otherId) },
+      canMessage,
+      messages: thread.map((m3) => ({ id: m3.id, body: m3.body, createdAt: m3.createdAt, mine: m3.senderId === userId }))
+    });
+  });
+  app2.post("/api/messages/:userId", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = req.user.id;
+    const otherId = Number(req.params.userId);
+    const parsed = external_exports.object({ body: external_exports.string().trim().min(1).max(2e3) }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Messages need 1\u20132000 characters" });
+    if (otherId === userId || !await storage.canInteract(userId, otherId)) {
+      return res.status(403).json({ message: "You can message people you follow or who follow you" });
+    }
+    const m3 = await storage.sendMessage(userId, otherId, parsed.data.body);
+    res.status(201).json({ id: m3.id, body: m3.body, createdAt: m3.createdAt, mine: true });
   });
   app2.post("/api/invite", async (req, res) => {
     if (!requireAuth(req, res)) return;

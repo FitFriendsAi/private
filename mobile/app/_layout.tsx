@@ -67,6 +67,10 @@ export default function RootLayout() {
               name="friend/[userId]"
               options={{ headerShown: false, animation: "slide_from_right" }}
             />
+            <Stack.Screen name="people" options={{ headerShown: false, animation: "slide_from_right" }} />
+            <Stack.Screen name="edit-profile" options={{ headerShown: false, animation: "slide_from_right" }} />
+            <Stack.Screen name="messages/index" options={{ headerShown: false, animation: "slide_from_right" }} />
+            <Stack.Screen name="messages/[userId]" options={{ headerShown: false, animation: "slide_from_right" }} />
           </Stack>
           <BrandSplash />
         </QueryClientProvider>

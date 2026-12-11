@@ -14,6 +14,10 @@ import {
   Target, Zap, Check, UserPlus, Trophy, X, Mail, Smartphone, Send, Search,
 } from "lucide-react-native";
 import { C, inkA, paperA } from "@/lib/theme";
+import { Image } from "react-native";
+import {
+  PersonAvatar, FollowButton, confirmUnfollow, photoUri, useFollowActions, useUnreadCount,
+} from "@/components/social";
 
 const LIME  = C.text;
 const DOT: object = { fontFamily: "Sora-SemiBold" };
@@ -50,24 +54,29 @@ const HOW_POINTS = [
   { icon: Zap,      label: "Set a personal record", pts: "+200" },
 ];
 
-// ── Avatar circle ───────────────────────────────────────────────────
-function Avatar({
-  initials, color, size = 44, borderColor, borderWidth = 0,
-}: {
-  initials: string; color: string; size?: number;
-  borderColor?: string; borderWidth?: number;
-}) {
+// ── Large photo card for the friends carousel ─────────────────────────
+function FriendCard({ f, onPress }: { f: any; onPress: () => void }) {
+  const uri = photoUri(f.avatarUrl);
   return (
-    <View style={{
-      width: size, height: size, borderRadius: size / 2,
-      backgroundColor: color,
-      borderWidth, borderColor,
-      alignItems: "center", justifyContent: "center",
-    }}>
-      <Text style={{ fontFamily: "Sora-Bold", fontSize: size * 0.36, color: C.bg }}>
-        {initials}
-      </Text>
-    </View>
+    <Pressable onPress={onPress} accessibilityLabel={f.name}
+      style={({ pressed }) => ({ width: 150, height: 200, borderRadius: 26, overflow: "hidden", backgroundColor: f.color, opacity: pressed ? 0.85 : 1 })}>
+      {uri ? <Image source={{ uri }} style={{ width: "100%", height: "100%" }} resizeMode="cover" /> : (
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+          <Text style={{ fontFamily: "Sora-Bold", fontSize: 64, color: paperA(0.9) }}>{f.initials}</Text>
+        </View>
+      )}
+      {f.streak > 0 ? (
+        <View style={{ position: "absolute", top: 10, right: 10, flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: "rgba(0,0,0,0.45)", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 }}>
+          <Flame size={11} color="#fff" />
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: "#fff" }}>{f.streak}</Text>
+        </View>
+      ) : null}
+      <View style={{ position: "absolute", left: 10, right: 10, bottom: 10, alignItems: "flex-start" }}>
+        <View style={{ backgroundColor: "#fff", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, maxWidth: "100%" }}>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: "#111" }} numberOfLines={1}>{f.name.split(" ")[0]}</Text>
+        </View>
+      </View>
+    </Pressable>
   );
 }
 
@@ -80,6 +89,8 @@ export default function FriendsScreen() {
   const { user }    = useAuth();
   const router      = useRouter();
   const qc          = useQueryClient();
+  const followActions = useFollowActions();
+  const unread      = useUnreadCount();
   const { card, cardBorder: border, text, muted, bg } = palette;
   const [tab, setTab]               = useState<Tab>("Feed");
   const [showAddModal, setShowAddModal]   = useState(false);
@@ -131,7 +142,8 @@ export default function FriendsScreen() {
     mutationFn: (email: string) => apiRequest("POST", "/api/friends/request", { email }),
     onSuccess: () => {
       closeModal();
-      Alert.alert("Friend request sent!");
+      qc.invalidateQueries({ queryKey: ["/api/follows"] });
+      Alert.alert("Follow request sent");
     },
     onError: (err: any) => {
       setAddError(err?.message ?? "Could not send request");
@@ -158,7 +170,7 @@ export default function FriendsScreen() {
 
   const acceptMutation = useMutation({
     mutationFn: (id: number) => apiRequest("PATCH", `/api/friends/${id}/accept`),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["/api/friends"] }); qc.invalidateQueries({ queryKey: ["/api/friends/requests"] }); },
+    onSuccess: () => { for (const k of ["/api/friends", "/api/friends/requests", "/api/follows", "/api/users/search"]) qc.invalidateQueries({ queryKey: [k] }); },
   });
 
   const removeMutation = useMutation({
@@ -173,16 +185,6 @@ export default function FriendsScreen() {
     enabled:  showAddModal && modalTab === "add" && addMode === "search",
   });
 
-  // Send friend request by user ID (used from search results)
-  const sendByIdMutation = useMutation({
-    mutationFn: (targetId: number) => apiRequest("POST", "/api/friends/request-by-id", { targetId }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["/api/users/search", debouncedSearch] });
-      qc.invalidateQueries({ queryKey: ["/api/friends/requests"] });
-    },
-    onError: (err: any) => setAddError(err?.message ?? "Could not send request"),
-  });
-
   // My own real points/streak (buildFriendCard allows self-lookup)
   const { data: myCard } = useQuery<any>({
     queryKey: ["/api/friends", user?.id],
@@ -195,7 +197,7 @@ export default function FriendsScreen() {
   // Leaderboard: real friends + me
   const leaderboard = [
     ...friends,
-    { id: user?.id ?? 0, name: user?.name ?? "You", initials: myInitial, color: C.text, streak: MY_STREAK, points: MY_PTS, isMe: true },
+    { id: user?.id ?? 0, name: user?.name ?? "You", initials: myInitial, avatarUrl: myCard?.avatarUrl, color: C.text, streak: MY_STREAK, points: MY_PTS, isMe: true },
   ].sort((a: any, b: any) => (b.points ?? 0) - (a.points ?? 0));
 
   const myRank     = leaderboard.findIndex((e: any) => e.isMe) + 1;
@@ -219,10 +221,29 @@ export default function FriendsScreen() {
       }}>
         <View>
           <Text style={{ fontFamily: "Sora-Bold", fontSize: 28, color: text }}>Friends</Text>
-          <Text style={{ fontFamily: "Sora", fontSize: 13, color: muted, marginTop: 1 }}>
-            Stay motivated together
-          </Text>
+          <Pressable onPress={() => router.push("/people" as any)} hitSlop={6}>
+            <Text style={{ fontFamily: "Sora", fontSize: 13, color: muted, marginTop: 1 }}>
+              Followers & following →
+            </Text>
+          </Pressable>
         </View>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+        <Pressable
+          onPress={() => router.push("/messages" as any)}
+          accessibilityLabel={unread ? `Chats, ${unread} unread` : "Chats"}
+          style={({ pressed }) => ({
+            width: 40, height: 40, borderRadius: 20,
+            backgroundColor: C.card, borderWidth: 1, borderColor: border,
+            alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1,
+          })}
+        >
+          <MessageCircle size={18} color={text} />
+          {unread > 0 ? (
+            <View style={{ position: "absolute", top: -3, right: -3, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: C.danger, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: bg }}>
+              <Text style={{ fontFamily: "Sora-Bold", fontSize: 9, color: "#fff" }}>{unread > 9 ? "9+" : unread}</Text>
+            </View>
+          ) : null}
+        </Pressable>
         <Pressable
           onPress={() => openModal("add")}
           style={({ pressed }) => ({
@@ -233,21 +254,26 @@ export default function FriendsScreen() {
         >
           <UserPlus size={18} color={text} />
         </Pressable>
+        </View>
       </View>
 
       {/* ── Pending requests banner ── */}
       {pendingRequests.length > 0 && (
         <View style={{ marginHorizontal: 16, marginBottom: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: LIME, padding: 12, gap: 8 }}>
           <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: LIME, letterSpacing: 0.8 }}>
-            FRIEND REQUESTS ({pendingRequests.length})
+            FOLLOW REQUESTS ({pendingRequests.length})
           </Text>
           {pendingRequests.map((req: any) => (
             <View key={req.id} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <Avatar initials={req.initials} color={req.color} size={36} />
+              <PersonAvatar person={{ id: req.senderId, name: req.senderName, avatarUrl: req.avatarUrl, initials: req.initials, color: req.color }} size={36} />
               <Text style={{ flex: 1, fontFamily: "Sora-Medium", fontSize: 14, color: text }}>{req.senderName}</Text>
               <Pressable onPress={() => acceptMutation.mutate(req.id)}
                 style={({ pressed }) => ({ backgroundColor: LIME, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 6, opacity: pressed ? 0.7 : 1 })}>
-                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.bg }}>Accept</Text>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.bg }}>Approve</Text>
+              </Pressable>
+              <Pressable onPress={() => followActions.remove.mutate(req.senderId)} accessibilityLabel={`Decline ${req.senderName}`} hitSlop={6}
+                style={({ pressed }) => ({ width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: border, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+                <X size={12} color={text} />
               </Pressable>
             </View>
           ))}
@@ -289,44 +315,34 @@ export default function FriendsScreen() {
         {/* ════════════ FEED ════════════ */}
         {tab === "Feed" && (
           <View>
-            {/* Stories row */}
+            {/* Friends carousel */}
+            <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingHorizontal: 16, marginBottom: 12 }}>
+              <Text style={{ fontFamily: "Sora-Bold", fontSize: 18, color: text }}>Following</Text>
+              {friends.length > 0 ? (
+                <Pressable onPress={() => router.push("/people?tab=following" as any)} hitSlop={8}>
+                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: muted }}>See all</Text>
+                </Pressable>
+              ) : null}
+            </View>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20, gap: 14 }}
+              contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 22, gap: 12 }}
             >
-              <View style={{ alignItems: "center", gap: 6 }}>
-                <View style={{
-                  width: 60, height: 60, borderRadius: 30,
-                  borderWidth: 1.5, borderStyle: "dashed", borderColor: C.faint,
-                  alignItems: "center", justifyContent: "center",
-                }}>
-                  <Plus size={22} color={C.muted} />
+              <Pressable onPress={() => openModal("add")} accessibilityLabel="Find people to follow"
+                style={({ pressed }) => ({
+                  width: 110, height: 200, borderRadius: 26, borderWidth: 1.5, borderStyle: "dashed", borderColor: C.faint,
+                  alignItems: "center", justifyContent: "center", gap: 8, opacity: pressed ? 0.7 : 1,
+                })}>
+                <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.card, alignItems: "center", justifyContent: "center" }}>
+                  <Plus size={20} color={text} />
                 </View>
-                <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: muted }}>Share</Text>
-              </View>
-
+                <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: muted, textAlign: "center" }}>Find{"\n"}people</Text>
+              </Pressable>
               {loadingFriends ? (
-                <ActivityIndicator color={LIME} style={{ alignSelf: "center" }} />
-              ) : friends.length === 0 ? (
-                <View style={{ justifyContent: "center", paddingHorizontal: 16 }}>
-                  <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted }}>Add friends to see their activity</Text>
-                </View>
+                <ActivityIndicator color={LIME} style={{ alignSelf: "center", marginLeft: 20 }} />
               ) : (
-                friends.map((f: any) => (
-                  <Pressable key={f.id} onPress={() => goToProfile(f.id)} style={{ alignItems: "center", gap: 6 }}>
-                    <View style={{
-                      width: 64, height: 64, borderRadius: 32,
-                      borderWidth: 2.5, borderColor: f.color,
-                      padding: 2, alignItems: "center", justifyContent: "center",
-                    }}>
-                      <Avatar initials={f.initials} color={f.color} size={54} />
-                    </View>
-                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 11, color: text }}>
-                      {f.name.split(" ")[0]}
-                    </Text>
-                  </Pressable>
-                ))
+                friends.map((f: any) => <FriendCard key={f.id} f={f} onPress={() => goToProfile(f.id)} />)
               )}
             </ScrollView>
 
@@ -344,10 +360,10 @@ export default function FriendsScreen() {
                       <UserPlus size={24} color={muted} strokeWidth={1.5} />
                     </View>
                     <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: text, marginBottom: 4 }}>
-                      No friends yet
+                      Not following anyone yet
                     </Text>
                     <Text style={{ fontFamily: "Sora", fontSize: 13, color: muted, textAlign: "center" }}>
-                      Add people already on Balunce or invite someone new
+                      Follow people already on Balunce or invite someone new
                     </Text>
                   </View>
                   {/* Buttons — full width row */}
@@ -363,7 +379,7 @@ export default function FriendsScreen() {
                       })}
                     >
                       <UserPlus size={14} color={text} />
-                      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: text }}>Add Friend</Text>
+                      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: text }}>Find people</Text>
                     </Pressable>
                     <Pressable
                       onPress={() => openModal("invite")}
@@ -386,7 +402,7 @@ export default function FriendsScreen() {
                   return (
                     <Pressable key={post.id} onPress={() => goToProfile(friend.id)} style={{ backgroundColor: card, borderRadius: 20, borderWidth: 1, borderColor: border, padding: 16 }}>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 }}>
-                        <Avatar initials={friend.initials} color={friend.color} size={40} />
+                        <PersonAvatar person={friend} size={40} />
                         <View>
                           <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: text }}>{friend.name}</Text>
                           <Text style={{ fontFamily: "Sora", fontSize: 11, color: muted }}>{post.timeAgo}</Text>
@@ -514,8 +530,7 @@ export default function FriendsScreen() {
                       )}
                     </View>
 
-                    <Avatar initials={entry.initials} color={entry.color} size={44}
-                      borderWidth={entry.isMe ? 2 : 0} borderColor={C.text} />
+                    <PersonAvatar person={entry} size={44} />
 
                     <View style={{ flex: 1 }}>
                       <Text style={{ fontFamily: entry.isMe ? "Sora-Bold" : "Sora-Medium", fontSize: 15, color: text }}>
@@ -720,44 +735,33 @@ export default function FriendsScreen() {
                             borderBottomWidth: i < searchResults.length - 1 ? 1 : 0,
                             borderBottomColor: border,
                           }}>
-                            <Avatar initials={u.initials} color={u.color} size={42} />
-                            <Text style={{ flex: 1, fontFamily: "Sora-Medium", fontSize: 15, color: text }}>
-                              {u.name}
-                            </Text>
-                            {u.friendshipStatus === "friends" ? (
-                              <View style={{ flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: C.card, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}>
-                                <Check size={12} color={C.text} />
-                                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.text }}>Friends</Text>
-                              </View>
-                            ) : u.friendshipStatus === "pending_sent" ? (
-                              <View style={{ backgroundColor: C.card, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}>
-                                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.text2 }}>Pending</Text>
-                              </View>
-                            ) : u.friendshipStatus === "pending_received" ? (
+                            <PersonAvatar person={u} size={42} />
+                            <View style={{ flex: 1, minWidth: 0 }}>
+                              <Text style={{ fontFamily: "Sora-Medium", fontSize: 15, color: text }} numberOfLines={1}>{u.name}</Text>
+                              {u.followsMe ? <Text style={{ fontFamily: "Sora", fontSize: 11, color: muted }}>Follows you</Text> : null}
+                            </View>
+                            {u.friendshipStatus === "pending_received" ? (
                               <Pressable
                                 onPress={() => acceptMutation.mutate(u.friendshipId)}
                                 style={({ pressed }) => ({
-                                  backgroundColor: LIME, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6,
+                                  backgroundColor: LIME, borderRadius: 999, paddingHorizontal: 14, height: 32, justifyContent: "center",
                                   opacity: pressed ? 0.7 : 1,
                                 })}
                               >
-                                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.bg }}>Accept</Text>
+                                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.bg }}>Approve</Text>
                               </Pressable>
                             ) : (
-                              <Pressable
-                                onPress={() => sendByIdMutation.mutate(u.id)}
-                                disabled={sendByIdMutation.isPending}
-                                style={({ pressed }) => ({
-                                  backgroundColor: C.card, borderRadius: 10,
-                                  borderWidth: 1, borderColor: border,
-                                  paddingHorizontal: 10, paddingVertical: 6,
-                                  flexDirection: "row", alignItems: "center", gap: 5,
-                                  opacity: pressed || sendByIdMutation.isPending ? 0.6 : 1,
-                                })}
-                              >
-                                <UserPlus size={12} color={text} />
-                                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: text }}>Add</Text>
-                              </Pressable>
+                              <FollowButton
+                                compact
+                                state={u.friendshipStatus === "friends" ? "following" : u.friendshipStatus === "pending_sent" ? "requested" : "none"}
+                                followsMe={u.followsMe}
+                                busy={(followActions.follow.isPending && followActions.follow.variables === u.id) || (followActions.unfollow.isPending && followActions.unfollow.variables === u.id)}
+                                onPress={() => {
+                                  if (u.friendshipStatus === "friends") confirmUnfollow(u.name, () => followActions.unfollow.mutate(u.id));
+                                  else if (u.friendshipStatus === "pending_sent") followActions.unfollow.mutate(u.id);
+                                  else followActions.follow.mutate(u.id);
+                                }}
+                              />
                             )}
                           </View>
                         ))}
