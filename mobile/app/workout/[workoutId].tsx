@@ -33,18 +33,9 @@ import {
 } from "@/components/workout/model";
 import { ExerciseView } from "@/components/workout/ExerciseView";
 import { SupersetView } from "@/components/workout/SupersetView";
-import { RestBar, fmtRest } from "@/components/workout/RestBar";
+import { TimerDock, fmtRest, fmtClock } from "@/components/workout/TimerDock";
 import { loadDrafts, saveDraft, removeDraft, resumedElapsed } from "@/components/workout/draft";
 
-// ── Helpers ───────────────────────────────────────────────────────
-function fmtElapsed(secs: number): string {
-  const h = Math.floor(secs / 3600);
-  const m = Math.floor((secs % 3600) / 60);
-  const s = secs % 60;
-  if (h > 0) return `${h}:${pad(m)}:${pad(s)}`;
-  return `${pad(m)}:${pad(s)}`;
-}
-function pad(n: number) { return String(n).padStart(2, "0"); }
 // ── Screen ────────────────────────────────────────────────────────
 export default function WorkoutSessionScreen() {
   const params = useLocalSearchParams<{ workoutId: string; templateId?: string; restSeconds?: string }>();
@@ -466,7 +457,7 @@ export default function WorkoutSessionScreen() {
 
   const confirmFinish = () => {
     const saved = exercises.reduce((n, ae) => n + ae.sets.filter(isLogged).length, 0);
-    const summary = `${fmtElapsed(elapsed)} · ${exercises.length} exercise${exercises.length !== 1 ? "s" : ""} · ${saved ? `${saved} set${saved !== 1 ? "s" : ""} will be saved` : "no sets ticked or typed, so none will be saved"}`;
+    const summary = `${fmtClock(elapsed)} · ${exercises.length} exercise${exercises.length !== 1 ? "s" : ""} · ${saved ? `${saved} set${saved !== 1 ? "s" : ""} will be saved` : "no sets ticked or typed, so none will be saved"}`;
     if (templateId && routineChanged) {
       setRoutinePrompt({ body: summary });
     } else {
@@ -548,9 +539,6 @@ export default function WorkoutSessionScreen() {
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 16, color: text }} numberOfLines={1}>
             {workout?.name ?? "Workout"}
-          </Text>
-          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: muted, letterSpacing: 1 }}>
-            {fmtElapsed(elapsed)}
           </Text>
         </View>
 
@@ -661,20 +649,19 @@ export default function WorkoutSessionScreen() {
           </Pressable>
         </ScrollView>
 
-        {restSecs !== null && (
-          <View style={{ width: "100%", maxWidth: 560, alignSelf: "center" }}>
-            <RestBar
-              secs={restSecs}
-              total={restTotal}
-              paused={restPaused}
-              length={restDefault}
-              onPause={() => setRestPaused(p => !p)}
-              onAdjust={d => setRestSecs(s => Math.max(0, (s ?? 0) + d))}
-              onLength={d => { setRestDefault(d); startRest(d); }}
-              onClose={() => setRestSecs(null)}
-            />
-          </View>
-        )}
+        <View style={{ width: "100%", maxWidth: 560, alignSelf: "center" }}>
+          <TimerDock
+            elapsed={elapsed}
+            setsDone={exercises.reduce((n, ae) => n + ae.sets.filter(s => s.done).length, 0)}
+            setsTotal={exercises.reduce((n, ae) => n + ae.sets.length, 0)}
+            rest={restSecs === null ? null : { secs: restSecs, total: restTotal, paused: restPaused, length: restDefault }}
+            onStartRest={() => startRest()}
+            onPause={() => setRestPaused(p => !p)}
+            onAdjust={d => setRestSecs(s => Math.max(0, (s ?? 0) + d))}
+            onLength={d => { setRestDefault(d); startRest(d); }}
+            onSkip={() => setRestSecs(null)}
+          />
+        </View>
       </KeyboardAvoidingView>
 
       {/* ── PR Celebration ── */}
