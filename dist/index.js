@@ -38978,11 +38978,11 @@ var require_clean = __commonJS({
   "node_modules/jsonwebtoken/node_modules/semver/functions/clean.js"(exports, module) {
     "use strict";
     var parse2 = require_parse2();
-    var clean = (version3, options) => {
+    var clean2 = (version3, options) => {
       const s2 = parse2(version3.trim().replace(/^[=v]+/, ""), options);
       return s2 ? s2.version : null;
     };
-    module.exports = clean;
+    module.exports = clean2;
   }
 });
 
@@ -40371,7 +40371,7 @@ var require_semver2 = __commonJS({
     var identifiers = require_identifiers();
     var parse2 = require_parse2();
     var valid = require_valid();
-    var clean = require_clean();
+    var clean2 = require_clean();
     var inc = require_inc();
     var diff = require_diff();
     var major = require_major();
@@ -40410,7 +40410,7 @@ var require_semver2 = __commonJS({
     module.exports = {
       parse: parse2,
       valid,
-      clean,
+      clean: clean2,
       inc,
       diff,
       major,
@@ -42493,10 +42493,10 @@ var require_abort = __commonJS({
   "node_modules/asynckit/lib/abort.js"(exports, module) {
     module.exports = abort;
     function abort(state) {
-      Object.keys(state.jobs).forEach(clean.bind(state));
+      Object.keys(state.jobs).forEach(clean2.bind(state));
       state.jobs = {};
     }
-    function clean(key) {
+    function clean2(key) {
       if (typeof this.jobs[key] == "function") {
         this.jobs[key]();
       }
@@ -248119,6 +248119,24 @@ var storage = {
       setsData: v2.setsData
     }));
   },
+  /**
+   * Re-files the user's sets of one exercise under another, e.g. to undo an
+   * old Hevy import that put dumbbell bench sets on the barbell bench. Only
+   * sets inside this user's own workouts are touched. Filters narrow it to
+   * one workout, a date range, and/or untimed workouts (imports and other
+   * after-the-fact logs never get a `started_at`; live sessions always do).
+   * Returns how many sets moved.
+   */
+  async moveWorkoutSets(userId, fromExerciseId, toExerciseId, opts = {}) {
+    const conds = [eq(workouts.userId, userId)];
+    if (opts.workoutId) conds.push(eq(workouts.id, opts.workoutId));
+    if (opts.fromDate) conds.push(gte(workouts.date, opts.fromDate));
+    if (opts.toDate) conds.push(lte(workouts.date, opts.toDate));
+    if (opts.importedOnly) conds.push(isNull(workouts.startedAt));
+    const ownWorkouts = db.select({ id: workouts.id }).from(workouts).where(and(...conds));
+    const moved = await db.update(workoutSets).set({ exerciseId: toExerciseId }).where(and(eq(workoutSets.exerciseId, fromExerciseId), inArray(workoutSets.workoutId, ownWorkouts))).returning({ id: workoutSets.id });
+    return moved.length;
+  },
   /** Returns the distinct exercise IDs the user has ever logged a set for. */
   async getLoggedExerciseIds(userId) {
     const rows = await db.selectDistinct({ exerciseId: workoutSets.exerciseId }).from(workoutSets).innerJoin(workouts, eq(workoutSets.workoutId, workouts.id)).where(eq(workouts.userId, userId));
@@ -259438,6 +259456,174 @@ function mentionsIn(text2) {
   return [...out].slice(0, 10);
 }
 
+// shared/exercise-match.ts
+var EQUIPMENT_PHRASES = [
+  ["smith machine", "smith"],
+  ["ez curl bar", "ezbar"],
+  ["ez bar", "ezbar"],
+  ["ezbar", "ezbar"],
+  ["trap bar", "trapbar"],
+  ["hex bar", "trapbar"],
+  ["resistance band", "band"],
+  ["barbell", "barbell"],
+  ["dumbbells", "dumbbell"],
+  ["dumbbell", "dumbbell"],
+  ["cable", "cable"],
+  ["machine", "machine"],
+  ["smith", "smith"],
+  ["kettlebell", "kettlebell"],
+  ["band", "band"],
+  ["bands", "band"],
+  ["bodyweight", "bodyweight"],
+  ["weighted", "weighted"],
+  ["assisted", "assisted"],
+  ["plate", "plate"]
+];
+function columnEquipment(v2) {
+  if (!v2) return null;
+  const k2 = v2.toLowerCase().replace(/[_-]+/g, " ").trim();
+  if (k2 === "smith machine") return "smith";
+  if (k2 === "ez bar") return "ezbar";
+  if (k2 === "trap bar") return "trapbar";
+  const hit = EQUIPMENT_PHRASES.find(([p3]) => p3 === k2);
+  return hit ? hit[1] : null;
+}
+var QUALIFIER_PHRASES = [
+  ["close grip", "close-grip"],
+  ["narrow grip", "close-grip"],
+  ["wide grip", "wide-grip"],
+  ["reverse grip", "reverse-grip"],
+  ["underhand grip", "reverse-grip"],
+  ["single arm", "single-arm"],
+  ["one arm", "single-arm"],
+  ["single leg", "single-leg"],
+  ["one leg", "single-leg"],
+  ["incline", "incline"],
+  ["decline", "decline"]
+];
+var BASE_SYNONYMS = [
+  [/\bbiceps? curl\b/g, "curl"],
+  [/\bbent over row\b/g, "row"],
+  [/\bchest fly\b/g, "fly"],
+  [/\bflye?s?\b/g, "fly"],
+  [/\btriceps\b/g, "tricep"],
+  [/\bbiceps\b/g, "bicep"],
+  [/\bpullups?\b/g, "pull up"],
+  [/\bpull ups\b/g, "pull up"],
+  [/\bchinups?\b/g, "chin up"],
+  [/\bchin ups\b/g, "chin up"],
+  [/\bpushups?\b/g, "push up"],
+  [/\bpush ups\b/g, "push up"],
+  [/\bdips\b/g, "dip"],
+  [/\blunges\b/g, "lunge"],
+  [/\bdead lift\b/g, "deadlift"],
+  [/\bpull down\b/g, "pulldown"],
+  [/\bpush down\b/g, "pushdown"]
+];
+function clean(s2) {
+  return s2.toLowerCase().replace(/[‐-―]/g, "-").replace(/[^a-z0-9()\s-]/g, " ").replace(/-/g, " ").replace(/\s+/g, " ").trim();
+}
+function removePhrase(s2, phrase) {
+  const re2 = new RegExp(`(^|\\s)${phrase.replace(/ /g, "\\s+")}(?=\\s|$)`);
+  if (!re2.test(s2)) return { s: s2, found: false };
+  return { s: s2.replace(re2, " ").replace(/\s+/g, " ").trim(), found: true };
+}
+function parseExerciseName(name) {
+  let s2 = clean(name);
+  let equipment = null;
+  s2 = s2.replace(/\(([^)]*)\)/g, (_m, inner) => {
+    const t2 = inner.trim();
+    const hit = EQUIPMENT_PHRASES.find(([p3]) => p3 === t2);
+    if (hit) {
+      if (!equipment) equipment = hit[1];
+      return " ";
+    }
+    return ` ${t2} `;
+  }).replace(/\s+/g, " ").trim();
+  for (const [phrase, key] of EQUIPMENT_PHRASES) {
+    const r2 = removePhrase(s2, phrase);
+    if (r2.found) {
+      s2 = r2.s;
+      if (!equipment) equipment = key;
+    }
+  }
+  const qualifiers = /* @__PURE__ */ new Set();
+  for (const [phrase, key] of QUALIFIER_PHRASES) {
+    let r2 = removePhrase(s2, phrase);
+    while (r2.found) {
+      qualifiers.add(key);
+      s2 = r2.s;
+      r2 = removePhrase(s2, phrase);
+    }
+  }
+  let base = removePhrase(s2, "flat").s;
+  for (const [re2, to] of BASE_SYNONYMS) base = base.replace(re2, to);
+  base = base.replace(/\s+/g, " ").trim();
+  return { equipment, qualifiers: [...qualifiers].sort(), base };
+}
+function wordSet2(base) {
+  return new Set(base.split(" ").filter((w2) => w2.length > 2));
+}
+function equipmentCompatible(src, cand) {
+  const c3 = cand.effectiveEquipment;
+  if (src === c3) return true;
+  if (src === null && c3 === "barbell") return true;
+  if (c3 === null && src === "barbell") return true;
+  if (src === null && cand.parsed.equipment === null) return true;
+  return false;
+}
+var FUZZY_THRESHOLD = 0.6;
+function createExerciseMatcher(exercises2) {
+  const byLower = /* @__PURE__ */ new Map();
+  const all = [];
+  function add(ex) {
+    const lower = ex.name.toLowerCase().trim();
+    const parsed = parseExerciseName(ex.name);
+    const item = {
+      ex,
+      lower,
+      parsed,
+      effectiveEquipment: parsed.equipment ?? columnEquipment(ex.equipment),
+      quals: parsed.qualifiers.join(","),
+      words: wordSet2(parsed.base)
+    };
+    if (!byLower.has(lower)) byLower.set(lower, item);
+    all.push(item);
+  }
+  for (const ex of exercises2) add(ex);
+  function match(name) {
+    const exact = byLower.get(name.toLowerCase().trim());
+    if (exact) return exact.ex;
+    const src = parseExerciseName(name);
+    const quals = src.qualifiers.join(",");
+    const sameShape = all.filter((c3) => c3.quals === quals);
+    const sameBase = sameShape.filter((c3) => c3.parsed.base === src.base);
+    const sameEquip = sameBase.filter((c3) => c3.effectiveEquipment === src.equipment);
+    const named = sameEquip.find((c3) => c3.parsed.equipment !== null);
+    if (named) return named.ex;
+    if (sameEquip.length) return sameEquip[0].ex;
+    const compatible = sameBase.find((c3) => equipmentCompatible(src.equipment, c3));
+    if (compatible) return compatible.ex;
+    const words = wordSet2(src.base);
+    if (words.size === 0) return void 0;
+    let best;
+    let bestScore = 0;
+    for (const c3 of sameShape) {
+      if (!equipmentCompatible(src.equipment, c3)) continue;
+      let common = 0;
+      for (const w2 of words) if (c3.words.has(w2)) common++;
+      const denom = Math.max(words.size, c3.words.size);
+      const score = denom > 0 ? common / denom : 0;
+      if (score >= FUZZY_THRESHOLD && score > bestScore) {
+        bestScore = score;
+        best = c3;
+      }
+    }
+    return best?.ex;
+  }
+  return { match, add };
+}
+
 // server/routes.ts
 function requireAuth(req, res) {
   if (req.isAuthenticated()) return true;
@@ -259776,12 +259962,12 @@ function registerRoutes(app2) {
     if (typeof key !== "string" || !key || key.length > 120 || status !== "approved" && status !== "dismissed") {
       return res.status(400).json({ message: "Invalid suggestion" });
     }
-    let clean;
+    let clean2;
     if (entry && typeof entry.label === "string") {
       const undo = entry.undo && typeof entry.undo === "object" && JSON.stringify(entry.undo).length <= 2e4 ? entry.undo : void 0;
-      clean = { label: entry.label.slice(0, 200), detail: typeof entry.detail === "string" ? entry.detail.slice(0, 300) : void 0, undo };
+      clean2 = { label: entry.label.slice(0, 200), detail: typeof entry.detail === "string" ? entry.detail.slice(0, 300) : void 0, undo };
     }
-    res.json(await resolveSuggestion(req.user.id, key, status, clean));
+    res.json(await resolveSuggestion(req.user.id, key, status, clean2));
   });
   app2.post("/api/coach/history/:id/undone", async (req, res) => {
     if (!requireAuth(req, res)) return;
@@ -259982,12 +260168,12 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     function normName(s2) {
       return (s2 || "").toLowerCase().replace(/[^a-z0-9\s]/g, "").replace(/\s+/g, " ").trim();
     }
-    function wordSet2(s2) {
+    function wordSet3(s2) {
       return new Set(normName(s2).split(" ").filter((w2) => w2.length > 2));
     }
     function nameSimilarity(a2, b2) {
-      const wa = wordSet2(a2);
-      const wb = wordSet2(b2);
+      const wa = wordSet3(a2);
+      const wb = wordSet3(b2);
       if (!wa.size || !wb.size) return 0;
       let common = 0;
       for (const w2 of wa) if (wb.has(w2)) common++;
@@ -260071,13 +260257,13 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     const brandSlug = matchedBrand?.[1] ?? q2;
     const matchedBrandNorm = matchedBrand ? normName(matchedBrand[1]) : null;
     const foodOnlyQuery = matchedBrand ? q2.replace(matchedBrand[0], "").replace(/\s+/g, " ").trim() || q2 : q2;
-    const queryWords = wordSet2(q2);
+    const queryWords = wordSet3(q2);
     function relevanceScore(item) {
       const brandNorm = normName(item.brand || item.brandOwner || "");
       const nameNorm = normName(item.name || "");
       const qNorm = normName(q2);
-      const qWords = wordSet2(qNorm);
-      const itemWords = /* @__PURE__ */ new Set([...wordSet2(brandNorm), ...wordSet2(nameNorm)]);
+      const qWords = wordSet3(qNorm);
+      const itemWords = /* @__PURE__ */ new Set([...wordSet3(brandNorm), ...wordSet3(nameNorm)]);
       const sim = nameSimilarity(brandNorm + " " + nameNorm, qNorm);
       const ownBoost = item.id && userFoodIds.has(item.id) ? -0.5 : 0;
       if (matchedBrandNorm && brandNorm) {
@@ -260093,7 +260279,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       if (ratio >= 0.5) return 2 + (1 - sim) * 0.9 + ownBoost;
       return 3 + (1 - ratio) - nutritionScore(item) * 0.01 + ownBoost;
     }
-    const filterWords = isRestaurant && foodOnlyQuery ? wordSet2(foodOnlyQuery) : queryWords;
+    const filterWords = isRestaurant && foodOnlyQuery ? wordSet3(foodOnlyQuery) : queryWords;
     function isRelevant(item) {
       if (filterWords.size < 2) return true;
       if (matchedBrandNorm) {
@@ -260101,7 +260287,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
         const mn = matchedBrandNorm.replace(/\s/g, "");
         if (b2 && (b2.includes(mn) || mn.includes(b2))) return true;
       }
-      const nameWords = wordSet2(item.name || "");
+      const nameWords = wordSet3(item.name || "");
       let matches = 0;
       for (const w2 of filterWords) if (nameWords.has(w2)) matches++;
       return matches / filterWords.size >= 0.5;
@@ -260775,6 +260961,42 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     );
     res.json(history);
   });
+  const moveSetsBody = external_exports.object({
+    toExerciseId: external_exports.number().int().positive(),
+    scope: external_exports.enum(["all", "range", "workout"]),
+    fromDate: external_exports.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    toDate: external_exports.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    workoutId: external_exports.number().int().positive().optional(),
+    importedOnly: external_exports.boolean().optional()
+  });
+  app2.post("/api/exercises/:id/move-sets", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = req.user.id;
+    const fromExerciseId = Number(req.params.id);
+    const parsed = moveSetsBody.safeParse(req.body);
+    if (!Number.isInteger(fromExerciseId) || fromExerciseId <= 0 || !parsed.success) {
+      return res.status(400).json({ message: "Invalid request" });
+    }
+    const { toExerciseId, scope, fromDate, toDate, workoutId, importedOnly } = parsed.data;
+    if (toExerciseId === fromExerciseId) return res.status(400).json({ message: "Pick a different exercise." });
+    if (scope === "range" && !fromDate && !toDate) return res.status(400).json({ message: "Pick a date range." });
+    if (scope === "range" && fromDate && toDate && fromDate > toDate) return res.status(400).json({ message: "The start date is after the end date." });
+    if (scope === "workout" && !workoutId) return res.status(400).json({ message: "Pick a workout." });
+    const target = await storage.getExerciseById(toExerciseId);
+    if (!target || target.userId != null && target.userId !== userId) return res.status(404).json({ message: "Exercise not found" });
+    try {
+      const moved = await storage.moveWorkoutSets(userId, fromExerciseId, toExerciseId, {
+        workoutId: scope === "workout" ? workoutId : void 0,
+        fromDate: scope === "range" ? fromDate : void 0,
+        toDate: scope === "range" ? toDate : void 0,
+        importedOnly: importedOnly === true
+      });
+      res.json({ moved, toExerciseId, toExerciseName: target.name });
+    } catch (err) {
+      console.error("[move-sets] failed:", err?.message ?? err);
+      res.status(500).json({ message: "Couldn't move the sets. Nothing was changed." });
+    }
+  });
   app2.get("/api/exercises/:id/strength-standard", async (req, res) => {
     if (!requireAuth(req, res)) return;
     const userId = req.user.id;
@@ -261051,31 +261273,8 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
         const [, day, mon, year, hour, min] = m3;
         const d2 = new Date(parseInt(year), months[mon], parseInt(day), parseInt(hour), parseInt(min));
         return { date: d2.toISOString().slice(0, 10), iso: d2.toISOString() };
-      }, matchExercise2 = function(exName) {
-        let exercise = exerciseByName.get(exName.toLowerCase());
-        if (exercise) return exercise;
-        const norm2 = exName.toLowerCase().trim();
-        const stripped = norm2.replace(/\s*\([^)]*\)\s*/g, " ").trim();
-        for (const [key, ex] of exerciseByName) {
-          const keyStripped = key.replace(/\s*\([^)]*\)\s*/g, " ").trim();
-          if (keyStripped === stripped || key === stripped || keyStripped === norm2) return ex;
-        }
-        const words = new Set(stripped.split(/\s+/).filter((w2) => w2.length > 2));
-        let bestMatch = void 0;
-        let bestScore = 0;
-        for (const [key, ex] of exerciseByName) {
-          const kw = new Set(key.replace(/\s*\([^)]*\)\s*/g, " ").trim().split(/\s+/).filter((w2) => w2.length > 2));
-          let common = 0;
-          for (const w2 of words) if (kw.has(w2)) common++;
-          const score = Math.max(words.size, kw.size) > 0 ? common / Math.max(words.size, kw.size) : 0;
-          if (score > bestScore && score >= 0.6) {
-            bestScore = score;
-            bestMatch = ex;
-          }
-        }
-        return bestMatch;
       };
-      var parseCSVRow2 = parseCSVRow3, parseHevyDate = parseHevyDate2, matchExercise = matchExercise2;
+      var parseCSVRow2 = parseCSVRow3, parseHevyDate = parseHevyDate2;
       const lines = csv.split("\n").map((l2) => l2.trim()).filter(Boolean);
       const header = lines[0];
       const rows = lines.slice(1);
@@ -261089,9 +261288,10 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
         sessions.get(key).rows.push(cols);
       }
       const allExercises = await storage.getExercises(userId);
-      const exerciseByName = new Map(allExercises.map((e2) => [e2.name.toLowerCase(), e2]));
+      const exerciseMatcher = createExerciseMatcher(allExercises);
       const existingWorkouts = await storage.getWorkouts(userId, 2e3);
       const existingKeys = new Set(existingWorkouts.map((w2) => `${w2.name}|||${w2.date}`));
+      const matchExercise = (exName) => exerciseMatcher.match(exName);
       const toImport = [];
       let skipped = 0;
       for (const [, session2] of sessions) {
@@ -261118,7 +261318,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       const pendingNewExercises = /* @__PURE__ */ new Map();
       for (const s2 of toImport) {
         for (const exName of s2.exGroups.keys()) {
-          if (!matchExercise2(exName) && !pendingNewExercises.has(exName.toLowerCase())) {
+          if (!matchExercise(exName) && !pendingNewExercises.has(exName.toLowerCase())) {
             pendingNewExercises.set(exName.toLowerCase(), exName);
           }
         }
@@ -261133,7 +261333,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
           isCustom: true,
           userId
         })));
-        for (const ex of created) exerciseByName.set(ex.name.toLowerCase(), ex);
+        for (const ex of created) exerciseMatcher.add(ex);
       }
       const createdWorkouts = await storage.bulkCreateWorkouts(toImport.map((s2) => ({
         userId,
@@ -261146,7 +261346,8 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       toImport.forEach((s2, i2) => {
         const workout = createdWorkouts[i2];
         for (const [exName, sets] of s2.exGroups) {
-          const exercise = matchExercise2(exName);
+          const exercise = matchExercise(exName);
+          if (!exercise) throw new Error(`No exercise for "${exName}" after import setup`);
           const sortedSets = [...sets].sort((a2, b2) => a2.setIndex - b2.setIndex);
           for (const set of sortedSets) {
             setRows.push({
