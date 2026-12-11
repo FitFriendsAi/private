@@ -178,7 +178,7 @@ export function usePlace() {
 
 export function useUnits(): Units {
   const { data: profile } = useQuery<any>({ queryKey: ["/api/profile"], queryFn: () => apiRequest("GET", "/api/profile") });
-  return profile?.weightUnitPreference === "kg" ? "metric" : "imperial";
+  return profile?.weightUnitPref === "kg" ? "metric" : "imperial";
 }
 
 export function useWeather() {

@@ -14,11 +14,14 @@ const ACTIVITY_MULTIPLIERS: Record<ActivityLevel, number> = {
 // Mifflin-St Jeor BMR
 export function calculateBMR(weightKg: number, heightCm: number, ageYears: number, sex: Sex): number {
   const base = 10 * weightKg + 6.25 * heightCm - 5 * ageYears;
-  return sex === "male" ? base + 5 : base - 161;
+  // "Prefer not to say" (other) uses the midpoint of the male (+5) and female (−161) constants
+  return sex === "male" ? base + 5 : sex === "female" ? base - 161 : base - 78;
 }
 
 export function calculateTDEE(bmr: number, activityLevel: ActivityLevel): number {
-  return Math.round(bmr * ACTIVITY_MULTIPLIERS[activityLevel]);
+  // Settings used to save "veryActive"; anything unrecognized falls back to moderate
+  const level = (activityLevel as string) === "veryActive" ? "very_active" : activityLevel;
+  return Math.round(bmr * (ACTIVITY_MULTIPLIERS[level] ?? ACTIVITY_MULTIPLIERS.moderate));
 }
 
 export interface MacroTargets {

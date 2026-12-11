@@ -12,6 +12,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { X, Dumbbell, TrendingDown, PersonStanding } from "lucide-react-native";
 import { apiRequest, getToken } from "@/lib/api";
 import { lbsToGrams } from "@/lib/utils";
+import { NEUTRAL_SEX_POINTS, NEUTRAL_SEX_TITLE } from "@/lib/profile-notes";
 import { WheelPicker } from "@/components/brand/WheelPicker";
 import { BRAND } from "@/components/brand/tokens";
 
@@ -23,10 +24,23 @@ type Step = "goal" | "sex" | "age" | "height" | "weight" | "target" | "activity"
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 const AGES = range(13, 90);
 const HEIGHTS_IN = range(48, 90);
+const HEIGHTS_CM = range(122, 229);
 const WEIGHTS_LBS = range(70, 450);
+const WEIGHTS_KG = range(32, 204);
+const LBS_PER_KG = 2.20462;
 
 // Pace used to turn a target weight into a goal date.
 const LBS_PER_WEEK = { lose: 1, gain: 0.5 };
+
+/** Pounds and feet in the US (and Liberia, Myanmar); kilograms and centimeters everywhere else. */
+function prefersMetric(): boolean {
+  try {
+    const locale = Intl.DateTimeFormat().resolvedOptions().locale ?? "en-US";
+    const region = (locale.split("-")[1] ?? "US").toUpperCase();
+    return !["US", "LR", "MM"].includes(region);
+  } catch { return false; }
+}
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 const GOALS = [
   { key: "fit" as const,  title: "Get Fitter",  sub: "Tone up & feel healthy", Icon: Dumbbell },
@@ -83,6 +97,22 @@ function OptionCard({ title, sub, Icon, selected, onPress }: {
   );
 }
 
+function UnitToggle({ metric, onChange, labels }: { metric: boolean; onChange: (metric: boolean) => void; labels: [string, string] }) {
+  return (
+    <View style={{ flexDirection: "row", backgroundColor: BRAND.fill, borderRadius: 999, padding: 4, marginBottom: 16 }}>
+      {labels.map((label, i) => {
+        const on = (i === 1) === metric;
+        return (
+          <Pressable key={label} onPress={() => onChange(i === 1)} accessibilityRole="button" accessibilityState={{ selected: on }}
+            style={{ paddingHorizontal: 22, paddingVertical: 8, borderRadius: 999, backgroundColor: on ? BRAND.black : "transparent" }}>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: on ? BRAND.white : BRAND.black }}>{label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export default function OnboardingScreen() {
   const router = useRouter();
   const qc = useQueryClient();
@@ -92,9 +122,11 @@ export default function OnboardingScreen() {
   const [goal, setGoal] = useState<Goal | null>(null);
   const [sex, setSex] = useState<Sex | null>(null);
   const [age, setAge] = useState(31);
+  const [metric, setMetric] = useState(prefersMetric);
+  // Height is kept in inches (a fraction when picked in cm); weights are in the unit on screen
   const [heightIn, setHeightIn] = useState(68);
-  const [weight, setWeight] = useState(170);
-  const [target, setTarget] = useState(160);
+  const [weight, setWeight] = useState(() => (prefersMetric() ? 77 : 170));
+  const [target, setTarget] = useState(() => (prefersMetric() ? 73 : 160));
   const [activity, setActivity] = useState<Activity | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -116,7 +148,18 @@ export default function OnboardingScreen() {
     step === "sex" ? !!sex :
     step === "activity" ? !!activity : true;
 
-  const targets = goal === "gain" ? range(weight + 1, weight + 80) : range(Math.max(60, weight - 150), weight - 1);
+  const targets = goal === "gain"
+    ? range(weight + 1, weight + (metric ? 36 : 80))
+    : range(Math.max(metric ? 27 : 60, weight - (metric ? 68 : 150)), weight - 1);
+  const toGrams = (v: number) => (metric ? Math.round(v * 1000) : lbsToGrams(v));
+
+  function switchUnits(toMetric: boolean) {
+    if (toMetric === metric) return;
+    const conv = (v: number) => Math.round(toMetric ? v / LBS_PER_KG : v * LBS_PER_KG);
+    setWeight(w => clamp(conv(w), toMetric ? 32 : 70, toMetric ? 204 : 450));
+    setTarget(t => conv(t));
+    setMetric(toMetric);
+  }
 
   const leave = () => router.replace("/(tabs)");
 
@@ -134,24 +177,25 @@ export default function OnboardingScreen() {
           birthDate: isoDate(birth),
           sex,
           activityLevel: activity,
+          weightUnitPref: metric ? "kg" : "lbs",
         });
         saved.current.profile = true;
       }
       if (!saved.current.weight) {
-        await apiRequest("POST", "/api/measurements", { date: isoDate(new Date()), weightGrams: lbsToGrams(weight) });
+        await apiRequest("POST", "/api/measurements", { date: isoDate(new Date()), weightGrams: toGrams(weight) });
         saved.current.weight = true;
       }
       if (goal === "lose" || goal === "gain") {
-        const weeks = Math.abs(target - weight) / LBS_PER_WEEK[goal];
+        const weeks = Math.abs(target - weight) * (metric ? LBS_PER_KG : 1) / LBS_PER_WEEK[goal];
         const deadline = new Date();
         deadline.setDate(deadline.getDate() + Math.ceil(weeks * 7));
         await apiRequest("POST", "/api/goals", {
           type: goal === "lose" ? "weight_loss" : "weight_gain",
           label: goal === "lose" ? "Lose Weight" : "Gain Muscle",
-          targetValue: lbsToGrams(target),
-          unit: "lbs",
+          targetValue: toGrams(target),
+          unit: "lbs", // values are grams; goal screens show them in pounds
           isActive: true,
-          startValue: lbsToGrams(weight),
+          startValue: toGrams(weight),
           startDate: isoDate(new Date()),
           deadline: isoDate(deadline),
         });
@@ -167,7 +211,8 @@ export default function OnboardingScreen() {
 
   function next() {
     // Start the target wheel a sensible distance from the weight just chosen.
-    if (step === "weight") setTarget(goal === "gain" ? weight + 10 : weight - 10);
+    const step10 = metric ? 5 : 10;
+    if (step === "weight") setTarget(goal === "gain" ? weight + step10 : weight - step10);
     if (isLast) save();
     else setStepIndex(stepIndex + 1);
   }
@@ -205,6 +250,17 @@ export default function OnboardingScreen() {
           {step === "sex" && SEXES.map(s => (
             <OptionCard key={s.key} title={s.title} selected={sex === s.key} onPress={() => setSex(s.key)} />
           ))}
+          {step === "sex" && sex === "other" && (
+            <View style={{ backgroundColor: BRAND.paper, borderRadius: 12, padding: 16, marginTop: 8, gap: 8 }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: BRAND.black }}>{NEUTRAL_SEX_TITLE}</Text>
+              {NEUTRAL_SEX_POINTS.map(t => (
+                <View key={t} style={{ flexDirection: "row", gap: 8 }}>
+                  <Text style={{ fontFamily: "Sora", fontSize: 13, color: BRAND.muted, lineHeight: 19 }}>•</Text>
+                  <Text style={{ flex: 1, fontFamily: "Sora", fontSize: 13, color: BRAND.muted, lineHeight: 19 }}>{t}</Text>
+                </View>
+              ))}
+            </View>
+          )}
           {step === "activity" && ACTIVITIES.map(a => (
             <OptionCard key={a.key} title={a.title} sub={a.sub}
               selected={activity === a.key} onPress={() => setActivity(a.key)} />
@@ -212,14 +268,19 @@ export default function OnboardingScreen() {
 
           <View style={{ alignItems: "center" }}>
             {step === "age" && <WheelPicker key="age" values={AGES} value={age} onChange={setAge} />}
-            {step === "height" && (
-              <WheelPicker key="height" values={HEIGHTS_IN} value={heightIn} onChange={setHeightIn}
-                format={v => `${Math.floor(v / 12)}′ ${v % 12}″`} />
+            {(step === "height" || step === "weight" || step === "target") && (
+              <UnitToggle metric={metric} onChange={switchUnits} labels={step === "height" ? ["ft", "cm"] : ["lbs", "kg"]} />
             )}
-            {step === "weight" && <WheelPicker key="weight" values={WEIGHTS_LBS} value={weight} onChange={setWeight} />}
-            {step === "target" && <WheelPicker key="target" values={targets} value={target} onChange={setTarget} />}
+            {step === "height" && (metric
+              ? <WheelPicker key="height-cm" values={HEIGHTS_CM} value={clamp(Math.round(heightIn * 2.54), 122, 229)}
+                  onChange={cm => setHeightIn(cm / 2.54)} format={v => `${v} cm`} />
+              : <WheelPicker key="height-in" values={HEIGHTS_IN} value={clamp(Math.round(heightIn), 48, 90)} onChange={setHeightIn}
+                  format={v => `${Math.floor(v / 12)}′ ${v % 12}″`} />
+            )}
+            {step === "weight" && <WheelPicker key={`weight-${metric}`} values={metric ? WEIGHTS_KG : WEIGHTS_LBS} value={weight} onChange={setWeight} />}
+            {step === "target" && <WheelPicker key={`target-${metric}`} values={targets} value={target} onChange={setTarget} />}
             {(step === "weight" || step === "target") && (
-              <Text style={{ fontFamily: "Sora", fontSize: 13, color: BRAND.muted, marginTop: 8 }}>pounds</Text>
+              <Text style={{ fontFamily: "Sora", fontSize: 13, color: BRAND.muted, marginTop: 8 }}>{metric ? "kilograms" : "pounds"}</Text>
             )}
           </View>
         </ScrollView>

@@ -25,7 +25,7 @@ import {
   insertSavedMealSchema, insertMealIngredientSchema,
   type InsertWorkoutSet, type Friendship,
 } from "../shared/schema.js";
-import { getStrengthStandard, computeThresholds, getLevelIndex, LEVEL_NAMES } from "../shared/strength-standards.js";
+import { getStrengthStandard, computeThresholds, getLevelIndex, levelsForSex, LEVEL_NAMES } from "../shared/strength-standards.js";
 import { runCheckIn, askCoach, clearConversation, resolveSuggestion, markUndone, weekProgress, CoachError } from "./services/coach.js";
 import { clientToday, getUserBreak } from "./services/comeback.js";
 import { ChallengeError, type MemberRow } from "./services/challenges.js";
@@ -1734,8 +1734,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
 
     if (!measurement?.weightGrams) return res.json({ hasStandard: false });
 
-    const sex = profile?.sex ?? "male";
-    const multipliers = sex === "female" ? standard.female : standard.male;
+    const multipliers = levelsForSex(standard, profile?.sex);
     const thresholds = computeThresholds(multipliers, measurement.weightGrams);
 
     const history = await storage.getExerciseHistory(Number(req.params.id), userId);

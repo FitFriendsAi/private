@@ -22,6 +22,16 @@ export interface ExerciseStandard {
   perArm?: boolean;
 }
 
+/**
+ * The thresholds to use for someone's sex. "Prefer not to say" (other) uses
+ * the midpoint of the male and female standards.
+ */
+export function levelsForSex(standard: ExerciseStandard, sex: string | null | undefined): StrengthLevels {
+  if (sex === "female") return standard.female;
+  if (sex === "other") return standard.male.map((m, i) => (m + standard.female[i]) / 2) as StrengthLevels;
+  return standard.male;
+}
+
 export const LEVEL_NAMES   = ["Untrained", "Beginner", "Novice", "Intermediate", "Advanced", "Elite"] as const;
 export type  LevelName     = (typeof LEVEL_NAMES)[number];
 

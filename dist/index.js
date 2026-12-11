@@ -240944,11 +240944,15 @@ var WILKS = {
   male: { a: -216.0475144, b: 16.2606339, c: -2388645e-9, d: -113732e-8, e: 701863e-11, f: -1291e-11 },
   female: { a: 594.31747775582, b: -27.23842536447, c: 0.82112226871, d: -0.00930733913, e: 4731582e-11, f: -9054e-11 }
 };
-function wilksCoefficient(bodyweightKg, sex) {
-  const k2 = sex === "female" ? WILKS.female : WILKS.male;
+function wilksFor(k2, bodyweightKg) {
   const x2 = Math.min(Math.max(bodyweightKg, 40), 200);
   const denom = k2.a + k2.b * x2 + k2.c * x2 ** 2 + k2.d * x2 ** 3 + k2.e * x2 ** 4 + k2.f * x2 ** 5;
   return denom !== 0 ? 500 / denom : 0;
+}
+function wilksCoefficient(bodyweightKg, sex) {
+  if (sex === "female") return wilksFor(WILKS.female, bodyweightKg);
+  if (sex === "other") return (wilksFor(WILKS.male, bodyweightKg) + wilksFor(WILKS.female, bodyweightKg)) / 2;
+  return wilksFor(WILKS.male, bodyweightKg);
 }
 function wilksScore(liftKg, bodyweightKg, sex) {
   if (liftKg <= 0 || bodyweightKg <= 0) return 0;
@@ -251953,10 +251957,11 @@ var ACTIVITY_MULTIPLIERS = {
 };
 function calculateBMR(weightKg, heightCm, ageYears, sex) {
   const base = 10 * weightKg + 6.25 * heightCm - 5 * ageYears;
-  return sex === "male" ? base + 5 : base - 161;
+  return sex === "male" ? base + 5 : sex === "female" ? base - 161 : base - 78;
 }
 function calculateTDEE(bmr, activityLevel) {
-  return Math.round(bmr * ACTIVITY_MULTIPLIERS[activityLevel]);
+  const level = activityLevel === "veryActive" ? "very_active" : activityLevel;
+  return Math.round(bmr * (ACTIVITY_MULTIPLIERS[level] ?? ACTIVITY_MULTIPLIERS.moderate));
 }
 function calculateMacroTargets(params) {
   const { weightKg, heightCm, ageYears, sex, activityLevel, goalType, targetWeightKg, deadlineDays, overrideTdee } = params;
@@ -258000,6 +258005,11 @@ async function checkAndAwardBadges(userId, metrics) {
 }
 
 // shared/strength-standards.ts
+function levelsForSex(standard, sex) {
+  if (sex === "female") return standard.female;
+  if (sex === "other") return standard.male.map((m3, i2) => (m3 + standard.female[i2]) / 2);
+  return standard.male;
+}
 var LEVEL_NAMES = ["Untrained", "Beginner", "Novice", "Intermediate", "Advanced", "Elite"];
 var STANDARDS = {
   // ── Barbell compound ─────────────────────────────────────────────────────────
@@ -260052,8 +260062,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       storage.getProfile(userId)
     ]);
     if (!measurement?.weightGrams) return res.json({ hasStandard: false });
-    const sex = profile?.sex ?? "male";
-    const multipliers = sex === "female" ? standard.female : standard.male;
+    const multipliers = levelsForSex(standard, profile?.sex);
     const thresholds = computeThresholds(multipliers, measurement.weightGrams);
     const history = await storage.getExerciseHistory(Number(req.params.id), userId);
     const bestE1rmGrams = history.length > 0 ? Math.max(...history.map((h2) => h2.e1rmGrams ?? 0)) : 0;

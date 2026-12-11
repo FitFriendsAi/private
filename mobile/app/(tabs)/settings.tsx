@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
 import { useHealth } from "@/hooks/use-health";
 import { apiRequest } from "@/lib/api";
+import { NEUTRAL_SEX_POINTS, NEUTRAL_SEX_TITLE } from "@/lib/profile-notes";
 import { lbsToGrams, gramsToLbs, todayStr, shiftDateStr, formatDate, confirmAction } from "@/lib/utils";
 import {
   User, Scale, Activity, Heart, Check, LogOut,
@@ -141,14 +142,14 @@ function InputField({
 const SEX_OPTIONS = [
   { label: "Male", value: "male" },
   { label: "Female", value: "female" },
-  { label: "Other", value: "other" },
+  { label: "Prefer not to say", value: "other" },
 ];
 const ACTIVITY_OPTIONS = [
   { label: "Sedentary (little/no exercise)", value: "sedentary" },
   { label: "Light (1–3x/week)", value: "light" },
   { label: "Moderate (3–4x/week)", value: "moderate" },
   { label: "Active (5–6x/week)", value: "active" },
-  { label: "Very Active (daily intense)", value: "veryActive" },
+  { label: "Very Active (daily intense)", value: "very_active" },
 ];
 const WEIGHT_UNIT_OPTIONS = [
   { label: "Pounds (lbs)", value: "lbs" },
@@ -205,8 +206,8 @@ export default function SettingsScreen() {
     setInVal(inch);
     setBirthDate(profile.birthDate ?? "");
     setSex(profile.sex ?? "male");
-    setActivityLevel(profile.activityLevel ?? "moderate");
-    setWeightUnit(profile.weightUnitPreference ?? "lbs");
+    setActivityLevel(profile.activityLevel === "veryActive" ? "very_active" : profile.activityLevel ?? "moderate");
+    setWeightUnit(profile.weightUnitPref ?? "lbs");
   }, [profile]);
 
   // ── Save profile ──
@@ -216,7 +217,7 @@ export default function SettingsScreen() {
       birthDate: birthDate || null,
       sex,
       activityLevel,
-      weightUnitPreference: weightUnit,
+      weightUnitPref: weightUnit,
     }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["/api/profile"] });
@@ -674,6 +675,15 @@ export default function SettingsScreen() {
                 />
               </View>
             </View>
+
+            {sex === "other" && (
+              <View style={{ backgroundColor: card, borderWidth: 1, borderColor: border, borderRadius: 14, padding: 14, marginBottom: 14, gap: 6 }}>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: text }}>{NEUTRAL_SEX_TITLE}</Text>
+                {NEUTRAL_SEX_POINTS.slice(0, 2).map(t => (
+                  <Text key={t} style={{ fontFamily: "Sora", fontSize: 12, color: muted, lineHeight: 17 }}>{t}</Text>
+                ))}
+              </View>
+            )}
 
             {/* Weight Units row */}
             <View style={{ marginBottom: 18 }}>

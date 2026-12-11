@@ -26,11 +26,17 @@ const WILKS = {
   female: { a: 594.31747775582, b: -27.23842536447, c: 0.82112226871, d: -0.00930733913, e: 4.731582e-05, f: -9.054e-08 },
 };
 
-export function wilksCoefficient(bodyweightKg: number, sex: string | null | undefined): number {
-  const k = sex === "female" ? WILKS.female : WILKS.male; // default male for other/unknown
+function wilksFor(k: typeof WILKS.male, bodyweightKg: number): number {
   const x = Math.min(Math.max(bodyweightKg, 40), 200);     // clamp to a sane range
   const denom = k.a + k.b * x + k.c * x ** 2 + k.d * x ** 3 + k.e * x ** 4 + k.f * x ** 5;
   return denom !== 0 ? 500 / denom : 0;
+}
+
+/** Male coefficients when sex is unknown; "prefer not to say" (other) gets the average of the two. */
+export function wilksCoefficient(bodyweightKg: number, sex: string | null | undefined): number {
+  if (sex === "female") return wilksFor(WILKS.female, bodyweightKg);
+  if (sex === "other") return (wilksFor(WILKS.male, bodyweightKg) + wilksFor(WILKS.female, bodyweightKg)) / 2;
+  return wilksFor(WILKS.male, bodyweightKg);
 }
 
 /** Size-/sex-normalized strength score for a single lift. */
