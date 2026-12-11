@@ -246868,6 +246868,10 @@ var storage = {
     if (badgeIds.length === 0) return;
     await db.insert(userBadges).values(badgeIds.map((badgeId) => ({ userId, badgeId })));
   },
+  async revokeBadges(userId, badgeIds) {
+    if (badgeIds.length === 0) return;
+    await db.delete(userBadges).where(and(eq(userBadges.userId, userId), inArray(userBadges.badgeId, badgeIds)));
+  },
   async getUserBadges(userId) {
     return db.select().from(userBadges).where(eq(userBadges.userId, userId)).orderBy(desc(userBadges.earnedAt));
   },
@@ -257272,7 +257276,6 @@ var LIFT_THRESHOLDS = {
   ohp: [95, 135, 185, 225],
   curl: [20, 25, 30, 35, 40, 45, 50]
 };
-var LIFT_METRIC = { curl: "heaviest" };
 var LIFT_LABELS = {
   bench: "Bench Press",
   squat: "Squat",
@@ -257317,7 +257320,7 @@ function strengthBadges() {
         id: `${lift}_${t2}`,
         category: "strength",
         label: `${t2} lb ${LIFT_LABELS[lift]}`,
-        description: LIFT_METRIC[lift] === "heaviest" ? `Curl a ${t2} lb dumbbell for at least one rep` : `Hit an estimated ${t2} lb 1-rep max on ${LIFT_LABELS[lift]}`,
+        description: lift === "curl" ? `Curl a ${t2} lb dumbbell for at least one rep` : `Lift ${t2} lb on ${LIFT_LABELS[lift]} for at least one rep`,
         emoji: LIFT_EMOJI[lift],
         tier: tierFor(i2)
       });
@@ -257376,12 +257379,11 @@ async function computeBadgeMetrics(userId) {
   ]);
   const lifts = {};
   for (const [lift, matcher] of Object.entries(LIFT_MATCHERS)) {
-    const heaviest = LIFT_METRIC[lift] === "heaviest";
     let bestKg = 0;
     for (const s2 of allSets) {
       if (s2.weightGrams <= 0 || s2.reps <= 0) continue;
       if (!matcher(s2.exerciseName)) continue;
-      const kg = heaviest ? s2.weightGrams / 1e3 : estimate1RMKg(s2.weightGrams / 1e3, s2.reps);
+      const kg = s2.weightGrams / 1e3;
       if (kg > bestKg) bestKg = kg;
     }
     lifts[lift] = Math.round(bestKg * KG_TO_LBS * 10) / 10;
@@ -257416,6 +257418,13 @@ async function checkAndAwardBadges(userId, metrics) {
   }).map((b2) => b2.id);
   if (toAward.length > 0) {
     await storage.awardBadges(userId, toAward);
+  }
+  const toRevoke = BADGE_CATALOG.filter((b2) => b2.category === "strength" && alreadyEarned.has(b2.id)).filter((b2) => {
+    const p3 = badgeProgress(b2.id, m3);
+    return !!p3 && p3.current < p3.target;
+  }).map((b2) => b2.id);
+  if (toRevoke.length > 0) {
+    await storage.revokeBadges(userId, toRevoke);
   }
   const byId = new Map(BADGE_CATALOG.map((b2) => [b2.id, b2]));
   return toAward.map((id) => byId.get(id)).filter((b2) => !!b2);

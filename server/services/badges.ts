@@ -6,9 +6,8 @@
  * that there's no need to track incremental state.
  */
 import { storage } from "../storage.js";
-import { estimate1RMKg } from "./scoring.js";
 import {
-  BADGE_CATALOG, LIFT_THRESHOLDS, LIFT_MATCHERS, LIFT_METRIC, STREAK_WEEK_BADGES, type BadgeDef,
+  BADGE_CATALOG, LIFT_THRESHOLDS, LIFT_MATCHERS, STREAK_WEEK_BADGES, type BadgeDef,
 } from "../../shared/badges.js";
 
 const LBS_PER_GRAM = 1 / 453.592;
@@ -16,7 +15,7 @@ const KG_TO_LBS = 2.20462;
 
 /** Where a user stands on everything badges measure. */
 export interface BadgeMetrics {
-  /** Best per lift in lbs: estimated 1RM, or heaviest weight for LIFT_METRIC "heaviest" lifts. */
+  /** Heaviest weight actually logged per lift (at least one rep), in lbs. Never estimated. */
   lifts: Record<string, number>;
   streakWeeks: number;
   volumeLbs: number;
@@ -31,12 +30,11 @@ export async function computeBadgeMetrics(userId: number): Promise<BadgeMetrics>
   ]);
   const lifts: Record<string, number> = {};
   for (const [lift, matcher] of Object.entries(LIFT_MATCHERS)) {
-    const heaviest = LIFT_METRIC[lift] === "heaviest";
     let bestKg = 0;
     for (const s of allSets) {
       if (s.weightGrams <= 0 || s.reps <= 0) continue;
       if (!matcher(s.exerciseName)) continue;
-      const kg = heaviest ? s.weightGrams / 1000 : estimate1RMKg(s.weightGrams / 1000, s.reps);
+      const kg = s.weightGrams / 1000;
       if (kg > bestKg) bestKg = kg;
     }
     // Round to 0.1 lb so a logged 45 lb isn't read as 44.99
@@ -77,6 +75,16 @@ export async function checkAndAwardBadges(userId: number, metrics?: BadgeMetrics
 
   if (toAward.length > 0) {
     await storage.awardBadges(userId, toAward);
+  }
+  // Strength badges are earned only by weight actually lifted. Take back any
+  // held lift badge the logged sets don't reach (e.g. ones once awarded from
+  // an estimated 1-rep max, or after a set was edited down or deleted).
+  const toRevoke = BADGE_CATALOG
+    .filter(b => b.category === "strength" && alreadyEarned.has(b.id))
+    .filter(b => { const p = badgeProgress(b.id, m); return !!p && p.current < p.target; })
+    .map(b => b.id);
+  if (toRevoke.length > 0) {
+    await storage.revokeBadges(userId, toRevoke);
   }
 
   const byId = new Map(BADGE_CATALOG.map(b => [b.id, b]));

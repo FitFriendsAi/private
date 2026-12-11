@@ -22,9 +22,9 @@ const TIER_BY_INDEX: BadgeTier[] = ["bronze", "silver", "gold", "platinum", "dia
 const tierFor = (i: number) => TIER_BY_INDEX[i] ?? "diamond";
 
 // ── Strength lifts ──────────────────────────────────────────────────────────
-// Threshold is the lift's best-ever *estimated* 1-rep max (Epley), in lbs —
-// except lifts listed in LIFT_METRIC as "heaviest", which use the heaviest
-// weight actually lifted (curls: the dumbbell you curled, per hand).
+// Threshold is the heaviest weight actually logged for at least one rep, in
+// lbs. Nothing is estimated (no 1-rep-max formulas). Curls count the dumbbell
+// you curled, per hand.
 // Keyword matchers decide which logged exercises count toward each lift —
 // kept broad (any bench press variant counts toward "Bench Press") except
 // where a specific equipment word would badly skew the numbers, like
@@ -36,9 +36,6 @@ export const LIFT_THRESHOLDS: Record<string, number[]> = {
   ohp:      [95, 135, 185, 225],
   curl:     [20, 25, 30, 35, 40, 45, 50],
 };
-
-/** How a lift's badges are measured: estimated 1-rep max (default) or heaviest weight lifted. */
-export const LIFT_METRIC: Record<string, "e1rm" | "heaviest"> = { curl: "heaviest" };
 
 export const LIFT_LABELS: Record<string, string> = {
   bench: "Bench Press", squat: "Squat", deadlift: "Deadlift", ohp: "Overhead Press", curl: "Dumbbell Curl",
@@ -89,9 +86,9 @@ function strengthBadges(): BadgeDef[] {
         id: `${lift}_${t}`,
         category: "strength",
         label: `${t} lb ${LIFT_LABELS[lift]}`,
-        description: LIFT_METRIC[lift] === "heaviest"
+        description: lift === "curl"
           ? `Curl a ${t} lb dumbbell for at least one rep`
-          : `Hit an estimated ${t} lb 1-rep max on ${LIFT_LABELS[lift]}`,
+          : `Lift ${t} lb on ${LIFT_LABELS[lift]} for at least one rep`,
         emoji: LIFT_EMOJI[lift],
         tier: tierFor(i),
       });

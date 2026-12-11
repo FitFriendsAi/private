@@ -939,6 +939,10 @@ export const storage = {
     if (badgeIds.length === 0) return;
     await db.insert(userBadges).values(badgeIds.map(badgeId => ({ userId, badgeId })));
   },
+  async revokeBadges(userId: number, badgeIds: string[]): Promise<void> {
+    if (badgeIds.length === 0) return;
+    await db.delete(userBadges).where(and(eq(userBadges.userId, userId), inArray(userBadges.badgeId, badgeIds)));
+  },
   async getUserBadges(userId: number): Promise<UserBadge[]> {
     return db.select().from(userBadges).where(eq(userBadges.userId, userId)).orderBy(desc(userBadges.earnedAt));
   },
