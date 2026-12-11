@@ -256762,7 +256762,7 @@ function volumeBadges() {
   return VOLUME_THRESHOLDS.map((lbs2, i2) => ({
     id: `volume_${lbs2}`,
     category: "volume",
-    label: `${(lbs2 / 1e3).toLocaleString()}K lbs Lifted`,
+    label: lbs2 >= 1e6 ? `${lbs2 / 1e6}M lbs Lifted` : `${(lbs2 / 1e3).toLocaleString()}K lbs Lifted`,
     description: `Lift a cumulative total of ${lbs2.toLocaleString()} lbs across all workouts`,
     emoji: "\u{1F4C8}",
     tier: tierFor(i2)

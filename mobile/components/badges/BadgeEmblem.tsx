@@ -1,0 +1,119 @@
+/**
+ * Line-drawn badge emblems for the Trophy Case: one emblem per badge family,
+ * drawn with a single thin stroke, and 1–5 small stars underneath for the tier.
+ */
+import Svg, { Path, Circle, Rect } from "react-native-svg";
+import { View } from "react-native";
+import type { BadgeTier } from "@shared/badges";
+
+const TIER_RANK: Record<BadgeTier, number> = { bronze: 1, silver: 2, gold: 3, platinum: 4, diamond: 5 };
+
+/** 5-point star path centred on (cx, cy). */
+function starPath(cx: number, cy: number, r: number, inner = 0.45): string {
+  const pts: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const rad = (i % 2 === 0 ? r : r * inner);
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    pts.push(`${(cx + rad * Math.cos(a)).toFixed(2)} ${(cy + rad * Math.sin(a)).toFixed(2)}`);
+  }
+  return `M${pts.join(" L")} Z`;
+}
+
+/** Scalloped "seal" outline centred on (cx, cy). */
+function sealPath(cx: number, cy: number, r: number, bumps = 12): string {
+  const n = bumps * 2;
+  const pts: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const rad = i % 2 === 0 ? r : r * 0.88;
+    const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+    pts.push(`${(cx + rad * Math.cos(a)).toFixed(2)} ${(cy + rad * Math.sin(a)).toFixed(2)}`);
+  }
+  return `M${pts.join(" L")} Z`;
+}
+
+type Family = "bench" | "squat" | "deadlift" | "ohp" | "streak" | "volume" | "workouts" | "first";
+
+function familyOf(id: string): Family {
+  if (id === "workouts_1") return "first";
+  const f = id.split("_")[0];
+  return (["bench", "squat", "deadlift", "ohp", "streak", "volume", "workouts"].includes(f) ? f : "workouts") as Family;
+}
+
+function Emblem({ family, color, sw }: { family: Family; color: string; sw: number }) {
+  const p = { stroke: color, strokeWidth: sw, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, fill: "none" };
+  switch (family) {
+    case "bench": // medal on a ribbon
+      return (<>
+        <Path d="M23 5 L23 16 L32 22 L41 16 L41 5" {...p} />
+        <Path d="M23 5 H41" {...p} />
+        <Circle cx={32} cy={39} r={15} {...p} />
+        <Path d={starPath(32, 39.5, 7)} {...p} />
+      </>);
+    case "squat": // shield with a star
+      return (<>
+        <Path d="M32 6 L51 13 V29 C51 43 43 52 32 58 C21 52 13 43 13 29 V13 Z" {...p} />
+        <Path d={starPath(32, 30, 9)} {...p} />
+      </>);
+    case "deadlift": // trophy cup
+      return (<>
+        <Path d="M20 9 H44 V23 C44 30.5 38.6 36 32 36 C25.4 36 20 30.5 20 23 Z" {...p} />
+        <Path d="M20 13 H14 C14 21 17 25 21 26" {...p} />
+        <Path d="M44 13 H50 C50 21 47 25 43 26" {...p} />
+        <Path d="M32 36 V45" {...p} />
+        <Path d="M25 55 L27 45 H37 L39 55 Z" {...p} />
+        <Path d={starPath(32, 21.5, 5.5)} {...p} />
+      </>);
+    case "ohp": // figure with arms raised, with bursts
+      return (<>
+        <Circle cx={32} cy={14} r={5} {...p} />
+        <Path d="M32 21 V38 M32 25 L22 11 M32 25 L42 11 M32 38 L25 54 M32 38 L39 54" {...p} />
+        <Path d="M12 22 L16 24 M52 22 L48 24 M11 33 H16 M53 33 H48 M14 44 L18 42 M50 44 L46 42" {...p} />
+      </>);
+    case "streak": // flame in a seal
+      return (<>
+        <Path d={sealPath(32, 32, 26)} {...p} />
+        <Path d="M32 17 C36 23 42 27 42 35 C42 41 37.5 45 32 45 C26.5 45 22 41 22 35 C22 30 25 27 27 24 C27.5 28 29 30 31 30 C30 25 30 21 32 17 Z" {...p} />
+      </>);
+    case "volume": // rising bars with an arrow
+      return (<>
+        <Path d="M9 55 H55" {...p} />
+        <Rect x={13} y={41} width={8} height={14} {...p} />
+        <Rect x={28} y={33} width={8} height={22} {...p} />
+        <Rect x={43} y={25} width={8} height={30} {...p} />
+        <Path d="M12 30 L25 18 L33 24 L50 9" {...p} />
+        <Path d="M42 9 H50 V17" {...p} />
+      </>);
+    case "first": // flag
+      return (<>
+        <Path d="M22 56 V8" {...p} />
+        <Path d="M22 10 H46 L41 18.5 L46 27 H22" {...p} />
+        <Path d="M14 56 H34" {...p} />
+      </>);
+    default: // seal with a check
+      return (<>
+        <Path d={sealPath(32, 32, 26)} {...p} />
+        <Path d="M23 32.5 L29.5 39 L42 26" {...p} />
+      </>);
+  }
+}
+
+export function BadgeEmblem({ id, tier, earned, color, faint, size = 60 }: {
+  id: string; tier: BadgeTier; earned: boolean; color: string; faint: string; size?: number;
+}) {
+  const ink = earned ? color : faint;
+  const rank = TIER_RANK[tier];
+  const starW = 9, gap = 3;
+  return (
+    <View style={{ alignItems: "center" }}>
+      <Svg width={size} height={size} viewBox="0 0 64 64">
+        <Emblem family={familyOf(id)} color={ink} sw={2} />
+      </Svg>
+      <Svg width={rank * starW + (rank - 1) * gap} height={starW} viewBox={`0 0 ${rank * starW + (rank - 1) * gap} ${starW}`} style={{ marginTop: 6 }}>
+        {Array.from({ length: rank }).map((_, i) => (
+          <Path key={i} d={starPath(i * (starW + gap) + starW / 2, starW / 2 + 0.3, starW / 2 - 0.5)}
+            fill={earned ? ink : "none"} stroke={ink} strokeWidth={1} strokeLinejoin="round" />
+        ))}
+      </Svg>
+    </View>
+  );
+}

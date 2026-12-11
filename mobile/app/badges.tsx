@@ -1,6 +1,6 @@
 /**
- * Trophy Case — full badge catalog grouped by category, earned badges lit up
- * in their tier color, locked ones grayed out with a lock icon.
+ * Trophy Case — full badge catalog grouped by category. Each badge is a line
+ * emblem with 1–5 tier stars: black when earned, pale gray while locked.
  * Route: /badges
  */
 import { useMemo } from "react";
@@ -8,14 +8,14 @@ import { View, Text, ScrollView, Pressable, ActivityIndicator } from "react-nati
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, Lock } from "lucide-react-native";
+import { ChevronLeft } from "lucide-react-native";
 import { apiRequest } from "@/lib/api";
-import { type BadgeDef, type BadgeCategory, TIER_COLOR } from "@shared/badges";
-import { C, inkA } from "@/lib/theme";
+import { type BadgeDef, type BadgeCategory } from "@shared/badges";
+import { C } from "@/lib/theme";
+import { BadgeEmblem } from "@/components/badges/BadgeEmblem";
 
 const LIME  = C.text;
-const DARK  = C.card;
-const CARD  = C.card;
+const DARK  = C.bg;
 const MUTED = C.muted;
 
 type BadgeWithStatus = BadgeDef & { earned: boolean; earnedAt: string | null };
@@ -26,38 +26,24 @@ const CATEGORY_LABELS: Record<BadgeCategory, string> = {
 const CATEGORY_ORDER: BadgeCategory[] = ["strength", "streak", "volume", "consistency"];
 
 function BadgeCard({ badge }: { badge: BadgeWithStatus }) {
-  const tierColor = TIER_COLOR[badge.tier];
   return (
-    <View style={{
-      width: "31%", alignItems: "center", padding: 10, borderRadius: 16,
-      backgroundColor: badge.earned ? tierColor + "1a" : CARD,
-      borderWidth: 1, borderColor: badge.earned ? tierColor + "55" : C.line,
-    }}>
-      <View style={{
-        width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center",
-        backgroundColor: badge.earned ? tierColor + "22" : inkA(0.04),
-        marginBottom: 8,
-      }}>
-        {badge.earned ? (
-          <Text style={{ fontSize: 24 }}>{badge.emoji}</Text>
-        ) : (
-          <Lock size={18} color={C.faint} />
-        )}
-      </View>
+    <View style={{ width: "33.33%", alignItems: "center", paddingVertical: 14, paddingHorizontal: 4 }}
+      accessibilityLabel={`${badge.label}${badge.earned ? ", earned" : ", locked"}`}>
+      <BadgeEmblem id={badge.id} tier={badge.tier} earned={badge.earned} color={C.text} faint={C.faint} size={58} />
       <Text
         numberOfLines={2}
         style={{
-          fontFamily: "Sora-SemiBold", fontSize: 11, textAlign: "center", lineHeight: 14,
+          fontFamily: "Sora-SemiBold", fontSize: 11, textAlign: "center", lineHeight: 14, marginTop: 10,
           color: badge.earned ? C.text : MUTED,
         }}
       >
         {badge.label}
       </Text>
-      {badge.earned && badge.earnedAt && (
-        <Text style={{ fontFamily: "Sora", fontSize: 9, color: MUTED, marginTop: 3 }}>
-          {new Date(badge.earnedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-        </Text>
-      )}
+      <Text style={{ fontFamily: "Sora", fontSize: 9, color: MUTED, marginTop: 3 }}>
+        {badge.earned && badge.earnedAt
+          ? new Date(badge.earnedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+          : badge.earned ? "Earned" : "Locked"}
+      </Text>
     </View>
   );
 }
@@ -126,7 +112,7 @@ export default function BadgesScreen() {
                     {earnedInCat}/{items.length}
                   </Text>
                 </View>
-                <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10 }}>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 4, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 6 }}>
                   {items.map(b => <BadgeCard key={b.id} badge={b} />)}
                 </View>
               </View>
