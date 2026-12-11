@@ -189,6 +189,18 @@ export default function WorkoutsScreen() {
   const totalMinutes7d  = recentWorkouts.reduce((s: number, w: any) => s + (w.durationMinutes ?? 0), 0);
   const totalHours7d    = totalMinutes7d > 0 ? `${Math.round((totalMinutes7d / 60) * 10) / 10}h total` : "";
 
+  // This week, Sunday → Saturday, with each day's completed workouts (by the phone's date)
+  const todayStr = new Date().toLocaleDateString("en-CA");
+  const thisWeek = useMemo(() => {
+    const start = new Date(); start.setHours(12, 0, 0, 0); start.setDate(start.getDate() - start.getDay());
+    return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((label, i) => {
+      const d = new Date(start); d.setDate(start.getDate() + i);
+      const date = d.toLocaleDateString("en-CA");
+      const done = workouts.filter((w: any) => w.date === date && w.completedAt);
+      return { label, date, dayNum: d.getDate(), done };
+    });
+  }, [workouts, todayStr]);
+
   // ── Mutations ──
   const createTemplate = useMutation({
     mutationFn: () => apiRequest<any>("POST", "/api/templates", { name: routineName.trim() }),
@@ -264,6 +276,41 @@ export default function WorkoutsScreen() {
               {sessionCount7d} session{sessionCount7d !== 1 ? "s" : ""} last 7 days
             </Text>
           </View>
+        </View>
+
+        {/* This week (Sun → Sat): filled date = workout done, with the routine's name */}
+        <View style={{ flexDirection: "row", gap: 2, paddingHorizontal: 12, marginTop: 16 }}>
+          {thisWeek.map(day => {
+            const isToday  = day.date === todayStr;
+            const isFuture = day.date > todayStr;
+            const first    = day.done[0];
+            const name     = first ? `${first.name}${day.done.length > 1 ? ` +${day.done.length - 1}` : ""}` : "";
+            return (
+              <Pressable
+                key={day.date}
+                disabled={!first}
+                onPress={() => first && router.push({ pathname: "/workout-detail/[workoutId]", params: { workoutId: String(first.id) } })}
+                accessibilityLabel={`${day.label} ${day.dayNum}${first ? `, ${name} done` : ""}`}
+                style={({ pressed }) => ({
+                  flex: 1, alignItems: "center", paddingTop: 8, paddingBottom: 7, borderRadius: 14,
+                  backgroundColor: isToday ? card : "transparent",
+                  borderWidth: 1, borderColor: isToday ? border : "transparent",
+                  opacity: pressed ? 0.7 : 1,
+                })}
+              >
+                <Text style={{ fontFamily: isToday ? "Sora-SemiBold" : "Sora", fontSize: 12, color: isToday ? text : muted }}>{day.label}</Text>
+                <View style={{
+                  width: 30, height: 30, borderRadius: 15, marginTop: 5, alignItems: "center", justifyContent: "center",
+                  backgroundColor: first ? C.text : "transparent",
+                }}>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: first ? C.bg : isFuture ? muted : text }}>{day.dayNum}</Text>
+                </View>
+                <Text numberOfLines={1} style={{ fontFamily: "Sora-Medium", fontSize: 8, color: text, marginTop: 4, height: 11, textAlign: "center", alignSelf: "stretch", paddingHorizontal: 1 }}>
+                  {name}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
 
         {/* Stats */}
