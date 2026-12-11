@@ -29217,8 +29217,8 @@ var require_client = __commonJS({
         }
         return data;
       }
-      cancel(client3, query) {
-        if (client3.activeQuery === query) {
+      cancel(client4, query) {
+        if (client4.activeQuery === query) {
           const con = this.connection;
           if (this.host && this.host.indexOf("/") === 0) {
             con.connect(this.host + "/.s.PGSQL." + this.port);
@@ -29226,10 +29226,10 @@ var require_client = __commonJS({
             con.connect(this.port, this.host);
           }
           con.on("connect", function() {
-            con.cancel(client3.processID, client3.secretKey);
+            con.cancel(client4.processID, client4.secretKey);
           });
-        } else if (client3._queryQueue.indexOf(query) !== -1) {
-          client3._queryQueue.splice(client3._queryQueue.indexOf(query), 1);
+        } else if (client4._queryQueue.indexOf(query) !== -1) {
+          client4._queryQueue.splice(client4._queryQueue.indexOf(query), 1);
         }
       }
       setTypeParser(oid, format, parseFn) {
@@ -29398,8 +29398,8 @@ var require_pg_pool = __commonJS({
       return i2 === -1 ? void 0 : list.splice(i2, 1)[0];
     };
     var IdleItem = class {
-      constructor(client3, idleListener, timeoutId) {
-        this.client = client3;
+      constructor(client4, idleListener, timeoutId) {
+        this.client = client4;
         this.idleListener = idleListener;
         this.timeoutId = timeoutId;
       }
@@ -29418,8 +29418,8 @@ var require_pg_pool = __commonJS({
       }
       let rej;
       let res;
-      const cb = function(err, client3) {
-        err ? rej(err) : res(client3);
+      const cb = function(err, client4) {
+        err ? rej(err) : res(client4);
       };
       const result = new Promise2(function(resolve, reject) {
         res = resolve;
@@ -29430,15 +29430,15 @@ var require_pg_pool = __commonJS({
       });
       return { callback: cb, result };
     }
-    function makeIdleListener(pool3, client3) {
+    function makeIdleListener(pool3, client4) {
       return function idleListener(err) {
-        err.client = client3;
-        client3.removeListener("error", idleListener);
-        client3.on("error", () => {
+        err.client = client4;
+        client4.removeListener("error", idleListener);
+        client4.on("error", () => {
           pool3.log("additional client error after disconnection due to error", err);
         });
-        pool3._remove(client3);
-        pool3.emit("error", err, client3);
+        pool3._remove(client4);
+        pool3.emit("error", err, client4);
       };
     }
     var Pool3 = class extends EventEmitter {
@@ -29521,25 +29521,25 @@ var require_pg_pool = __commonJS({
         if (this._idle.length) {
           const idleItem = this._idle.pop();
           clearTimeout(idleItem.timeoutId);
-          const client3 = idleItem.client;
-          client3.ref && client3.ref();
+          const client4 = idleItem.client;
+          client4.ref && client4.ref();
           const idleListener = idleItem.idleListener;
-          return this._acquireClient(client3, pendingItem, idleListener, false);
+          return this._acquireClient(client4, pendingItem, idleListener, false);
         }
         if (!this._isFull()) {
           return this.newClient(pendingItem);
         }
         throw new Error("unexpected condition");
       }
-      _remove(client3, callback) {
-        const removed = removeWhere(this._idle, (item) => item.client === client3);
+      _remove(client4, callback) {
+        const removed = removeWhere(this._idle, (item) => item.client === client4);
         if (removed !== void 0) {
           clearTimeout(removed.timeoutId);
         }
-        this._clients = this._clients.filter((c3) => c3 !== client3);
+        this._clients = this._clients.filter((c3) => c3 !== client4);
         const context = this;
-        client3.end(() => {
-          context.emit("remove", client3);
+        client4.end(() => {
+          context.emit("remove", client4);
           if (typeof callback === "function") {
             callback();
           }
@@ -29580,34 +29580,34 @@ var require_pg_pool = __commonJS({
         return result;
       }
       newClient(pendingItem) {
-        const client3 = new this.Client(this.options);
-        this._clients.push(client3);
-        const idleListener = makeIdleListener(this, client3);
+        const client4 = new this.Client(this.options);
+        this._clients.push(client4);
+        const idleListener = makeIdleListener(this, client4);
         this.log("checking client timeout");
         let tid;
         let timeoutHit = false;
         if (this.options.connectionTimeoutMillis) {
           tid = setTimeout(() => {
-            if (client3.connection) {
+            if (client4.connection) {
               this.log("ending client due to timeout");
               timeoutHit = true;
-              client3.connection.stream.destroy();
-            } else if (!client3.isConnected()) {
+              client4.connection.stream.destroy();
+            } else if (!client4.isConnected()) {
               this.log("ending client due to timeout");
               timeoutHit = true;
-              client3.end();
+              client4.end();
             }
           }, this.options.connectionTimeoutMillis);
         }
         this.log("connecting new client");
-        client3.connect((err) => {
+        client4.connect((err) => {
           if (tid) {
             clearTimeout(tid);
           }
-          client3.on("error", idleListener);
+          client4.on("error", idleListener);
           if (err) {
             this.log("client failed to connect", err);
-            this._clients = this._clients.filter((c3) => c3 !== client3);
+            this._clients = this._clients.filter((c3) => c3 !== client4);
             if (timeoutHit) {
               err = new Error("Connection terminated due to connection timeout", { cause: err });
             }
@@ -29618,13 +29618,13 @@ var require_pg_pool = __commonJS({
           } else {
             this.log("new client connected");
             if (this.options.onConnect) {
-              this._promiseTry(() => this.options.onConnect(client3)).then(
+              this._promiseTry(() => this.options.onConnect(client4)).then(
                 () => {
-                  this._afterConnect(client3, pendingItem, idleListener);
+                  this._afterConnect(client4, pendingItem, idleListener);
                 },
                 (hookErr) => {
-                  this._clients = this._clients.filter((c3) => c3 !== client3);
-                  client3.end(() => {
+                  this._clients = this._clients.filter((c3) => c3 !== client4);
+                  client4.end(() => {
                     this._pulseQueue();
                     if (!pendingItem.timedOut) {
                       pendingItem.callback(hookErr, void 0, NOOP);
@@ -29634,93 +29634,93 @@ var require_pg_pool = __commonJS({
               );
               return;
             }
-            return this._afterConnect(client3, pendingItem, idleListener);
+            return this._afterConnect(client4, pendingItem, idleListener);
           }
         });
       }
-      _afterConnect(client3, pendingItem, idleListener) {
+      _afterConnect(client4, pendingItem, idleListener) {
         if (this.options.maxLifetimeSeconds !== 0) {
           const maxLifetimeTimeout = setTimeout(() => {
             this.log("ending client due to expired lifetime");
-            this._expired.add(client3);
-            const idleIndex = this._idle.findIndex((idleItem) => idleItem.client === client3);
+            this._expired.add(client4);
+            const idleIndex = this._idle.findIndex((idleItem) => idleItem.client === client4);
             if (idleIndex !== -1) {
               this._acquireClient(
-                client3,
-                new PendingItem((err, client4, clientRelease) => clientRelease()),
+                client4,
+                new PendingItem((err, client5, clientRelease) => clientRelease()),
                 idleListener,
                 false
               );
             }
           }, this.options.maxLifetimeSeconds * 1e3);
           maxLifetimeTimeout.unref();
-          client3.once("end", () => clearTimeout(maxLifetimeTimeout));
+          client4.once("end", () => clearTimeout(maxLifetimeTimeout));
         }
-        return this._acquireClient(client3, pendingItem, idleListener, true);
+        return this._acquireClient(client4, pendingItem, idleListener, true);
       }
       // acquire a client for a pending work item
-      _acquireClient(client3, pendingItem, idleListener, isNew) {
+      _acquireClient(client4, pendingItem, idleListener, isNew) {
         if (isNew) {
-          this.emit("connect", client3);
+          this.emit("connect", client4);
         }
-        this.emit("acquire", client3);
-        client3.release = this._releaseOnce(client3, idleListener);
-        client3.removeListener("error", idleListener);
+        this.emit("acquire", client4);
+        client4.release = this._releaseOnce(client4, idleListener);
+        client4.removeListener("error", idleListener);
         if (!pendingItem.timedOut) {
           if (isNew && this.options.verify) {
-            this.options.verify(client3, (err) => {
+            this.options.verify(client4, (err) => {
               if (err) {
-                client3.release(err);
+                client4.release(err);
                 return pendingItem.callback(err, void 0, NOOP);
               }
-              pendingItem.callback(void 0, client3, client3.release);
+              pendingItem.callback(void 0, client4, client4.release);
             });
           } else {
-            pendingItem.callback(void 0, client3, client3.release);
+            pendingItem.callback(void 0, client4, client4.release);
           }
         } else {
           if (isNew && this.options.verify) {
-            this.options.verify(client3, client3.release);
+            this.options.verify(client4, client4.release);
           } else {
-            client3.release();
+            client4.release();
           }
         }
       }
       // returns a function that wraps _release and throws if called more than once
-      _releaseOnce(client3, idleListener) {
+      _releaseOnce(client4, idleListener) {
         let released = false;
         return (err) => {
           if (released) {
             throwOnDoubleRelease();
           }
           released = true;
-          this._release(client3, idleListener, err);
+          this._release(client4, idleListener, err);
         };
       }
       // release a client back to the poll, include an error
       // to remove it from the pool
-      _release(client3, idleListener, err) {
-        client3.on("error", idleListener);
-        client3._poolUseCount = (client3._poolUseCount || 0) + 1;
-        this.emit("release", err, client3);
-        if (err || this.ending || !client3._queryable || client3._ending || client3._poolUseCount >= this.options.maxUses) {
-          if (client3._poolUseCount >= this.options.maxUses) {
+      _release(client4, idleListener, err) {
+        client4.on("error", idleListener);
+        client4._poolUseCount = (client4._poolUseCount || 0) + 1;
+        this.emit("release", err, client4);
+        if (err || this.ending || !client4._queryable || client4._ending || client4._poolUseCount >= this.options.maxUses) {
+          if (client4._poolUseCount >= this.options.maxUses) {
             this.log("remove expended client");
           }
-          return this._remove(client3, this._pulseQueue.bind(this));
+          return this._remove(client4, this._pulseQueue.bind(this));
         }
-        const isExpired = this._expired.has(client3);
+        const isExpired = this._expired.has(client4);
         if (isExpired) {
           this.log("remove expired client");
-          this._expired.delete(client3);
-          return this._remove(client3, this._pulseQueue.bind(this));
+          this._expired.delete(client4);
+          return this._remove(client4, this._pulseQueue.bind(this));
         }
         let tid;
         if (this.options.idleTimeoutMillis && this._isAboveMin()) {
           tid = setTimeout(() => {
             if (this._isAboveMin()) {
               this.log("remove idle client");
-              this._remove(client3, this._pulseQueue.bind(this));
+              this._remove(client4, this._pulseQueue.bind(this));
             }
           }, this.options.idleTimeoutMillis);
           if (this.options.allowExitOnIdle) {
@@ -29728,9 +29728,9 @@ var require_pg_pool = __commonJS({
           }
         }
         if (this.options.allowExitOnIdle) {
-          client3.unref();
+          client4.unref();
         }
-        this._idle.push(new IdleItem(client3, idleListener, tid));
+        this._idle.push(new IdleItem(client4, idleListener, tid));
         this._pulseQueue();
       }
       query(text2, values, cb) {
@@ -29747,7 +29747,7 @@ var require_pg_pool = __commonJS({
         }
         const response = promisify2(this.Promise, cb);
         cb = response.callback;
-        this.connect((err, client3) => {
+        this.connect((err, client4) => {
           if (err) {
             return cb(err);
           }
@@ -29757,27 +29757,27 @@ var require_pg_pool = __commonJS({
               return;
             }
             clientReleased = true;
-            client3.release(err2);
+            client4.release(err2);
             cb(err2);
           };
-          client3.once("error", onError);
+          client4.once("error", onError);
           this.log("dispatching query");
           try {
-            client3.query(text2, values, (err2, res) => {
+            client4.query(text2, values, (err2, res) => {
               this.log("query dispatched");
-              client3.removeListener("error", onError);
+              client4.removeListener("error", onError);
               if (clientReleased) {
                 return;
               }
               clientReleased = true;
-              client3.release(err2);
+              client4.release(err2);
               if (err2) {
                 return cb(err2);
               }
               return cb(void 0, res);
             });
           } catch (err2) {
-            client3.release(err2);
+            client4.release(err2);
             return cb(err2);
           }
         });
@@ -29802,7 +29802,7 @@ var require_pg_pool = __commonJS({
         return this._idle.length;
       }
       get expiredCount() {
-        return this._clients.reduce((acc, client3) => acc + (this._expired.has(client3) ? 1 : 0), 0);
+        return this._clients.reduce((acc, client4) => acc + (this._expired.has(client4) ? 1 : 0), 0);
       }
       get totalCount() {
         return this._clients.length;
@@ -29883,13 +29883,13 @@ var require_query3 = __commonJS({
       );
       return this._promise;
     };
-    NativeQuery.prototype.submit = function(client3) {
+    NativeQuery.prototype.submit = function(client4) {
       this.state = "running";
       const self2 = this;
-      this.native = client3.native;
-      client3.native.arrayMode = this._arrayMode;
+      this.native = client4.native;
+      client4.native.arrayMode = this._arrayMode;
       let after = function(err, rows, results) {
-        client3.native.arrayMode = false;
+        client4.native.arrayMode = false;
         setImmediate(function() {
           self2.emit("_done");
         });
@@ -29925,16 +29925,16 @@ var require_query3 = __commonJS({
           console.error("This can cause conflicts and silent errors executing queries");
         }
         const values = (this.values || []).map(utils.prepareValue);
-        if (client3.namedQueries[this.name]) {
-          if (this.text && client3.namedQueries[this.name] !== this.text) {
+        if (client4.namedQueries[this.name]) {
+          if (this.text && client4.namedQueries[this.name] !== this.text) {
             const err = new Error(`Prepared statements must be unique - '${this.name}' was used for a different statement`);
             return after(err);
           }
-          return client3.native.execute(this.name, values, after);
+          return client4.native.execute(this.name, values, after);
         }
-        return client3.native.prepare(this.name, this.text, values.length, function(err) {
+        return client4.native.prepare(this.name, this.text, values.length, function(err) {
           if (err) return after(err);
-          client3.namedQueries[self2.name] = self2.text;
+          client4.namedQueries[self2.name] = self2.text;
           return self2.native.execute(self2.name, values, after);
         });
       } else if (this.values) {
@@ -29943,11 +29943,11 @@ var require_query3 = __commonJS({
           return after(err);
         }
         const vals = this.values.map(utils.prepareValue);
-        client3.native.query(this.text, vals, after);
+        client4.native.query(this.text, vals, after);
       } else if (this.queryMode === "extended") {
-        client3.native.query(this.text, [], after);
+        client4.native.query(this.text, [], after);
       } else {
-        client3.native.query(this.text, after);
+        client4.native.query(this.text, after);
       }
     };
   }
@@ -231792,9 +231792,9 @@ var require_VoiceResponse = __commonJS({
         /**
          * <Client> TwiML Noun
          */
-        constructor(client3) {
+        constructor(client4) {
           super();
-          this.client = client3;
+          this.client = client4;
           this._propertyName = "client";
         }
         identity(attributes, clientIdentity) {
@@ -233487,9 +233487,9 @@ var require_ApiTokenManager = __commonJS({
       }
       async fetchToken() {
         const noAuthCredentialProvider = new NoAuthCredentialProvider_1.default.NoAuthCredentialProvider();
-        const client3 = new BaseTwilio_1.Client();
-        client3.setCredentialProvider(noAuthCredentialProvider);
-        const tokenListInstance = (0, token_1.TokenListInstance)(new V2_1.default(new OauthBase_1.default(client3)));
+        const client4 = new BaseTwilio_1.Client();
+        client4.setCredentialProvider(noAuthCredentialProvider);
+        const tokenListInstance = (0, token_1.TokenListInstance)(new V2_1.default(new OauthBase_1.default(client4)));
         return tokenListInstance.create(this.params).then((token) => {
           return token.accessToken;
         }).catch((error) => {
@@ -233637,9 +233637,9 @@ var require_OrgsTokenManager = __commonJS({
       }
       async fetchToken() {
         const noAuthCredentialProvider = new NoAuthCredentialProvider_1.default.NoAuthCredentialProvider();
-        const client3 = new BaseTwilio_1.Client();
-        client3.setCredentialProvider(noAuthCredentialProvider);
-        const tokenListInstance = (0, token_1.TokenListInstance)(new V2_1.default(new OauthBase_1.default(client3)));
+        const client4 = new BaseTwilio_1.Client();
+        client4.setCredentialProvider(noAuthCredentialProvider);
+        const tokenListInstance = (0, token_1.TokenListInstance)(new V2_1.default(new OauthBase_1.default(client4)));
         return tokenListInstance.create(this.params).then((token) => {
           return token.accessToken;
         }).catch((error) => {
@@ -240606,9 +240606,9 @@ var PgTransaction = class extends PgDatabase {
 // node_modules/drizzle-orm/node-postgres/session.js
 var { Pool: Pool2, types: types2 } = esm_default;
 var NodePgPreparedQuery = class extends PgPreparedQuery {
-  constructor(client3, queryString, params, logger, cache, queryMetadata, cacheConfig, fields, name, _isResponseInArrayMode, customResultMapper) {
+  constructor(client4, queryString, params, logger, cache, queryMetadata, cacheConfig, fields, name, _isResponseInArrayMode, customResultMapper) {
     super({ sql: queryString, params }, cache, queryMetadata, cacheConfig);
-    this.client = client3;
+    this.client = client4;
     this.queryString = queryString;
     this.params = params;
     this.logger = logger;
@@ -240698,7 +240698,7 @@ var NodePgPreparedQuery = class extends PgPreparedQuery {
     return tracer.startActiveSpan("drizzle.execute", async () => {
       const params = fillPlaceholders(this.params, placeholderValues);
       this.logger.logQuery(this.rawQueryConfig.text, params);
-      const { fields, rawQueryConfig: rawQuery, client: client3, queryConfig: query, joinsNotNullableMap, customResultMapper } = this;
+      const { fields, rawQueryConfig: rawQuery, client: client4, queryConfig: query, joinsNotNullableMap, customResultMapper } = this;
       if (!fields && !customResultMapper) {
         return tracer.startActiveSpan("drizzle.driver.execute", async (span) => {
           span?.setAttributes({
@@ -240707,7 +240707,7 @@ var NodePgPreparedQuery = class extends PgPreparedQuery {
             "drizzle.query.params": JSON.stringify(params)
           });
           return this.queryWithCache(rawQuery.text, params, async () => {
-            return await client3.query(rawQuery, params);
+            return await client4.query(rawQuery, params);
           });
         });
       }
@@ -240718,7 +240718,7 @@ var NodePgPreparedQuery = class extends PgPreparedQuery {
           "drizzle.query.params": JSON.stringify(params)
         });
         return this.queryWithCache(query.text, params, async () => {
-          return await client3.query(query, params);
+          return await client4.query(query, params);
         });
       });
       return tracer.startActiveSpan("drizzle.mapResponse", () => {
@@ -240748,9 +240748,9 @@ var NodePgPreparedQuery = class extends PgPreparedQuery {
   }
 };
 var NodePgSession = class _NodePgSession extends PgSession {
-  constructor(client3, dialect, schema, options = {}) {
+  constructor(client4, dialect, schema, options = {}) {
     super(dialect);
-    this.client = client3;
+    this.client = client4;
     this.schema = schema;
     this.options = options;
     this.logger = options.logger ?? new NoopLogger();
@@ -240821,8 +240821,8 @@ var NodePgTransaction = class _NodePgTransaction extends PgTransaction {
 
 // node_modules/drizzle-orm/node-postgres/driver.js
 var NodePgDriver = class {
-  constructor(client3, dialect, options = {}) {
-    this.client = client3;
+  constructor(client4, dialect, options = {}) {
+    this.client = client4;
     this.dialect = dialect;
     this.options = options;
   }
@@ -240837,7 +240837,7 @@ var NodePgDriver = class {
 var NodePgDatabase = class extends PgDatabase {
   static [entityKind] = "NodePgDatabase";
 };
-function construct(client3, config = {}) {
+function construct(client4, config = {}) {
   const dialect = new PgDialect({ casing: config.casing });
   let logger;
   if (config.logger === true) {
@@ -240857,10 +240857,10 @@ function construct(client3, config = {}) {
       tableNamesMap: tablesConfig.tableNamesMap
     };
   }
-  const driver = new NodePgDriver(client3, dialect, { logger, cache: config.cache });
+  const driver = new NodePgDriver(client4, dialect, { logger, cache: config.cache });
   const session2 = driver.createSession(schema);
   const db2 = new NodePgDatabase(dialect, session2, schema);
-  db2.$client = client3;
+  db2.$client = client4;
   db2.$cache = config.cache;
   if (db2.$cache) {
     db2.$cache["invalidate"] = config.cache?.onMutate;
@@ -240875,8 +240875,8 @@ function drizzle(...params) {
     return construct(instance, params[1]);
   }
   if (isConfig(params[0])) {
-    const { connection, client: client3, ...drizzleConfig } = params[0];
-    if (client3) return construct(client3, drizzleConfig);
+    const { connection, client: client4, ...drizzleConfig } = params[0];
+    if (client4) return construct(client4, drizzleConfig);
     const instance = typeof connection === "string" ? new esm_default.Pool({
       connectionString: connection
     }) : new esm_default.Pool(connection);
@@ -248234,9 +248234,9 @@ var APIClient = class {
   }
 };
 var AbstractPage = class {
-  constructor(client3, response, body, options) {
+  constructor(client4, response, body, options) {
     _AbstractPage_client.set(this, void 0);
-    __classPrivateFieldSet5(this, _AbstractPage_client, client3, "f");
+    __classPrivateFieldSet5(this, _AbstractPage_client, client4, "f");
     this.options = options;
     this.response = response;
     this.body = body;
@@ -248282,8 +248282,8 @@ var AbstractPage = class {
   }
 };
 var PagePromise = class extends APIPromise {
-  constructor(client3, request, Page2) {
-    super(request, async (props) => new Page2(client3, props.response, await defaultParseResponse(props), props.options));
+  constructor(client4, request, Page2) {
+    super(request, async (props) => new Page2(client4, props.response, await defaultParseResponse(props), props.options));
   }
   /**
    * Allow auto-paginating iteration on an unawaited list call, eg:
@@ -248676,8 +248676,8 @@ var InternalServerError = class extends APIError {
 
 // node_modules/@anthropic-ai/sdk/pagination.mjs
 var Page = class extends AbstractPage {
-  constructor(client3, response, body, options) {
-    super(client3, response, body, options);
+  constructor(client4, response, body, options) {
+    super(client4, response, body, options);
     this.data = body.data || [];
     this.has_more = body.has_more || false;
     this.first_id = body.first_id || null;
@@ -248724,8 +248724,8 @@ var Page = class extends AbstractPage {
 
 // node_modules/@anthropic-ai/sdk/resource.mjs
 var APIResource = class {
-  constructor(client3) {
-    this._client = client3;
+  constructor(client4) {
+    this._client = client4;
   }
 };
 
@@ -256397,8 +256397,8 @@ async function sendInviteSms(opts) {
   const { toPhone, inviterName, personalNote } = opts;
   const note = personalNote ? ` "${personalNote}"` : "";
   const body = `${inviterName} invited you to ${APP_NAME} \u2014 a free fitness tracker for workouts, nutrition, and goal tracking.${note} Join here: ${APP_URL}`;
-  const client3 = (0, import_twilio.default)(sid, token);
-  await client3.messages.create({ body, from, to: toPhone });
+  const client4 = (0, import_twilio.default)(sid, token);
+  await client4.messages.create({ body, from, to: toPhone });
 }
 
 // server/services/active-routine.ts
@@ -256614,11 +256614,11 @@ function streakBadges() {
   }));
 }
 function volumeBadges() {
-  return VOLUME_THRESHOLDS.map((lbs, i2) => ({
-    id: `volume_${lbs}`,
+  return VOLUME_THRESHOLDS.map((lbs2, i2) => ({
+    id: `volume_${lbs2}`,
     category: "volume",
-    label: `${(lbs / 1e3).toLocaleString()}K lbs Lifted`,
-    description: `Lift a cumulative total of ${lbs.toLocaleString()} lbs across all workouts`,
+    label: `${(lbs2 / 1e3).toLocaleString()}K lbs Lifted`,
+    description: `Lift a cumulative total of ${lbs2.toLocaleString()} lbs across all workouts`,
     emoji: "\u{1F4C8}",
     tier: tierFor(i2)
   }));
@@ -256864,6 +256864,352 @@ function getLevelIndex(e1rmGrams, bodyweightGrams, multipliers) {
 }
 function computeThresholds(multipliers, bodyweightGrams) {
   return multipliers.map((m3) => Math.round(m3 * bodyweightGrams));
+}
+
+// server/services/coach.ts
+var COACH_MODEL = "claude-opus-4-8";
+var CoachError = class extends Error {
+  constructor(message, status = 500) {
+    super(message);
+    this.status = status;
+  }
+};
+var LB = 453.592;
+var lbs = (g2) => g2 / LB;
+function client3() {
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) throw new CoachError("AI service is not configured. Contact support.");
+  return new sdk_default({ apiKey });
+}
+async function callTool(prompt, tool, maxTokens) {
+  try {
+    const msg = await client3().messages.create({
+      model: COACH_MODEL,
+      max_tokens: maxTokens,
+      tools: [tool],
+      tool_choice: { type: "tool", name: tool.name },
+      messages: [{ role: "user", content: prompt }]
+    });
+    const block = msg.content.find((b2) => b2.type === "tool_use");
+    if (!block) throw new CoachError("The coach returned an unexpected reply. Please try again.");
+    if (msg.stop_reason === "max_tokens") throw new CoachError("The coach's reply was cut short. Please try again.");
+    return block.input;
+  } catch (err) {
+    if (err instanceof CoachError) throw err;
+    console.error("Coach AI error:", err?.status, err?.message ?? err);
+    const status = err?.status;
+    throw new CoachError(
+      status === 529 ? "The AI service is busy right now. Please try again in a moment." : status === 429 ? "Too many requests to the AI service. Please wait a moment and try again." : "The coach couldn't respond. Please try again."
+    );
+  }
+}
+async function buildContext(userId, preferences) {
+  const [profile, goals2, measurements, target, foodSummary, targetHistory, adherence, sessions] = await Promise.all([
+    storage.getProfile(userId),
+    storage.getGoals(userId),
+    storage.getMeasurements(userId, 30),
+    storage.getNutritionTarget(userId),
+    storage.getFoodLogSummary(userId, "1M"),
+    storage.getNutritionTargetHistory(userId, 6),
+    storage.getNutritionAdherence(userId, 14),
+    storage.getTrainingSessions(userId)
+  ]);
+  const loggedIds = (await storage.getLoggedExerciseIds(userId)).slice(0, 10);
+  const [lastWeights, allExercises] = await Promise.all([
+    storage.getLastWeightsForExercises(userId, loggedIds),
+    storage.getExercises(userId)
+  ]);
+  const nameOf = {};
+  for (const ex of allExercises) nameOf[ex.id] = ex.name;
+  const lifts = loggedIds.filter((id) => lastWeights[id] > 0).map((id) => `  - ${nameOf[id] ?? `Exercise #${id}`}: ${Math.round(lbs(lastWeights[id]))} lbs`);
+  const activeGoals = goals2.filter((g2) => g2.isActive);
+  const latest = measurements[0];
+  const weightLbs = latest ? Math.round(lbs(latest.weightGrams)) : null;
+  const heightIn = profile?.heightCm ? Math.round(profile.heightCm / 2.54) : null;
+  const age = profile?.birthDate ? getAgeFromBirthDate(profile.birthDate) : null;
+  let trend = "Not enough weigh-ins for a trend (need two at least 7 days apart).";
+  if (measurements.length >= 2) {
+    const newest = measurements[0], oldest = measurements[measurements.length - 1];
+    const days = (new Date(newest.date).getTime() - new Date(oldest.date).getTime()) / 864e5;
+    if (days >= 7) {
+      const rate = lbs(newest.weightGrams - oldest.weightGrams) / days * 7;
+      trend = `Actual rate over the last ${Math.round(days)} days: ${rate >= 0 ? "+" : ""}${rate.toFixed(2)} lbs/week.`;
+    }
+  }
+  const logged = foodSummary.filter((d2) => d2.calories > 0);
+  const avg = (k2) => logged.length ? Math.round(logged.reduce((s2, d2) => s2 + d2[k2], 0) / logged.length) : null;
+  const diet = logged.length === 0 ? "No food logged in the last 30 days. Do NOT assume they ate nothing." : `Logged ${logged.length}/${foodSummary.length} days in the last 30; on logged days avg ${avg("calories")} kcal, ${avg("protein")} g protein.${logged.length < foodSummary.length * 0.5 ? " Logging is patchy, so true intake is likely higher." : ""}`;
+  const since = new Date(Date.now() - 28 * 864e5).toISOString().slice(0, 10);
+  const recent = sessions.filter((s2) => s2.date >= since);
+  const training = recent.length === 0 ? "No finished workouts in the last 4 weeks." : `${recent.length} workouts in the last 4 weeks (${(recent.length / 4).toFixed(1)}/week), avg ${Math.round(recent.reduce((s2, w2) => s2 + w2.minutes, 0) / recent.length)} min, total volume ${Math.round(lbs(recent.reduce((s2, w2) => s2 + w2.volumeGrams, 0))).toLocaleString()} lbs. Recent: ${recent.slice(-6).map((w2) => `${w2.date} ${w2.name}`).join("; ")}.`;
+  const goalsText = activeGoals.length === 0 ? "No active goals." : activeGoals.map((g2) => {
+    const t2 = g2.unit === "lbs" && g2.targetValue ? `${lbs(g2.targetValue).toFixed(1)} lbs` : `${g2.targetValue} ${g2.unit}`;
+    const s2 = g2.unit === "lbs" && g2.startValue ? `${lbs(g2.startValue).toFixed(1)} lbs` : g2.startValue ?? "unknown";
+    const left = g2.deadline ? Math.ceil((new Date(g2.deadline).getTime() - Date.now()) / 864e5) : null;
+    return `- [goalId:${g2.id}] "${g2.label}" (${g2.type}), target ${t2}, start ${s2}, ${g2.deadline ? `deadline ${g2.deadline} (${left} days left)` : "no deadline"}`;
+  }).join("\n");
+  const equipment = {
+    full_gym: "Full gym",
+    dumbbells_cables: "Dumbbells + cables (no barbell)",
+    dumbbells_only: "Dumbbells only",
+    bodyweight: "Bodyweight only"
+  };
+  const text2 = `TODAY: ${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}
+
+PROFILE: age ${age ?? "unknown"}, sex ${profile?.sex ?? "unspecified"}, height ${heightIn ? `${Math.floor(heightIn / 12)}'${heightIn % 12}"` : "unknown"}, weight ${weightLbs ? `${weightLbs} lbs` : "unknown"}, activity ${profile?.activityLevel ?? "moderate"}
+
+WEIGH-INS (newest first):
+${measurements.slice(0, 8).map((m3) => `  ${m3.date}: ${lbs(m3.weightGrams).toFixed(1)} lbs`).join("\n") || "  None yet."}
+${trend}
+
+FOOD (last 30 days): ${diet}
+
+TRAINING: ${training}
+
+TOP LIFTS (latest working weight):
+${lifts.join("\n") || "  No strength data yet."}
+
+ACTIVE GOALS:
+${goalsText}
+
+CURRENT DAILY TARGETS: ${target ? `${Math.round(target.calories)} kcal, ${Math.round(target.proteinG)} g protein, ${Math.round(target.carbsG)} g carbs, ${Math.round(target.fatG)} g fat, water ${Math.round((target.waterMl ?? 2500) / 29.57)} oz` : "not set"}
+
+TARGET HISTORY (newest first):
+${targetHistory.length > 1 ? targetHistory.map((t2) => `  ${t2.effectiveDate}: ${Math.round(t2.calories)} kcal (${t2.source ?? "auto"}${t2.reason ? ` \u2014 ${t2.reason}` : ""})`).join("\n") : "  No earlier changes."}
+
+TARGET ADHERENCE (last 14 days):
+${adherence.periods.length ? adherence.periods.map((p3) => `  ${p3.startDate}\u2013${p3.endDate} (target ${Math.round(p3.calories)} kcal): logged ${p3.daysLogged} days, within \xB110% on ${p3.daysHit}, avg ${p3.avgCalories} kcal, ${p3.avgProtein} g protein`).join("\n") : "  No data."}
+${preferences ? `
+PREFERENCES: experience ${preferences.experience ?? "unspecified"}, sessions ${preferences.duration ? `${preferences.duration} min` : "unspecified"}, equipment ${equipment[preferences.equipment ?? ""] ?? "unspecified"}, limitations/injuries: ${preferences.limitations?.trim() || "none stated"}` : ""}`;
+  return { text: text2, hasWeightGoal: activeGoals.some((g2) => g2.type === "weight_loss" || g2.type === "weight_gain") };
+}
+var exerciseSchema = {
+  type: "object",
+  properties: {
+    name: { type: "string" },
+    sets: { type: "integer" },
+    reps: { type: "string" },
+    weightNote: { type: ["string", "null"], description: "Starting-weight or progression guidance; null if none" }
+  },
+  required: ["name", "sets", "reps"]
+};
+var planTool = {
+  name: "save_coach_plan",
+  description: "Save the user's coaching plan.",
+  input_schema: {
+    type: "object",
+    properties: {
+      coach: {
+        type: "object",
+        properties: {
+          status: { type: "string", enum: ["on_track", "behind", "ahead", "getting_started"], description: "getting_started when there isn't enough data yet to judge progress" },
+          headline: { type: "string", description: "1-2 short sentences with concrete numbers, e.g. 'Down 1.8 lbs this week \u2014 on pace for 170 by March.'" },
+          actions: { type: "array", items: { type: "string" }, minItems: 3, maxItems: 3, description: "The three most important things to do this week. Short, specific, doable." }
+        },
+        required: ["status", "headline", "actions"]
+      },
+      nutrition: {
+        type: "object",
+        properties: {
+          calories: { type: "integer" },
+          proteinG: { type: "integer" },
+          carbsG: { type: "integer" },
+          fatG: { type: "integer" },
+          reasoning: { type: "string", description: "1-2 sentences" },
+          tips: { type: "array", items: { type: "string" }, maxItems: 3 }
+        },
+        required: ["calories", "proteinG", "carbsG", "fatG", "reasoning", "tips"]
+      },
+      hydration: {
+        type: "object",
+        properties: { dailyOz: { type: "integer" }, reasoning: { type: "string" }, tips: { type: "array", items: { type: "string" }, maxItems: 2 } },
+        required: ["dailyOz", "reasoning", "tips"]
+      },
+      training: {
+        type: "object",
+        properties: {
+          daysPerWeek: { type: "integer" },
+          restDays: { type: "integer" },
+          split: { type: "string" },
+          schedule: {
+            type: "array",
+            minItems: 7,
+            maxItems: 7,
+            items: {
+              type: "object",
+              properties: {
+                day: { type: "string", enum: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] },
+                focus: { type: "string" },
+                type: { type: "string", enum: ["strength", "cardio", "rest", "active_recovery"] },
+                exercises: { type: "array", items: exerciseSchema, description: "4-6 for training days; empty for rest and active recovery" }
+              },
+              required: ["day", "focus", "type", "exercises"]
+            }
+          },
+          reasoning: { type: "string" },
+          tips: { type: "array", items: { type: "string" }, maxItems: 3 }
+        },
+        required: ["daysPerWeek", "restDays", "split", "schedule", "reasoning", "tips"]
+      },
+      goalFeasibility: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            goalId: { type: "integer" },
+            goalLabel: { type: "string" },
+            status: { type: "string", enum: ["on_track", "achievable", "tight", "not_achievable", "no_deadline"] },
+            requiredRatePerWeek: { type: ["string", "null"] },
+            safeMaxRate: { type: ["string", "null"] },
+            currentRate: { type: ["string", "null"] },
+            assessment: { type: "string", description: "1-2 sentences" },
+            recommendedAdditionalDays: { type: ["integer", "null"] },
+            suggestedDeadline: { type: ["string", "null"], description: "YYYY-MM-DD or null" }
+          },
+          required: ["goalId", "goalLabel", "status", "assessment"]
+        }
+      },
+      progressAdjustment: {
+        type: "object",
+        properties: {
+          needed: { type: "boolean" },
+          observation: { type: "string" },
+          options: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                type: { type: "string", enum: ["extend_deadline", "adjust_nutrition"] },
+                label: { type: "string" },
+                description: { type: "string" },
+                goalId: { type: "integer" },
+                newDeadline: { type: "string" },
+                newCalories: { type: "integer" },
+                newProteinG: { type: "integer" },
+                newCarbsG: { type: "integer" },
+                newFatG: { type: "integer" }
+              },
+              required: ["type", "label", "description"]
+            }
+          }
+        },
+        required: ["needed", "options"]
+      }
+    },
+    required: ["coach", "nutrition", "hydration", "training", "goalFeasibility", "progressAdjustment"]
+  }
+};
+async function runCheckIn(userId, preferences) {
+  const previous = await storage.getAiCoachPlan(userId);
+  const prefs = preferences ?? previous?.preferences ?? null;
+  const { text: text2 } = await buildContext(userId, prefs);
+  const prompt = `You are the user's fitness and nutrition coach doing their weekly check-in. Look at their data, judge how they're doing against their goals, and update their plan.
+
+${text2}
+${previous?.coach ? `
+LAST CHECK-IN (${previous.checkedInAt?.slice(0, 10) ?? "earlier"}): status ${previous.coach.status}; "${previous.coach.headline}"; actions: ${(previous.coach.actions ?? []).join(" | ")}` : ""}
+
+RULES
+1. coach.headline: what changed and where they stand, with real numbers from the data. No filler. If there's too little data, say what to log first (status getting_started).
+2. coach.actions: exactly three, for this week, specific and doable ("Log food on at least 5 days", "Add 5 lbs to squat on Monday"). Don't repeat last week's actions word for word if they weren't done; adapt them.
+3. Goal feasibility, for each active goal with a deadline: safe maximums are 2 lbs/week loss, 1 lb/week gain (0.5 for recomposition); strength ~5 lbs/week on main lifts for beginners, 1-2 for intermediates. If the required rate exceeds that, it's not achievable in time: give the extra days needed and a suggested new deadline (YYYY-MM-DD). No active goals \u2192 empty list.
+4. progressAdjustment: only if they're measurably behind on a goal. Offer both options (extend the deadline, or adjust nutrition with exact macros) and don't choose for them. Otherwise needed=false and options=[].
+5. Nutrition: keep protein \u2265 0.8 g per lb of bodyweight and calories \u2265 1400. Use the target history and adherence: if they consistently missed a target, don't just repeat it; if they're hitting recent targets and progressing, keep them. With no logs, use Mifflin-St Jeor from the profile. Never assume zero intake when logging is missing.
+6. Training: 4-6 exercises per training day with sets and rep ranges; rest and active recovery days have none. Fit the count to the session length (30 min 3-4, 45 min 4-5, 60 min 5-6, 90 min 6-8). Respect the equipment strictly and work around stated limitations. Use the top lifts for weight guidance; for beginners give a starting-weight note on each exercise.
+7. Be concise everywhere. Plain words, no emoji.`;
+  const plan = await callTool(prompt, planTool, 8192);
+  plan.summary = plan.coach.headline;
+  plan.priorityActions = plan.coach.actions;
+  plan.preferences = prefs ?? void 0;
+  plan.checkedInAt = (/* @__PURE__ */ new Date()).toISOString();
+  await storage.saveAiCoachPlan(userId, plan);
+  return plan;
+}
+var askTool = {
+  name: "coach_reply",
+  description: "Reply to the user and, only if they asked for a change or one is clearly needed, propose changes for them to approve.",
+  input_schema: {
+    type: "object",
+    properties: {
+      reply: { type: "string", description: "A short, direct answer (2-5 sentences)." },
+      proposals: {
+        type: "array",
+        maxItems: 3,
+        items: {
+          type: "object",
+          properties: {
+            kind: { type: "string", enum: ["nutrition", "deadline", "routine"] },
+            title: { type: "string", description: "e.g. 'Lower calories to 2,100'" },
+            reason: { type: "string", description: "1 sentence" },
+            calories: { type: "integer" },
+            proteinG: { type: "integer" },
+            carbsG: { type: "integer" },
+            fatG: { type: "integer" },
+            goalId: { type: "integer" },
+            newDeadline: { type: "string", description: "YYYY-MM-DD" },
+            templateId: { type: "integer" },
+            exercises: {
+              type: "array",
+              description: "For routine changes: the FULL updated routine, every exercise including unchanged ones",
+              items: {
+                type: "object",
+                properties: {
+                  name: { type: "string" },
+                  sets: { type: "integer" },
+                  reps: { type: "string" },
+                  muscle: { type: "string" },
+                  action: { type: "string", enum: ["keep", "modified", "added", "removed"] }
+                },
+                required: ["name", "sets", "reps", "action"]
+              }
+            }
+          },
+          required: ["kind", "title", "reason"]
+        }
+      }
+    },
+    required: ["reply", "proposals"]
+  }
+};
+async function askCoach(userId, message, history) {
+  const [plan, templates, goals2] = await Promise.all([
+    storage.getAiCoachPlan(userId),
+    storage.getTemplates(userId),
+    storage.getGoals(userId)
+  ]);
+  const { text: text2 } = await buildContext(userId, plan?.preferences ?? null);
+  const routines = await Promise.all(templates.slice(0, 8).map(async (t2) => {
+    const exs = await storage.getTemplateExercisesWithDetails(t2.id);
+    return `- [templateId:${t2.id}] "${t2.name}": ${exs.map((e2) => `${e2.exerciseName ?? "?"} ${e2.targetSets}\xD7${e2.targetReps}`).join(", ") || "no exercises"}`;
+  }));
+  const prompt = `You are the user's fitness and nutrition coach. Answer their message.
+
+${text2}
+
+THEIR ROUTINES:
+${routines.join("\n") || "None yet."}
+${plan?.coach ? `
+CURRENT PLAN: ${plan.coach.headline} Split: ${plan.training?.split ?? "\u2014"}. This week: ${(plan.coach.actions ?? []).join(" | ")}` : ""}
+${history.length ? `
+EARLIER IN THIS CONVERSATION:
+${history.slice(-6).map((h2) => `${h2.role === "user" ? "User" : "Coach"}: ${h2.text}`).join("\n")}` : ""}
+
+USER: ${message}
+
+RULES
+- Answer directly and briefly in plain words. No emoji.
+- Propose changes only when they asked for one or it's clearly needed. Nothing is applied until they approve.
+- nutrition: give all four numbers (protein \u2265 0.8 g/lb bodyweight, calories \u2265 1400).
+- deadline: use a goalId from ACTIVE GOALS.
+- routine: use a templateId from THEIR ROUTINES and list the FULL updated routine, marking each exercise keep/modified/added/removed. Respect injuries and equipment.
+- For pain beyond normal soreness, suggest seeing a professional and don't program through it.`;
+  const out = await callTool(prompt, askTool, 3e3);
+  const goalIds = new Set(goals2.filter((g2) => g2.isActive).map((g2) => g2.id));
+  const templateIds = new Set(templates.map((t2) => t2.id));
+  const proposals = (out.proposals ?? []).filter(
+    (p3) => p3.kind === "nutrition" ? [p3.calories, p3.proteinG, p3.carbsG, p3.fatG].every((v2) => Number.isFinite(v2) && v2 > 0) && p3.calories >= 1200 : p3.kind === "deadline" ? goalIds.has(p3.goalId) && /^\d{4}-\d{2}-\d{2}$/.test(p3.newDeadline ?? "") : p3.kind === "routine" ? templateIds.has(p3.templateId) && Array.isArray(p3.exercises) && p3.exercises.some((e2) => e2.action !== "removed") : false
+  ).map((p3) => p3.kind === "routine" ? { ...p3, templateName: templates.find((t2) => t2.id === p3.templateId)?.name } : p3);
+  return { reply: out.reply, proposals };
 }
 
 // server/routes.ts
@@ -257132,256 +257478,34 @@ function registerRoutes(app2) {
     await storage.deleteGoal(Number(req.params.id), req.user.id);
     res.sendStatus(204);
   });
-  app2.post("/api/goals/ai-analysis", async (req, res) => {
+  const coachCheckIn = async (req, res) => {
     if (!requireAuth(req, res)) return;
-    const userId = req.user.id;
-    const preferences = req.body?.preferences ?? null;
     try {
-      const [profile, goals2, measurements, target, recentWorkouts, foodSummary] = await Promise.all([
-        storage.getProfile(userId),
-        storage.getGoals(userId),
-        storage.getMeasurements(userId, 30),
-        // more history for trend detection
-        storage.getNutritionTarget(userId),
-        storage.getWorkouts(userId, 10),
-        storage.getFoodLogSummary(userId, "1M")
-      ]);
-      const loggedExerciseIds = await storage.getLoggedExerciseIds(userId);
-      const topExerciseIds = loggedExerciseIds.slice(0, 10);
-      const [lastWeights, allExercises] = await Promise.all([
-        storage.getLastWeightsForExercises(userId, topExerciseIds),
-        storage.getExercises(userId)
-      ]);
-      const exerciseNameMap = {};
-      for (const ex of allExercises) exerciseNameMap[ex.id] = ex.name;
-      const topLiftsLines = topExerciseIds.filter((id) => lastWeights[id] && lastWeights[id] > 0).map((id) => {
-        const lbs = Math.round(lastWeights[id] / 453.592);
-        return `  - ${exerciseNameMap[id] ?? `Exercise #${id}`}: ${lbs} lbs`;
-      });
-      const topLiftsContext = topLiftsLines.length > 0 ? `TOP LIFTS (current max weights):
-${topLiftsLines.join("\n")}` : "TOP LIFTS: No strength training data recorded yet.";
-      const activeGoals = goals2.filter((g2) => g2.isActive);
-      const latestWeight = measurements[0];
-      const weightKg = latestWeight ? latestWeight.weightGrams / 1e3 : null;
-      const weightLbs = weightKg ? Math.round(weightKg * 2.205) : null;
-      const heightCm = profile?.heightCm ?? null;
-      const heightIn = heightCm ? Math.round(heightCm / 2.54) : null;
-      const ageYears = profile?.birthDate ? getAgeFromBirthDate(profile.birthDate) : null;
-      const sex = profile?.sex ?? "unspecified";
-      const activity = profile?.activityLevel ?? "moderate";
-      const thirtyDaysAgo = new Date(Date.now() - 30 * 864e5);
-      const recentCount = recentWorkouts.filter((w2) => new Date(w2.date) >= thirtyDaysAgo).length;
-      let weightTrendLbsPerWeek = null;
-      let trendWindowDays = null;
-      if (measurements.length >= 2) {
-        const newest = measurements[0];
-        const oldest = measurements[measurements.length - 1];
-        const ms = new Date(newest.date).getTime() - new Date(oldest.date).getTime();
-        const days = ms / 864e5;
-        if (days >= 7) {
-          const changeLbs = (newest.weightGrams - oldest.weightGrams) / 453.592;
-          weightTrendLbsPerWeek = changeLbs / days * 7;
-          trendWindowDays = Math.round(days);
-        }
-      }
-      const recentMeasurementsText = measurements.slice(0, 8).map((m3) => {
-        const lbs = (m3.weightGrams / 453.592).toFixed(1);
-        return `  ${m3.date}: ${lbs} lbs`;
-      }).join("\n");
-      const trendText = trendWindowDays ? `Actual rate over last ${trendWindowDays} days: ${weightTrendLbsPerWeek >= 0 ? "+" : ""}${weightTrendLbsPerWeek.toFixed(2)} lbs/week (${weightTrendLbsPerWeek > 0 ? "gaining" : weightTrendLbsPerWeek < 0 ? "losing" : "stable"})` : "Insufficient measurement history to calculate trend (need at least 2 weigh-ins 7+ days apart)";
-      const loggedDays = foodSummary.filter((d2) => d2.calories > 0);
-      const totalDays = foodSummary.length;
-      const loggedCount = loggedDays.length;
-      const avgCalLogged = loggedCount > 0 ? Math.round(loggedDays.reduce((s2, d2) => s2 + d2.calories, 0) / loggedCount) : null;
-      const avgProtLogged = loggedCount > 0 ? Math.round(loggedDays.reduce((s2, d2) => s2 + d2.protein, 0) / loggedCount) : null;
-      let dietLoggingStatus;
-      if (loggedCount === 0) {
-        dietLoggingStatus = `No diet logs in the last 30 days. User has NOT been logging \u2014 do NOT assume they ate nothing. Base recommendations on goals and profile only.`;
-      } else if (loggedCount < totalDays * 0.5) {
-        dietLoggingStatus = `Inconsistent: logged ${loggedCount}/${totalDays} days over the last 30 days. On logged days avg ${avgCalLogged} kcal, ${avgProtLogged}g protein. True intake is likely higher \u2014 acknowledge the gap.`;
-      } else {
-        dietLoggingStatus = `Consistent: logged ${loggedCount}/${totalDays} days over the last 30 days. On logged days avg ${avgCalLogged} kcal, ${avgProtLogged}g protein. Reasonably reliable.`;
-      }
-      const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-      const userContext = `
-TODAY: ${today}
-
-USER PROFILE:
-- Age: ${ageYears ?? "unknown"}
-- Sex: ${sex}
-- Height: ${heightIn ? `${Math.floor(heightIn / 12)}'${heightIn % 12}"` : "unknown"} (${heightCm ?? "unknown"} cm)
-- Current weight: ${weightLbs ? `${weightLbs} lbs` : "unknown"} (${weightKg ? `${weightKg.toFixed(1)} kg` : "unknown"})
-- Activity level: ${activity}
-- Workouts in last 30 days: ${recentCount}
-
-WEIGHT HISTORY (newest first):
-${recentMeasurementsText || "  No measurements recorded yet."}
-${trendText}
-
-DIET LOGGING STATUS (last 30 days):
-${dietLoggingStatus}
-
-ACTIVE GOALS (include id in feasibility analysis):
-${activeGoals.length === 0 ? "No active goals set." : activeGoals.map((g2) => {
-        const targetLbs = g2.unit === "lbs" && g2.targetValue ? (g2.targetValue / 453.592).toFixed(1) : null;
-        const startLbs = g2.unit === "lbs" && g2.startValue ? (g2.startValue / 453.592).toFixed(1) : null;
-        const deadline = g2.deadline ? `deadline ${g2.deadline}` : "no deadline";
-        const daysLeft = g2.deadline ? Math.ceil((new Date(g2.deadline).getTime() - Date.now()) / 864e5) : null;
-        return `- [goalId:${g2.id}] "${g2.label}" \u2014 type: ${g2.type}, target: ${targetLbs ? targetLbs + " lbs" : g2.targetValue + " " + g2.unit}, start: ${startLbs ? startLbs + " lbs" : g2.startValue ?? "unknown"}, ${deadline}${daysLeft !== null ? ` (${daysLeft} days remaining)` : ""}`;
-      }).join("\n")}
-
-CURRENT AUTO-CALCULATED TARGETS:
-- Calories: ${target ? Math.round(target.calories) : "not set"} kcal/day
-- Protein:  ${target ? Math.round(target.proteinG) : "not set"} g/day
-- Carbs:    ${target ? Math.round(target.carbsG) : "not set"} g/day
-- Fat:      ${target ? Math.round(target.fatG) : "not set"} g/day
-- Water:    ${target ? Math.round((target.waterMl ?? 2500) / 29.57) : "not set"} oz/day
-
-${topLiftsContext}
-${preferences ? `
-USER PREFERENCES (collected before plan generation):
-- Training experience: ${preferences.experience ?? "unspecified"}
-- Preferred workout duration: ${preferences.duration ? `${preferences.duration} minutes` : "unspecified"}
-- Available equipment: ${(() => {
-        const map = {
-          full_gym: "Full gym (barbells, cables, machines, everything)",
-          dumbbells_cables: "Dumbbells + cables (no barbell)",
-          dumbbells_only: "Dumbbells only",
-          bodyweight: "Bodyweight only (no weights)"
-        };
-        return map[preferences.equipment ?? ""] ?? preferences.equipment ?? "unspecified";
-      })()}
-- Physical limitations/injuries: ${preferences.limitations?.trim() || "None stated"}` : ""}
-`.trim();
-      const prompt = `You are an expert fitness and nutrition coach. Analyze the user's data below and produce a comprehensive, personalized plan.
-
-${userContext}
-
-IMPORTANT RULES:
-1. For each active goal with a deadline, calculate whether it is realistically achievable:
-   - Weight loss/gain: safe maximum is 2 lbs/week loss, 1 lb/week gain (0.5 lb/week if body-recomp)
-   - Strength goals: natural progression is roughly 5 lbs/week on main lifts for beginners, 1-2 lbs/week intermediate
-   - If the required rate exceeds safe limits, the goal is NOT achievable in time \u2014 compute the minimum additional days needed and provide a concrete suggested new deadline date (YYYY-MM-DD format).
-2. If weight trend data is available and the user is falling behind their required rate, generate a progressAdjustment with two concrete options (extend deadline OR adjust nutrition). Do NOT make this choice for them \u2014 present both options.
-3. For the "adjust_nutrition" option, provide specific updated macro numbers (not just "eat less") that would get them back on track, keeping protein \u2265 0.8 g per lb bodyweight and total calories \u2265 1400 kcal.
-4. Never assume zero food intake when logging is absent or inconsistent.
-5. For each strength or cardio training day in the schedule, provide 4-6 exercises with sets and rep ranges. Rest and active_recovery days get an empty exercises array []. Where the user has logged TOP LIFTS, prefer to include those exercises and reference their current weights when suggesting progressions.
-6. For the training schedule, use the TOP LIFTS data to make personalized recommendations \u2014 if the user has bench press at 185 lbs, suggest appropriate weight ranges in the assessment.
-7. NEW USER / NO HISTORY RULES (apply when TOP LIFTS shows no strength data):
-   - Calculate macros directly from the user's profile (height, weight, age, sex, activity level) even if no food has been logged. Use the Mifflin-St Jeor formula for BMR, apply the activity multiplier, then adjust for the active goal (deficit or surplus).
-   - Set protein at 0.82 g per lb of current bodyweight (or 0.7 g/lb on a cut). Fill remaining calories with carbs (\u226540% kcal) and fat (25-30% kcal).
-   - For a complete beginner (experience: beginner), include a "weightNote" on every exercise in the exercises array. The weightNote should give a friendly starting-weight suggestion (e.g., "Start with the empty bar (45 lbs) and add 5 lbs each session" or "Use 10-15 lb dumbbells for your first session \u2014 focus on form").
-   - For intermediate/advanced, weightNote is optional \u2014 only include it if you have specific TOP LIFTS data to reference.
-8. EQUIPMENT CONSTRAINT: If USER PREFERENCES specify equipment other than "full_gym", you MUST only include exercises that can be performed with that equipment. No barbell exercises if dumbbells_only or bodyweight; no machine exercises if bodyweight.
-9. WORKOUT DURATION: Fit the number of exercises to the stated workout duration. 30 min \u2192 3-4 exercises; 45 min \u2192 4-5 exercises; 60 min \u2192 5-6 exercises; 90 min \u2192 6-8 exercises.
-
-Return ONLY valid JSON (no markdown, no explanation) with this exact structure:
-{
-  "summary": "2-3 sentence overall assessment",
-  "nutrition": {
-    "calories": <integer>,
-    "proteinG": <integer>,
-    "carbsG": <integer>,
-    "fatG": <integer>,
-    "reasoning": "1-2 sentences",
-    "tips": ["tip1", "tip2", "tip3"]
-  },
-  "hydration": {
-    "dailyOz": <integer>,
-    "reasoning": "1 sentence",
-    "tips": ["tip1", "tip2"]
-  },
-  "training": {
-    "daysPerWeek": <integer>,
-    "restDays": <integer>,
-    "split": "e.g. Push/Pull/Legs",
-    "schedule": [
-      { "day": "Monday",    "focus": "...", "type": "strength|cardio|rest|active_recovery", "exercises": [{ "name": "...", "sets": 3, "reps": "8-10", "weightNote": "optional beginner guidance or null" }] },
-      { "day": "Tuesday",   "focus": "...", "type": "...", "exercises": [] },
-      { "day": "Wednesday", "focus": "...", "type": "...", "exercises": [] },
-      { "day": "Thursday",  "focus": "...", "type": "...", "exercises": [] },
-      { "day": "Friday",    "focus": "...", "type": "...", "exercises": [] },
-      { "day": "Saturday",  "focus": "...", "type": "...", "exercises": [] },
-      { "day": "Sunday",    "focus": "...", "type": "...", "exercises": [] }
-    ],
-    "reasoning": "1-2 sentences",
-    "tips": ["tip1", "tip2", "tip3"]
-  },
-  "goalFeasibility": [
-    {
-      "goalId": <integer \u2014 the goalId from the context>,
-      "goalLabel": "label string",
-      "status": "on_track|achievable|tight|not_achievable|no_deadline",
-      "requiredRatePerWeek": "e.g. 1.8 lbs/week \u2014 null if not applicable",
-      "safeMaxRate": "e.g. 2 lbs/week \u2014 null if not applicable",
-      "currentRate": "e.g. 0.4 lbs/week from trend data, or null if unknown",
-      "assessment": "1-2 sentences explaining the assessment",
-      "recommendedAdditionalDays": <integer or null \u2014 extra days needed beyond current deadline, 0 if achievable>,
-      "suggestedDeadline": "YYYY-MM-DD or null if no change needed"
-    }
-  ],
-  "progressAdjustment": {
-    "needed": <true if user is measurably behind on at least one goal, false otherwise>,
-    "observation": "1-2 sentences describing the gap between actual progress and required progress. Omit if needed=false.",
-    "options": [
-      {
-        "type": "extend_deadline",
-        "label": "Give me more time",
-        "description": "1 sentence: what changes and by how much",
-        "goalId": <integer \u2014 which goal's deadline to extend>,
-        "newDeadline": "YYYY-MM-DD"
-      },
-      {
-        "type": "adjust_nutrition",
-        "label": "Tighten my diet",
-        "description": "1 sentence: what changes and by how much",
-        "newCalories": <integer>,
-        "newProteinG": <integer>,
-        "newCarbsG": <integer>,
-        "newFatG": <integer>
-      }
-    ]
-  },
-  "priorityActions": ["action1", "action2", "action3", "action4", "action5"],
-  "goalNotes": "1-2 sentences on goal interactions, synergies, conflicts"
-}
-
-If progressAdjustment.needed is false, set options to an empty array [].
-If there are no active goals with deadlines, set goalFeasibility to [] and progressAdjustment.needed to false.`;
-      const apiKey = process.env.ANTHROPIC_API_KEY;
-      if (!apiKey) {
-        console.error("AI analysis: ANTHROPIC_API_KEY is not set in environment");
-        return res.status(500).json({ message: "AI service is not configured. Contact support." });
-      }
-      const client3 = new sdk_default({ apiKey });
-      const msg = await client3.messages.create({
-        model: "claude-sonnet-4-5",
-        max_tokens: 8192,
-        messages: [{ role: "user", content: prompt }]
-      });
-      const rawText = msg.content[0].text ?? "";
-      const stripped = rawText.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
-      const jsonStart = stripped.indexOf("{");
-      const jsonEnd = stripped.lastIndexOf("}");
-      if (jsonStart === -1 || jsonEnd === -1) {
-        console.error("AI analysis: no JSON object found in response:", stripped.slice(0, 300));
-        return res.status(500).json({ message: "AI returned an unexpected response format. Please try again." });
-      }
-      const jsonSlice = stripped.slice(jsonStart, jsonEnd + 1);
-      let plan;
-      try {
-        plan = JSON.parse(jsonSlice);
-      } catch (parseErr) {
-        console.error("AI analysis JSON parse failed:", parseErr, "\nRaw slice:", jsonSlice.slice(0, 500));
-        return res.status(500).json({ message: "AI response could not be parsed. Please try again." });
-      }
-      if (preferences) plan.preferences = preferences;
-      await storage.saveAiCoachPlan(userId, plan);
-      res.json(plan);
+      const p3 = req.body?.preferences;
+      const preferences = p3 && typeof p3 === "object" ? {
+        experience: ["beginner", "intermediate", "advanced"].includes(p3.experience) ? p3.experience : void 0,
+        duration: [30, 45, 60, 90].includes(Number(p3.duration)) ? Number(p3.duration) : void 0,
+        equipment: ["full_gym", "dumbbells_cables", "dumbbells_only", "bodyweight"].includes(p3.equipment) ? p3.equipment : void 0,
+        limitations: typeof p3.limitations === "string" ? p3.limitations.slice(0, 500) : void 0
+      } : null;
+      res.json(await runCheckIn(req.user.id, preferences));
     } catch (err) {
-      console.error("AI analysis error:", err?.status, err?.message ?? err);
-      const msg = err?.status === 401 ? "AI service authentication failed \u2014 check ANTHROPIC_API_KEY." : err?.status === 529 ? "AI service is overloaded. Please try again in a moment." : err?.status === 400 ? `AI request was invalid (${err?.message ?? "bad request"}). Please try again.` : err?.status === 404 ? "AI model not found. Please contact support." : err?.status === 429 ? "AI service rate limit reached. Please wait a moment and try again." : err?.message?.includes("API key") ? "AI service is not configured \u2014 ANTHROPIC_API_KEY missing in environment." : `Failed to generate AI analysis: ${err?.message ?? "unknown error"}. Please try again.`;
-      res.status(500).json({ message: msg });
+      if (!(err instanceof CoachError)) console.error("Coach check-in error:", err);
+      res.status(err instanceof CoachError ? err.status : 500).json({ message: err instanceof CoachError ? err.message : "The coach couldn't finish the check-in. Please try again." });
+    }
+  };
+  app2.post("/api/coach/check-in", coachCheckIn);
+  app2.post("/api/goals/ai-analysis", coachCheckIn);
+  app2.post("/api/coach/ask", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const message = typeof req.body?.message === "string" ? req.body.message.trim().slice(0, 1e3) : "";
+    if (!message) return res.status(400).json({ message: "Type a question for your coach." });
+    const history = Array.isArray(req.body?.history) ? req.body.history.filter((h2) => (h2?.role === "user" || h2?.role === "coach") && typeof h2?.text === "string").slice(-6).map((h2) => ({ role: h2.role, text: h2.text.slice(0, 1e3) })) : [];
+    try {
+      res.json(await askCoach(req.user.id, message, history));
+    } catch (err) {
+      if (!(err instanceof CoachError)) console.error("Coach ask error:", err);
+      res.status(err instanceof CoachError ? err.status : 500).json({ message: err instanceof CoachError ? err.message : "The coach couldn't answer. Please try again." });
     }
   });
   app2.get("/api/goals/ai-plan", async (req, res) => {
@@ -257470,8 +257594,8 @@ Return ONLY valid JSON (no markdown):
 ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets need meaningful adjustment based on the goal, trend, AND adherence history. Omit the field entirely if targets are already appropriate or were recently adjusted and the user is complying.' : "Do not include a nutritionAdjustment field."}`;
       const apiKey2 = process.env.ANTHROPIC_API_KEY;
       if (!apiKey2) return res.status(500).json({ message: "AI service is not configured." });
-      const client3 = new sdk_default({ apiKey: apiKey2 });
-      const msg = await client3.messages.create({
+      const client4 = new sdk_default({ apiKey: apiKey2 });
+      const msg = await client4.messages.create({
         model: "claude-sonnet-4-5",
         max_tokens: 800,
         messages: [{ role: "user", content: checkinPrompt }]
@@ -258754,8 +258878,8 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       const exerciseNameMap = {};
       for (const ex of allExercises) exerciseNameMap[ex.id] = ex.name;
       const topLiftsLines = topExerciseIds.filter((id) => lastWeights[id] && lastWeights[id] > 0).map((id) => {
-        const lbs = Math.round(lastWeights[id] / 453.592);
-        return `  - ${exerciseNameMap[id] ?? `Exercise #${id}`}: ${lbs} lbs most recent`;
+        const lbs2 = Math.round(lastWeights[id] / 453.592);
+        return `  - ${exerciseNameMap[id] ?? `Exercise #${id}`}: ${lbs2} lbs most recent`;
       });
       const thirtyDaysAgo = new Date(Date.now() - 30 * 864e5);
       const recentCount = recentWorkouts.filter((w2) => new Date(w2.date) >= thirtyDaysAgo).length;
@@ -258764,7 +258888,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       const topLiftsText = topLiftsLines.length > 0 ? topLiftsLines.join("\n") : "  No lift history recorded yet \u2014 treat as a new trainee.";
       const apiKey3 = process.env.ANTHROPIC_API_KEY;
       if (!apiKey3) return res.status(500).json({ message: "AI service is not configured." });
-      const client3 = new sdk_default({ apiKey: apiKey3 });
+      const client4 = new sdk_default({ apiKey: apiKey3 });
       const prompt = `You are an expert personal trainer reviewing a user's training history to build a new workout routine.
 
 \u2501\u2501\u2501 USER'S CURRENT TRAINING CONTEXT \u2501\u2501\u2501
@@ -258809,7 +258933,7 @@ Return ONLY valid JSON (no markdown, no explanation):
     "Specific observation about the user's existing training or this routine's purpose"
   ]
 }`;
-      const msg = await client3.messages.create({
+      const msg = await client4.messages.create({
         model: "claude-sonnet-4-5",
         max_tokens: 1600,
         messages: [{ role: "user", content: prompt }]
@@ -258914,15 +259038,15 @@ Return ONLY valid JSON (no markdown, no explanation):
       const exerciseNameMap = {};
       for (const ex of allExercises) exerciseNameMap[ex.id] = ex.name;
       const currentExercises = templateExs.map((te2) => {
-        const lbs = lastWeights[te2.exerciseId] ? Math.round(lastWeights[te2.exerciseId] / 453.592) : null;
-        return `  - ${te2.exerciseName ?? exerciseNameMap[te2.exerciseId] ?? "?"}: ${te2.targetSets}\xD7${te2.targetReps}${lbs ? ` (last used: ${lbs} lbs)` : ""}`;
+        const lbs2 = lastWeights[te2.exerciseId] ? Math.round(lastWeights[te2.exerciseId] / 453.592) : null;
+        return `  - ${te2.exerciseName ?? exerciseNameMap[te2.exerciseId] ?? "?"}: ${te2.targetSets}\xD7${te2.targetReps}${lbs2 ? ` (last used: ${lbs2} lbs)` : ""}`;
       }).join("\n");
       const goals2 = await storage.getGoals(userId);
       const activeGoals = goals2.filter((g2) => g2.isActive);
       const goalsText = activeGoals.length > 0 ? activeGoals.map((g2) => `  - ${g2.label} (${g2.type})`).join("\n") : "  No active goals set.";
       const apiKey = process.env.ANTHROPIC_API_KEY;
       if (!apiKey) return res.status(500).json({ message: "AI service is not configured." });
-      const client3 = new sdk_default({ apiKey });
+      const client4 = new sdk_default({ apiKey });
       const prompt = `You are an expert personal trainer adjusting an existing workout routine.
 
 \u2501\u2501\u2501 CURRENT ROUTINE: "${template.name}" \u2501\u2501\u2501
@@ -258960,7 +259084,7 @@ Return ONLY valid JSON:
 }
 
 Include ALL exercises in the final list (kept, modified, and added). Mark removed exercises with "action": "removed" \u2014 they won't be added to the updated routine. Every exercise must be DISTINCT.`;
-      const msg = await client3.messages.create({
+      const msg = await client4.messages.create({
         model: "claude-sonnet-4-5",
         max_tokens: 2e3,
         messages: [{ role: "user", content: prompt }]

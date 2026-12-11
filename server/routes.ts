@@ -24,6 +24,7 @@ import {
   type InsertWorkoutSet, type Friendship,
 } from "../shared/schema.js";
 import { getStrengthStandard, computeThresholds, getLevelIndex, LEVEL_NAMES } from "../shared/strength-standards.js";
+import { runCheckIn, askCoach, CoachError } from "./services/coach.js";
 import { z } from "zod";
 
 /**
@@ -335,320 +336,42 @@ export function registerRoutes(app: Express) {
     res.sendStatus(204);
   });
 
-  /**
-   * POST /api/goals/ai-analysis
-   * Sends the user's full profile, active goals, measurements, and training
-   * history to Claude and returns a comprehensive structured plan covering
-   * nutrition, hydration, workout schedule, and actionable priorities.
-   */
-  app.post("/api/goals/ai-analysis", async (req, res) => {
+  // ── AI coach ──────────────────────────────────────────────────────────────
+  // Weekly check-in: rebuilds the whole plan (status, this week's actions, nutrition, training…)
+  const coachCheckIn = async (req: Request, res: Response) => {
     if (!requireAuth(req, res)) return;
-    const userId = (req.user as any).id;
-
-    // Optional pre-flight preferences from the questionnaire modal
-    const preferences: {
-      experience?: "beginner" | "intermediate" | "advanced";
-      duration?: 30 | 45 | 60 | 90;
-      equipment?: "full_gym" | "dumbbells_cables" | "dumbbells_only" | "bodyweight";
-      limitations?: string;
-    } | null = req.body?.preferences ?? null;
-
     try {
-      // ── Gather user context ─────────────────────────────────────────────────
-      const [profile, goals, measurements, target, recentWorkouts, foodSummary] = await Promise.all([
-        storage.getProfile(userId),
-        storage.getGoals(userId),
-        storage.getMeasurements(userId, 30),   // more history for trend detection
-        storage.getNutritionTarget(userId),
-        storage.getWorkouts(userId, 10),
-        storage.getFoodLogSummary(userId, "1M"),
-      ]);
-
-      // ── Top lifts context (feature 1) ────────────────────────────────────────
-      const loggedExerciseIds = await storage.getLoggedExerciseIds(userId);
-      const topExerciseIds = loggedExerciseIds.slice(0, 10);
-      const [lastWeights, allExercises] = await Promise.all([
-        storage.getLastWeightsForExercises(userId, topExerciseIds),
-        storage.getExercises(userId),
-      ]);
-      const exerciseNameMap: Record<number, string> = {};
-      for (const ex of allExercises) exerciseNameMap[ex.id] = ex.name;
-      const topLiftsLines = topExerciseIds
-        .filter(id => lastWeights[id] && lastWeights[id] > 0)
-        .map(id => {
-          const lbs = Math.round(lastWeights[id] / 453.592);
-          return `  - ${exerciseNameMap[id] ?? `Exercise #${id}`}: ${lbs} lbs`;
-        });
-      const topLiftsContext = topLiftsLines.length > 0
-        ? `TOP LIFTS (current max weights):\n${topLiftsLines.join("\n")}`
-        : "TOP LIFTS: No strength training data recorded yet.";
-
-      const activeGoals = goals.filter(g => g.isActive);
-      const latestWeight = measurements[0];
-      const weightKg = latestWeight ? latestWeight.weightGrams / 1000 : null;
-      const weightLbs = weightKg ? Math.round(weightKg * 2.205) : null;
-      const heightCm  = profile?.heightCm ?? null;
-      const heightIn  = heightCm ? Math.round(heightCm / 2.54) : null;
-      const ageYears  = profile?.birthDate ? getAgeFromBirthDate(profile.birthDate) : null;
-      const sex       = profile?.sex ?? "unspecified";
-      const activity  = profile?.activityLevel ?? "moderate";
-
-      // Workout frequency over last 30 days
-      const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000);
-      const recentCount = recentWorkouts.filter(w => new Date(w.date) >= thirtyDaysAgo).length;
-
-      // ── Weight trend (computed server-side so Claude gets hard numbers) ──────
-      // Use the two measurements furthest apart (>= 7 days) for a reliable rate.
-      let weightTrendLbsPerWeek: number | null = null;
-      let trendWindowDays: number | null = null;
-      if (measurements.length >= 2) {
-        const newest = measurements[0];
-        const oldest = measurements[measurements.length - 1];
-        const ms = new Date(newest.date).getTime() - new Date(oldest.date).getTime();
-        const days = ms / 86400000;
-        if (days >= 7) {
-          const changeLbs = (newest.weightGrams - oldest.weightGrams) / 453.592;
-          weightTrendLbsPerWeek = (changeLbs / days) * 7;
-          trendWindowDays = Math.round(days);
-        }
-      }
-
-      const recentMeasurementsText = measurements.slice(0, 8).map(m => {
-        const lbs = (m.weightGrams / 453.592).toFixed(1);
-        return `  ${m.date}: ${lbs} lbs`;
-      }).join("\n");
-
-      const trendText = trendWindowDays
-        ? `Actual rate over last ${trendWindowDays} days: ${weightTrendLbsPerWeek! >= 0 ? "+" : ""}${weightTrendLbsPerWeek!.toFixed(2)} lbs/week (${weightTrendLbsPerWeek! > 0 ? "gaining" : weightTrendLbsPerWeek! < 0 ? "losing" : "stable"})`
-        : "Insufficient measurement history to calculate trend (need at least 2 weigh-ins 7+ days apart)";
-
-      // ── Diet logging context ─────────────────────────────────────────────────
-      const loggedDays    = foodSummary.filter(d => d.calories > 0);
-      const totalDays     = foodSummary.length; // up to 30 days
-      const loggedCount   = loggedDays.length;
-      const avgCalLogged  = loggedCount > 0
-        ? Math.round(loggedDays.reduce((s, d) => s + d.calories, 0) / loggedCount)
-        : null;
-      const avgProtLogged = loggedCount > 0
-        ? Math.round(loggedDays.reduce((s, d) => s + d.protein, 0) / loggedCount)
-        : null;
-
-      let dietLoggingStatus: string;
-      if (loggedCount === 0) {
-        dietLoggingStatus = `No diet logs in the last 30 days. User has NOT been logging — do NOT assume they ate nothing. Base recommendations on goals and profile only.`;
-      } else if (loggedCount < totalDays * 0.5) {
-        dietLoggingStatus = `Inconsistent: logged ${loggedCount}/${totalDays} days over the last 30 days. On logged days avg ${avgCalLogged} kcal, ${avgProtLogged}g protein. True intake is likely higher — acknowledge the gap.`;
-      } else {
-        dietLoggingStatus = `Consistent: logged ${loggedCount}/${totalDays} days over the last 30 days. On logged days avg ${avgCalLogged} kcal, ${avgProtLogged}g protein. Reasonably reliable.`;
-      }
-
-      // ── Today's date (for deadline math) ────────────────────────────────────
-      const today = new Date().toISOString().slice(0, 10);
-
-      // ── Build prompt ────────────────────────────────────────────────────────
-      const userContext = `
-TODAY: ${today}
-
-USER PROFILE:
-- Age: ${ageYears ?? "unknown"}
-- Sex: ${sex}
-- Height: ${heightIn ? `${Math.floor(heightIn / 12)}'${heightIn % 12}"` : "unknown"} (${heightCm ?? "unknown"} cm)
-- Current weight: ${weightLbs ? `${weightLbs} lbs` : "unknown"} (${weightKg ? `${weightKg.toFixed(1)} kg` : "unknown"})
-- Activity level: ${activity}
-- Workouts in last 30 days: ${recentCount}
-
-WEIGHT HISTORY (newest first):
-${recentMeasurementsText || "  No measurements recorded yet."}
-${trendText}
-
-DIET LOGGING STATUS (last 30 days):
-${dietLoggingStatus}
-
-ACTIVE GOALS (include id in feasibility analysis):
-${activeGoals.length === 0 ? "No active goals set." : activeGoals.map(g => {
-  const targetLbs = (g.unit === "lbs" && g.targetValue) ? (g.targetValue / 453.592).toFixed(1) : null;
-  const startLbs  = (g.unit === "lbs" && g.startValue)  ? (g.startValue  / 453.592).toFixed(1) : null;
-  const deadline  = g.deadline ? `deadline ${g.deadline}` : "no deadline";
-  const daysLeft  = g.deadline ? Math.ceil((new Date(g.deadline).getTime() - Date.now()) / 86400000) : null;
-  return `- [goalId:${g.id}] "${g.label}" — type: ${g.type}, target: ${targetLbs ? targetLbs + " lbs" : g.targetValue + " " + g.unit}, start: ${startLbs ? startLbs + " lbs" : (g.startValue ?? "unknown")}, ${deadline}${daysLeft !== null ? ` (${daysLeft} days remaining)` : ""}`;
-}).join("\n")}
-
-CURRENT AUTO-CALCULATED TARGETS:
-- Calories: ${target ? Math.round(target.calories) : "not set"} kcal/day
-- Protein:  ${target ? Math.round(target.proteinG) : "not set"} g/day
-- Carbs:    ${target ? Math.round(target.carbsG)   : "not set"} g/day
-- Fat:      ${target ? Math.round(target.fatG)     : "not set"} g/day
-- Water:    ${target ? Math.round((target.waterMl ?? 2500) / 29.57) : "not set"} oz/day
-
-${topLiftsContext}
-${preferences ? `
-USER PREFERENCES (collected before plan generation):
-- Training experience: ${preferences.experience ?? "unspecified"}
-- Preferred workout duration: ${preferences.duration ? `${preferences.duration} minutes` : "unspecified"}
-- Available equipment: ${(() => {
-  const map: Record<string, string> = {
-    full_gym: "Full gym (barbells, cables, machines, everything)",
-    dumbbells_cables: "Dumbbells + cables (no barbell)",
-    dumbbells_only: "Dumbbells only",
-    bodyweight: "Bodyweight only (no weights)",
-  };
-  return map[preferences.equipment ?? ""] ?? preferences.equipment ?? "unspecified";
-})()}
-- Physical limitations/injuries: ${preferences.limitations?.trim() || "None stated"}` : ""}
-`.trim();
-
-      const prompt = `You are an expert fitness and nutrition coach. Analyze the user's data below and produce a comprehensive, personalized plan.
-
-${userContext}
-
-IMPORTANT RULES:
-1. For each active goal with a deadline, calculate whether it is realistically achievable:
-   - Weight loss/gain: safe maximum is 2 lbs/week loss, 1 lb/week gain (0.5 lb/week if body-recomp)
-   - Strength goals: natural progression is roughly 5 lbs/week on main lifts for beginners, 1-2 lbs/week intermediate
-   - If the required rate exceeds safe limits, the goal is NOT achievable in time — compute the minimum additional days needed and provide a concrete suggested new deadline date (YYYY-MM-DD format).
-2. If weight trend data is available and the user is falling behind their required rate, generate a progressAdjustment with two concrete options (extend deadline OR adjust nutrition). Do NOT make this choice for them — present both options.
-3. For the "adjust_nutrition" option, provide specific updated macro numbers (not just "eat less") that would get them back on track, keeping protein ≥ 0.8 g per lb bodyweight and total calories ≥ 1400 kcal.
-4. Never assume zero food intake when logging is absent or inconsistent.
-5. For each strength or cardio training day in the schedule, provide 4-6 exercises with sets and rep ranges. Rest and active_recovery days get an empty exercises array []. Where the user has logged TOP LIFTS, prefer to include those exercises and reference their current weights when suggesting progressions.
-6. For the training schedule, use the TOP LIFTS data to make personalized recommendations — if the user has bench press at 185 lbs, suggest appropriate weight ranges in the assessment.
-7. NEW USER / NO HISTORY RULES (apply when TOP LIFTS shows no strength data):
-   - Calculate macros directly from the user's profile (height, weight, age, sex, activity level) even if no food has been logged. Use the Mifflin-St Jeor formula for BMR, apply the activity multiplier, then adjust for the active goal (deficit or surplus).
-   - Set protein at 0.82 g per lb of current bodyweight (or 0.7 g/lb on a cut). Fill remaining calories with carbs (≥40% kcal) and fat (25-30% kcal).
-   - For a complete beginner (experience: beginner), include a "weightNote" on every exercise in the exercises array. The weightNote should give a friendly starting-weight suggestion (e.g., "Start with the empty bar (45 lbs) and add 5 lbs each session" or "Use 10-15 lb dumbbells for your first session — focus on form").
-   - For intermediate/advanced, weightNote is optional — only include it if you have specific TOP LIFTS data to reference.
-8. EQUIPMENT CONSTRAINT: If USER PREFERENCES specify equipment other than "full_gym", you MUST only include exercises that can be performed with that equipment. No barbell exercises if dumbbells_only or bodyweight; no machine exercises if bodyweight.
-9. WORKOUT DURATION: Fit the number of exercises to the stated workout duration. 30 min → 3-4 exercises; 45 min → 4-5 exercises; 60 min → 5-6 exercises; 90 min → 6-8 exercises.
-
-Return ONLY valid JSON (no markdown, no explanation) with this exact structure:
-{
-  "summary": "2-3 sentence overall assessment",
-  "nutrition": {
-    "calories": <integer>,
-    "proteinG": <integer>,
-    "carbsG": <integer>,
-    "fatG": <integer>,
-    "reasoning": "1-2 sentences",
-    "tips": ["tip1", "tip2", "tip3"]
-  },
-  "hydration": {
-    "dailyOz": <integer>,
-    "reasoning": "1 sentence",
-    "tips": ["tip1", "tip2"]
-  },
-  "training": {
-    "daysPerWeek": <integer>,
-    "restDays": <integer>,
-    "split": "e.g. Push/Pull/Legs",
-    "schedule": [
-      { "day": "Monday",    "focus": "...", "type": "strength|cardio|rest|active_recovery", "exercises": [{ "name": "...", "sets": 3, "reps": "8-10", "weightNote": "optional beginner guidance or null" }] },
-      { "day": "Tuesday",   "focus": "...", "type": "...", "exercises": [] },
-      { "day": "Wednesday", "focus": "...", "type": "...", "exercises": [] },
-      { "day": "Thursday",  "focus": "...", "type": "...", "exercises": [] },
-      { "day": "Friday",    "focus": "...", "type": "...", "exercises": [] },
-      { "day": "Saturday",  "focus": "...", "type": "...", "exercises": [] },
-      { "day": "Sunday",    "focus": "...", "type": "...", "exercises": [] }
-    ],
-    "reasoning": "1-2 sentences",
-    "tips": ["tip1", "tip2", "tip3"]
-  },
-  "goalFeasibility": [
-    {
-      "goalId": <integer — the goalId from the context>,
-      "goalLabel": "label string",
-      "status": "on_track|achievable|tight|not_achievable|no_deadline",
-      "requiredRatePerWeek": "e.g. 1.8 lbs/week — null if not applicable",
-      "safeMaxRate": "e.g. 2 lbs/week — null if not applicable",
-      "currentRate": "e.g. 0.4 lbs/week from trend data, or null if unknown",
-      "assessment": "1-2 sentences explaining the assessment",
-      "recommendedAdditionalDays": <integer or null — extra days needed beyond current deadline, 0 if achievable>,
-      "suggestedDeadline": "YYYY-MM-DD or null if no change needed"
-    }
-  ],
-  "progressAdjustment": {
-    "needed": <true if user is measurably behind on at least one goal, false otherwise>,
-    "observation": "1-2 sentences describing the gap between actual progress and required progress. Omit if needed=false.",
-    "options": [
-      {
-        "type": "extend_deadline",
-        "label": "Give me more time",
-        "description": "1 sentence: what changes and by how much",
-        "goalId": <integer — which goal's deadline to extend>,
-        "newDeadline": "YYYY-MM-DD"
-      },
-      {
-        "type": "adjust_nutrition",
-        "label": "Tighten my diet",
-        "description": "1 sentence: what changes and by how much",
-        "newCalories": <integer>,
-        "newProteinG": <integer>,
-        "newCarbsG": <integer>,
-        "newFatG": <integer>
-      }
-    ]
-  },
-  "priorityActions": ["action1", "action2", "action3", "action4", "action5"],
-  "goalNotes": "1-2 sentences on goal interactions, synergies, conflicts"
-}
-
-If progressAdjustment.needed is false, set options to an empty array [].
-If there are no active goals with deadlines, set goalFeasibility to [] and progressAdjustment.needed to false.`;
-
-      const apiKey = process.env.ANTHROPIC_API_KEY;
-      if (!apiKey) {
-        console.error("AI analysis: ANTHROPIC_API_KEY is not set in environment");
-        return res.status(500).json({ message: "AI service is not configured. Contact support." });
-      }
-      const client = new Anthropic({ apiKey });
-      const msg = await client.messages.create({
-        model: "claude-sonnet-4-5",
-        max_tokens: 8192,
-        messages: [{ role: "user", content: prompt }],
-      });
-
-      const rawText = (msg.content[0] as any).text ?? "";
-
-      // Strip markdown fences, then extract the outermost JSON object even
-      // if Claude prepended/appended explanation text.
-      const stripped = rawText.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
-      const jsonStart = stripped.indexOf("{");
-      const jsonEnd   = stripped.lastIndexOf("}");
-      if (jsonStart === -1 || jsonEnd === -1) {
-        console.error("AI analysis: no JSON object found in response:", stripped.slice(0, 300));
-        return res.status(500).json({ message: "AI returned an unexpected response format. Please try again." });
-      }
-      const jsonSlice = stripped.slice(jsonStart, jsonEnd + 1);
-
-      let plan: any;
-      try {
-        plan = JSON.parse(jsonSlice);
-      } catch (parseErr) {
-        console.error("AI analysis JSON parse failed:", parseErr, "\nRaw slice:", jsonSlice.slice(0, 500));
-        return res.status(500).json({ message: "AI response could not be parsed. Please try again." });
-      }
-
-      // Embed preferences in the plan so the client can pre-fill the questionnaire on next open
-      if (preferences) plan.preferences = preferences;
-
-      // Persist the plan so the client can restore it on next load (feature 2)
-      await storage.saveAiCoachPlan(userId, plan);
-
-      res.json(plan);
+      const p = req.body?.preferences;
+      const preferences = p && typeof p === "object" ? {
+        experience:  ["beginner", "intermediate", "advanced"].includes(p.experience) ? p.experience : undefined,
+        duration:    [30, 45, 60, 90].includes(Number(p.duration)) ? Number(p.duration) as 30 | 45 | 60 | 90 : undefined,
+        equipment:   ["full_gym", "dumbbells_cables", "dumbbells_only", "bodyweight"].includes(p.equipment) ? p.equipment : undefined,
+        limitations: typeof p.limitations === "string" ? p.limitations.slice(0, 500) : undefined,
+      } : null;
+      res.json(await runCheckIn((req.user as any).id, preferences));
     } catch (err: any) {
-      console.error("AI analysis error:", err?.status, err?.message ?? err);
-      const msg = err?.status === 401
-        ? "AI service authentication failed — check ANTHROPIC_API_KEY."
-        : err?.status === 529
-        ? "AI service is overloaded. Please try again in a moment."
-        : err?.status === 400
-        ? `AI request was invalid (${err?.message ?? "bad request"}). Please try again.`
-        : err?.status === 404
-        ? "AI model not found. Please contact support."
-        : err?.status === 429
-        ? "AI service rate limit reached. Please wait a moment and try again."
-        : err?.message?.includes("API key")
-        ? "AI service is not configured — ANTHROPIC_API_KEY missing in environment."
-        : `Failed to generate AI analysis: ${err?.message ?? "unknown error"}. Please try again.`;
-      res.status(500).json({ message: msg });
+      if (!(err instanceof CoachError)) console.error("Coach check-in error:", err);
+      res.status(err instanceof CoachError ? err.status : 500).json({ message: err instanceof CoachError ? err.message : "The coach couldn't finish the check-in. Please try again." });
+    }
+  };
+  app.post("/api/coach/check-in", coachCheckIn);
+  app.post("/api/goals/ai-analysis", coachCheckIn); // older app versions
+
+  // Ask your coach: a reply plus optional changes, applied only when the user approves them
+  app.post("/api/coach/ask", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const message = typeof req.body?.message === "string" ? req.body.message.trim().slice(0, 1000) : "";
+    if (!message) return res.status(400).json({ message: "Type a question for your coach." });
+    const history = Array.isArray(req.body?.history)
+      ? req.body.history
+          .filter((h: any) => (h?.role === "user" || h?.role === "coach") && typeof h?.text === "string")
+          .slice(-6).map((h: any) => ({ role: h.role, text: h.text.slice(0, 1000) }))
+      : [];
+    try {
+      res.json(await askCoach((req.user as any).id, message, history));
+    } catch (err: any) {
+      if (!(err instanceof CoachError)) console.error("Coach ask error:", err);
+      res.status(err instanceof CoachError ? err.status : 500).json({ message: err instanceof CoachError ? err.message : "The coach couldn't answer. Please try again." });
     }
   });
 
