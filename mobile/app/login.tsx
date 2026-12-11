@@ -72,7 +72,9 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={{ padding: 28, paddingTop: 40, width: "100%", maxWidth: 440, alignSelf: "center" }}>
+          {/* The form sits centered in the space above the brand footer */}
+          <View style={{ flex: 1, justifyContent: "center", paddingTop: 12, paddingBottom: 24 }}>
+          <View style={{ paddingHorizontal: 28, width: "100%", maxWidth: 440, alignSelf: "center" }}>
           <Text style={{ fontFamily: "Sora-Bold", fontSize: 26, color: BRAND.black, marginBottom: 24 }}>
             {tab === "login" ? "Welcome back" : "Create your account"}
           </Text>
@@ -201,9 +203,9 @@ export default function LoginScreen() {
             </Pressable>
           )}
           </View>
+          </View>
 
           {/* Same brand footer as the opening splash */}
-          <View style={{ flex: 1, minHeight: 32 }} />
           <BrandFooter />
         </ScrollView>
 
