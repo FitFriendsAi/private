@@ -4,7 +4,7 @@ import { View, Text, ScrollView, Pressable, TextInput, Image, ActivityIndicator,
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, Camera, Trash2 } from "lucide-react-native";
+import { ChevronLeft, Camera, Trash2, Check } from "lucide-react-native";
 import { apiRequest } from "@/lib/api";
 import { C, inkA } from "@/lib/theme";
 import { PersonAvatar, pickPhoto, photoUri, useMe, type Me } from "@/components/social";
@@ -18,6 +18,10 @@ export default function EditProfileScreen() {
 
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
+  const [username, setUsername] = useState("");
+  const [website, setWebsite] = useState("");
+  // Result of the live "is this username free?" check for the current text
+  const [check, setCheck] = useState<{ u: string; available: boolean; message?: string } | null>(null);
   // undefined = unchanged, null = removed, string = new photo
   const [avatar, setAvatar] = useState<string | null | undefined>(undefined);
   const [cover, setCover] = useState<string | null | undefined>(undefined);
@@ -26,12 +30,31 @@ export default function EditProfileScreen() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    if (me && !loaded) { setName(me.name); setBio(me.bio ?? ""); setLoaded(true); }
+    if (me && !loaded) {
+      setName(me.name); setBio(me.bio ?? ""); setUsername(me.username ?? ""); setWebsite(me.website ?? "");
+      setLoaded(true);
+    }
   }, [me, loaded]);
+
+  const handle = username.trim().toLowerCase().replace(/^@/, "");
+  const handleChanged = !!me && handle !== (me.username ?? "");
+  useEffect(() => {
+    if (!handleChanged || !handle) { setCheck(null); return; }
+    const t = setTimeout(async () => {
+      try {
+        const r = await apiRequest<{ available: boolean; message?: string }>("GET", `/api/users/username-available?u=${encodeURIComponent(handle)}`);
+        setCheck({ u: handle, ...r });
+      } catch { setCheck(null); }
+    }, 400);
+    return () => clearTimeout(t);
+  }, [handle, handleChanged]);
+  const checkNow = check?.u === handle ? check : null;
 
   const avatarShown = avatar !== undefined ? avatar : photoUri(me?.avatarUrl);
   const coverShown = cover !== undefined ? cover : photoUri(me?.coverUrl);
-  const dirty = !!me && (name.trim() !== me.name || bio.trim() !== (me.bio ?? "") || avatar !== undefined || cover !== undefined);
+  const dirty = !!me && (name.trim() !== me.name || bio.trim() !== (me.bio ?? "") || handleChanged
+    || website.trim() !== (me.website ?? "") || avatar !== undefined || cover !== undefined);
+  const blocked = handleChanged && !!handle && checkNow?.available === false;
 
   async function choose(kind: "avatar" | "cover") {
     setError("");
@@ -44,13 +67,15 @@ export default function EditProfileScreen() {
   }
 
   async function save() {
-    if (!me || !dirty || saving) return;
+    if (!me || !dirty || saving || blocked) return;
     if (!name.trim()) { setError("Name can't be empty"); return; }
     setSaving(true); setError("");
     try {
       const body: Record<string, unknown> = {};
       if (name.trim() !== me.name) body.name = name.trim();
       if (bio.trim() !== (me.bio ?? "")) body.bio = bio.trim() || null;
+      if (handleChanged) body.username = handle || null;
+      if (website.trim() !== (me.website ?? "")) body.website = website.trim() || null;
       if (avatar !== undefined) body.avatar = avatar;
       if (cover !== undefined) body.cover = cover;
       const updated = await apiRequest<Me>("PATCH", "/api/me", body, 60_000);
@@ -120,6 +145,20 @@ export default function EditProfileScreen() {
             </View>
 
             {/* Fields */}
+            <Field label="Username" hint={handleChanged && handle ? (checkNow ? undefined : "Checking…") : undefined}>
+              <View style={[inputStyle, { flexDirection: "row", alignItems: "center", paddingHorizontal: 0 }]}>
+                <Text style={{ fontFamily: "Sora", fontSize: 15, color: C.muted, paddingLeft: 16 }}>@</Text>
+                <TextInput value={username} onChangeText={t => setUsername(t.replace(/\s/g, "").toLowerCase())} maxLength={21}
+                  placeholder="yourname" placeholderTextColor={C.muted} autoCapitalize="none" autoCorrect={false} autoComplete="username"
+                  style={{ flex: 1, height: 50, paddingLeft: 2, paddingRight: 12, fontFamily: "Sora", fontSize: 15, color: C.text, outlineStyle: "none" } as any} />
+                {handleChanged && checkNow?.available ? <Check size={18} color={C.text} style={{ marginRight: 14 }} /> : null}
+              </View>
+              {handleChanged && checkNow && !checkNow.available ? (
+                <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.danger, marginTop: 6 }}>{checkNow.message}</Text>
+              ) : handleChanged && checkNow?.available ? (
+                <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted, marginTop: 6 }}>@{handle} is available</Text>
+              ) : null}
+            </Field>
             <Field label="Name">
               <TextInput value={name} onChangeText={setName} maxLength={60} placeholder="Your name" placeholderTextColor={C.muted}
                 style={inputStyle} autoComplete="name" />
@@ -128,16 +167,20 @@ export default function EditProfileScreen() {
               <TextInput value={bio} onChangeText={t => setBio(t.slice(0, BIO_MAX))} multiline placeholder="Training for my first marathon…"
                 placeholderTextColor={C.muted} style={[inputStyle, { height: 96, paddingTop: 14, textAlignVertical: "top" }]} />
             </Field>
+            <Field label="Website">
+              <TextInput value={website} onChangeText={setWebsite} maxLength={200} placeholder="example.com" placeholderTextColor={C.muted}
+                autoCapitalize="none" autoCorrect={false} keyboardType="url" autoComplete="url" style={inputStyle} />
+            </Field>
             <Field label="Email">
               <Text style={[inputStyle, { color: C.muted, lineHeight: 50 }]} numberOfLines={1}>{me.email}</Text>
             </Field>
 
             {error ? <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.danger, marginTop: 14 }}>{error}</Text> : null}
 
-            <Pressable onPress={save} disabled={!dirty || saving} accessibilityRole="button"
+            <Pressable onPress={save} disabled={!dirty || saving || blocked} accessibilityRole="button"
               style={({ pressed }) => ({
                 marginTop: 24, height: 54, borderRadius: 999, backgroundColor: C.text, alignItems: "center", justifyContent: "center",
-                opacity: !dirty ? 0.35 : pressed || saving ? 0.7 : 1,
+                opacity: !dirty || blocked ? 0.35 : pressed || saving ? 0.7 : 1,
               })}>
               {saving ? <ActivityIndicator color={C.bg} /> : <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.bg }}>Save</Text>}
             </Pressable>

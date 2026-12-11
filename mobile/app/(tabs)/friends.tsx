@@ -695,7 +695,7 @@ export default function FriendsScreen() {
                       <TextInput
                         value={searchQuery}
                         onChangeText={t => { setSearchQuery(t); setAddError(""); }}
-                        placeholder="Search by name or email…"
+                        placeholder="Search by name, @username or email…"
                         placeholderTextColor={C.faint}
                         autoCapitalize="none"
                         style={{
@@ -738,7 +738,11 @@ export default function FriendsScreen() {
                             <PersonAvatar person={u} size={42} />
                             <View style={{ flex: 1, minWidth: 0 }}>
                               <Text style={{ fontFamily: "Sora-Medium", fontSize: 15, color: text }} numberOfLines={1}>{u.name}</Text>
-                              {u.followsMe ? <Text style={{ fontFamily: "Sora", fontSize: 11, color: muted }}>Follows you</Text> : null}
+                              {u.username || u.followsMe ? (
+                                <Text style={{ fontFamily: "Sora", fontSize: 11, color: muted }} numberOfLines={1}>
+                                  {[u.username && `@${u.username}`, u.followsMe && "Follows you"].filter(Boolean).join(" · ")}
+                                </Text>
+                              ) : null}
                             </View>
                             {u.friendshipStatus === "pending_received" ? (
                               <Pressable

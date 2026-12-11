@@ -1,5 +1,6 @@
 // Shared pieces for friends, followers, profile and chat screens.
-import { View, Text, Image, Pressable, Platform, Alert, ActivityIndicator } from "react-native";
+import { View, Text, Image, Pressable, Platform, Alert, ActivityIndicator, Linking } from "react-native";
+import { Link2 } from "lucide-react-native";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import { apiRequest, API_BASE } from "@/lib/api";
@@ -12,6 +13,7 @@ export interface Person {
   initials?: string;
   color?: string;
   bio?: string | null;
+  username?: string | null;
 }
 
 export interface FollowPerson extends Person {
@@ -26,7 +28,9 @@ export interface Me {
   id: number;
   email: string;
   name: string;
+  username: string | null;
   bio: string | null;
+  website: string | null;
   avatarUrl: string | null;
   coverUrl: string | null;
 }
@@ -160,6 +164,20 @@ export async function pickPhoto(kind: "avatar" | "cover"): Promise<string | null
   const raw = asset.uri.startsWith("data:") ? asset.uri : asset.base64 ? `data:${asset.mimeType ?? "image/jpeg"};base64,${asset.base64}` : null;
   if (!raw) return null;
   return shrink(raw, kind === "avatar" ? 480 : 1400);
+}
+
+/** "https://www.example.com/me" → "example.com/me" for display */
+export const prettyUrl = (url: string) => url.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
+
+/** Website link that opens in a new tab / the browser */
+export function WebsiteLink({ url, size = 13 }: { url: string; size?: number }) {
+  return (
+    <Pressable onPress={() => Linking.openURL(url)} hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 5, alignSelf: "flex-start" }}
+      accessibilityRole="link" accessibilityLabel={`Website ${prettyUrl(url)}`}>
+      <Link2 size={size} color={C.text} />
+      <Text style={{ fontFamily: "Sora-Medium", fontSize: size, color: C.text, textDecorationLine: "underline" }} numberOfLines={1}>{prettyUrl(url)}</Text>
+    </Pressable>
+  );
 }
 
 export function timeAgo(when: string | Date): string {

@@ -9,6 +9,8 @@ export const users = pgTable("users", {
   passwordHash: text("password_hash").notNull(),
   name: text("name").notNull(),
   bio: text("bio"),
+  username: text("username").unique(), // lowercase handle, shown as @username
+  website: text("website"),
   // When each photo last changed (null = none). The image itself lives in user_photos.
   avatarUpdatedAt: timestamp("avatar_updated_at"),
   coverUpdatedAt: timestamp("cover_updated_at"),

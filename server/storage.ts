@@ -67,7 +67,11 @@ export const storage = {
   async updateUserPassword(id: number, passwordHash: string): Promise<void> {
     await db.update(users).set({ passwordHash }).where(eq(users.id, id));
   },
-  async updateUserProfileInfo(id: number, data: { name?: string; bio?: string | null }): Promise<User | undefined> {
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username.toLowerCase()));
+    return user;
+  },
+  async updateUserProfileInfo(id: number, data: { name?: string; bio?: string | null; username?: string | null; website?: string | null }): Promise<User | undefined> {
     const [user] = await db.update(users).set(data).where(eq(users.id, id)).returning();
     return user;
   },
@@ -1180,6 +1184,7 @@ export const storage = {
     id: number;
     name: string;
     avatarUpdatedAt: Date | null;
+    username: string | null;
     bio: string | null;
     friendshipStatus: "none" | "pending_sent" | "pending_received" | "friends";
     friendshipId?: number;
@@ -1194,6 +1199,7 @@ export const storage = {
               or(
                 sql`lower(${users.name}) like ${`%${q.toLowerCase()}%`}`,
                 sql`lower(${users.email}) like ${`%${q.toLowerCase()}%`}`,
+                sql`${users.username} like ${`%${q.toLowerCase().replace(/^@/, "")}%`}`,
               )
             )
           : ne(users.id, currentUserId)
@@ -1211,7 +1217,7 @@ export const storage = {
         : theirs?.status === "pending" ? "pending_received"
         : "none";
       return {
-        id: u.id, name: u.name, avatarUpdatedAt: u.avatarUpdatedAt, bio: u.bio, friendshipStatus,
+        id: u.id, name: u.name, username: u.username, avatarUpdatedAt: u.avatarUpdatedAt, bio: u.bio, friendshipStatus,
         friendshipId: friendshipStatus === "pending_received" ? theirs?.id : mine?.id,
         followsMe: theirs?.status === "accepted",
       };

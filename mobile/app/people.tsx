@@ -26,7 +26,7 @@ export default function PeopleScreen() {
     ...(lists.requests.length || tab === "requests" ? [{ key: "requests" as Tab, label: `${lists.requests.length} Requests` }] : []),
   ];
   const needle = q.trim().toLowerCase();
-  const shown = lists[tab].filter(p => !needle || p.name.toLowerCase().includes(needle));
+  const shown = lists[tab].filter(p => !needle || p.name.toLowerCase().includes(needle) || !!p.username?.includes(needle.replace(/^@/, "")));
 
   const busyFor = (p: FollowPerson) =>
     (follow.isPending && follow.variables === p.id) || (unfollow.isPending && unfollow.variables === p.id);
@@ -37,8 +37,10 @@ export default function PeopleScreen() {
     else confirmUnfollow(p.name, () => unfollow.mutate(p.id));
   }
 
-  const subtitle = (p: FollowPerson) =>
-    p.bio || (p.streak > 0 ? `${p.streak}-day streak` : p.workouts > 0 ? `${p.workouts} workouts` : "New to Balunce");
+  const subtitle = (p: FollowPerson) => [
+    p.username ? `@${p.username}` : null,
+    p.bio || (p.streak > 0 ? `${p.streak}-day streak` : p.workouts > 0 ? `${p.workouts} workouts` : "New to Balunce"),
+  ].filter(Boolean).join(" · ");
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={["top"]}>

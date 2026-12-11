@@ -245564,6 +245564,9 @@ var users = pgTable("users", {
   passwordHash: text("password_hash").notNull(),
   name: text("name").notNull(),
   bio: text("bio"),
+  username: text("username").unique(),
+  // lowercase handle, shown as @username
+  website: text("website"),
   // When each photo last changed (null = none). The image itself lives in user_photos.
   avatarUpdatedAt: timestamp("avatar_updated_at"),
   coverUpdatedAt: timestamp("cover_updated_at"),
@@ -245899,6 +245902,10 @@ var storage = {
   },
   async updateUserPassword(id, passwordHash) {
     await db.update(users).set({ passwordHash }).where(eq(users.id, id));
+  },
+  async getUserByUsername(username) {
+    const [user] = await db.select().from(users).where(eq(users.username, username.toLowerCase()));
+    return user;
   },
   async updateUserProfileInfo(id, data) {
     const [user] = await db.update(users).set(data).where(eq(users.id, id)).returning();
@@ -246778,7 +246785,8 @@ var storage = {
         ne(users.id, currentUserId),
         or(
           sql`lower(${users.name}) like ${`%${q2.toLowerCase()}%`}`,
-          sql`lower(${users.email}) like ${`%${q2.toLowerCase()}%`}`
+          sql`lower(${users.email}) like ${`%${q2.toLowerCase()}%`}`,
+          sql`${users.username} like ${`%${q2.toLowerCase().replace(/^@/, "")}%`}`
         )
       ) : ne(users.id, currentUserId)
     ).orderBy(users.name).limit(50);
@@ -246790,6 +246798,7 @@ var storage = {
       return {
         id: u2.id,
         name: u2.name,
+        username: u2.username,
         avatarUpdatedAt: u2.avatarUpdatedAt,
         bio: u2.bio,
         friendshipStatus,
@@ -256874,7 +256883,37 @@ function coverUrl(u2) {
   return u2.coverUpdatedAt ? `/api/users/${u2.id}/cover?v=${new Date(u2.coverUpdatedAt).getTime().toString(36)}` : null;
 }
 function publicMe(u2) {
-  return { id: u2.id, email: u2.email, name: u2.name, bio: u2.bio ?? null, avatarUrl: avatarUrl(u2), coverUrl: coverUrl(u2) };
+  return {
+    id: u2.id,
+    email: u2.email,
+    name: u2.name,
+    username: u2.username ?? null,
+    bio: u2.bio ?? null,
+    website: u2.website ?? null,
+    avatarUrl: avatarUrl(u2),
+    coverUrl: coverUrl(u2)
+  };
+}
+var USERNAME_RE = /^[a-z0-9._]{3,20}$/;
+var RESERVED_USERNAMES = /* @__PURE__ */ new Set(["admin", "balunce", "support", "help", "settings", "api", "me", "null", "undefined"]);
+function usernameProblem(u2) {
+  if (u2.length < 3) return "Usernames need at least 3 characters";
+  if (u2.length > 20) return "Usernames can be at most 20 characters";
+  if (!USERNAME_RE.test(u2)) return "Use only letters, numbers, dots and underscores";
+  if (/^[._]|[._]$/.test(u2) || u2.includes("..")) return "Usernames can't start or end with a dot or underscore";
+  if (RESERVED_USERNAMES.has(u2)) return "That username isn't available";
+  return null;
+}
+function normalizeWebsite(raw) {
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`;
+  try {
+    const url = new URL(withScheme);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    if (!url.hostname.includes(".") || url.username || url.password) return null;
+    return url.toString().replace(/\/$/, "");
+  } catch {
+    return null;
+  }
 }
 function registerRoutes(app2) {
   app2.post("/api/auth/register", async (req, res) => {
@@ -259045,6 +259084,8 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       id: user.id,
       name: user.name,
       bio: user.bio ?? null,
+      username: user.username ?? null,
+      website: user.website ?? null,
       avatarUrl: avatarUrl(user),
       coverUrl: coverUrl(user),
       initials: (user.name[0] ?? "?").toUpperCase(),
@@ -259119,6 +259160,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       initials: (u2.name[0] ?? "?").toUpperCase(),
       color: friendColor(u2.id),
       avatarUrl: avatarUrl(u2),
+      username: u2.username ?? null,
       bio: u2.bio ?? null,
       friendshipStatus: u2.friendshipStatus,
       friendshipId: u2.friendshipId,
@@ -259335,18 +259377,49 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const parsed = external_exports.object({
       name: external_exports.string().trim().min(1, "Name can't be empty").max(60).optional(),
       bio: external_exports.string().trim().max(160, "Bio is limited to 160 characters").nullable().optional(),
+      username: external_exports.string().trim().toLowerCase().transform((s2) => s2.replace(/^@/, "")).nullable().optional(),
+      website: external_exports.string().trim().max(200, "Website is too long").nullable().optional(),
       avatar: photo,
       cover: photo
     }).strict().safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? "Invalid profile" });
     const { avatar, cover, ...info } = parsed.data;
     if (info.bio === "") info.bio = null;
+    if (info.username === "") info.username = null;
+    if (info.username) {
+      const problem = usernameProblem(info.username);
+      if (problem) return res.status(400).json({ message: problem });
+      const owner = await storage.getUserByUsername(info.username);
+      if (owner && owner.id !== userId) return res.status(409).json({ message: "That username is taken" });
+    }
+    if (info.website === "") info.website = null;
+    if (info.website) {
+      const site = normalizeWebsite(info.website);
+      if (!site) return res.status(400).json({ message: "Enter a web address like example.com" });
+      info.website = site;
+    }
     let user = await storage.getUserById(userId);
     if (!user) return res.sendStatus(404);
-    if (Object.keys(info).length) user = await storage.updateUserProfileInfo(userId, info) ?? user;
+    if (Object.keys(info).length) {
+      try {
+        user = await storage.updateUserProfileInfo(userId, info) ?? user;
+      } catch (e2) {
+        if (e2?.code === "23505") return res.status(409).json({ message: "That username is taken" });
+        throw e2;
+      }
+    }
     if (avatar !== void 0) user = await storage.setUserPhoto(userId, "avatar", avatar) ?? user;
     if (cover !== void 0) user = await storage.setUserPhoto(userId, "cover", cover) ?? user;
     res.json(publicMe(user));
+  });
+  app2.get("/api/users/username-available", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = req.user.id;
+    const u2 = String(req.query.u ?? "").trim().toLowerCase().replace(/^@/, "");
+    const problem = usernameProblem(u2);
+    if (problem) return res.json({ available: false, message: problem });
+    const owner = await storage.getUserByUsername(u2);
+    res.json(owner && owner.id !== userId ? { available: false, message: "That username is taken" } : { available: true });
   });
   app2.get("/api/users/:id/:kind(avatar|cover)", async (req, res) => {
     const data = await storage.getUserPhoto(Number(req.params.id), req.params.kind);
@@ -259372,6 +259445,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       return {
         id,
         name: u2.name,
+        username: u2.username ?? null,
         bio: u2.bio ?? null,
         avatarUrl: avatarUrl(u2),
         initials: (u2.name[0] ?? "?").toUpperCase(),

@@ -114,8 +114,36 @@ function coverUrl(u: { id: number; coverUpdatedAt?: Date | null }): string | nul
   return u.coverUpdatedAt ? `/api/users/${u.id}/cover?v=${new Date(u.coverUpdatedAt).getTime().toString(36)}` : null;
 }
 
-function publicMe(u: { id: number; email: string; name: string; bio?: string | null; avatarUpdatedAt?: Date | null; coverUpdatedAt?: Date | null }) {
-  return { id: u.id, email: u.email, name: u.name, bio: u.bio ?? null, avatarUrl: avatarUrl(u), coverUrl: coverUrl(u) };
+function publicMe(u: { id: number; email: string; name: string; bio?: string | null; username?: string | null; website?: string | null; avatarUpdatedAt?: Date | null; coverUpdatedAt?: Date | null }) {
+  return {
+    id: u.id, email: u.email, name: u.name, username: u.username ?? null, bio: u.bio ?? null, website: u.website ?? null,
+    avatarUrl: avatarUrl(u), coverUrl: coverUrl(u),
+  };
+}
+
+const USERNAME_RE = /^[a-z0-9._]{3,20}$/;
+const RESERVED_USERNAMES = new Set(["admin", "balunce", "support", "help", "settings", "api", "me", "null", "undefined"]);
+/** Explain what's wrong with a username, or null if it's fine (not counting whether it's taken). */
+function usernameProblem(u: string): string | null {
+  if (u.length < 3) return "Usernames need at least 3 characters";
+  if (u.length > 20) return "Usernames can be at most 20 characters";
+  if (!USERNAME_RE.test(u)) return "Use only letters, numbers, dots and underscores";
+  if (/^[._]|[._]$/.test(u) || u.includes("..")) return "Usernames can't start or end with a dot or underscore";
+  if (RESERVED_USERNAMES.has(u)) return "That username isn't available";
+  return null;
+}
+
+/** "example.com/me" → "https://example.com/me"; anything that isn't a plain web address → null */
+function normalizeWebsite(raw: string): string | null {
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`;
+  try {
+    const url = new URL(withScheme);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    if (!url.hostname.includes(".") || url.username || url.password) return null;
+    return url.toString().replace(/\/$/, "");
+  } catch {
+    return null;
+  }
 }
 
 export function registerRoutes(app: Express) {
@@ -2821,6 +2849,8 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       id:       user.id,
       name:     user.name,
       bio:      user.bio ?? null,
+      username: user.username ?? null,
+      website:  user.website ?? null,
       avatarUrl: avatarUrl(user),
       coverUrl: coverUrl(user),
       initials: (user.name[0] ?? "?").toUpperCase(),
@@ -2896,6 +2926,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       initials:         (u.name[0] ?? "?").toUpperCase(),
       color:            friendColor(u.id),
       avatarUrl:        avatarUrl(u),
+      username:         u.username ?? null,
       bio:              u.bio ?? null,
       friendshipStatus: u.friendshipStatus,
       friendshipId:     u.friendshipId,
@@ -3129,18 +3160,52 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const parsed = z.object({
       name:   z.string().trim().min(1, "Name can't be empty").max(60).optional(),
       bio:    z.string().trim().max(160, "Bio is limited to 160 characters").nullable().optional(),
+      username: z.string().trim().toLowerCase().transform(s => s.replace(/^@/, "")).nullable().optional(),
+      website:  z.string().trim().max(200, "Website is too long").nullable().optional(),
       avatar: photo,
       cover:  photo,
     }).strict().safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? "Invalid profile" });
     const { avatar, cover, ...info } = parsed.data;
     if (info.bio === "") info.bio = null;
+    if (info.username === "") info.username = null;
+    if (info.username) {
+      const problem = usernameProblem(info.username);
+      if (problem) return res.status(400).json({ message: problem });
+      const owner = await storage.getUserByUsername(info.username);
+      if (owner && owner.id !== userId) return res.status(409).json({ message: "That username is taken" });
+    }
+    if (info.website === "") info.website = null;
+    if (info.website) {
+      const site = normalizeWebsite(info.website);
+      if (!site) return res.status(400).json({ message: "Enter a web address like example.com" });
+      info.website = site;
+    }
     let user = await storage.getUserById(userId);
     if (!user) return res.sendStatus(404);
-    if (Object.keys(info).length) user = await storage.updateUserProfileInfo(userId, info) ?? user;
+    if (Object.keys(info).length) {
+      try {
+        user = await storage.updateUserProfileInfo(userId, info) ?? user;
+      } catch (e: any) {
+        // Someone claimed the same username a moment earlier
+        if (e?.code === "23505") return res.status(409).json({ message: "That username is taken" });
+        throw e;
+      }
+    }
     if (avatar !== undefined) user = await storage.setUserPhoto(userId, "avatar", avatar) ?? user;
     if (cover !== undefined) user = await storage.setUserPhoto(userId, "cover", cover) ?? user;
     res.json(publicMe(user));
+  });
+
+  /** Live check while typing a username on Edit profile */
+  app.get("/api/users/username-available", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = (req.user as any).id;
+    const u = String(req.query.u ?? "").trim().toLowerCase().replace(/^@/, "");
+    const problem = usernameProblem(u);
+    if (problem) return res.json({ available: false, message: problem });
+    const owner = await storage.getUserByUsername(u);
+    res.json(owner && owner.id !== userId ? { available: false, message: "That username is taken" } : { available: true });
   });
 
   /** Profile and cover photos are public, like on most social apps; the URL changes when the photo does. */
@@ -3170,7 +3235,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       const theirs = rows.find(r => r.userId === id && r.friendId === userId);
       const score = scores.get(id);
       return {
-        id, name: u.name, bio: u.bio ?? null, avatarUrl: avatarUrl(u),
+        id, name: u.name, username: u.username ?? null, bio: u.bio ?? null, avatarUrl: avatarUrl(u),
         initials: (u.name[0] ?? "?").toUpperCase(), color: friendColor(id),
         streak: score?.streak ?? 0, workouts: score?.workouts ?? 0,
         iFollow: mine?.status === "accepted" ? "following" : mine ? "requested" : "none",

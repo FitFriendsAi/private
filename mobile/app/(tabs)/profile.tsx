@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { Target, Users, Award, Settings, ChevronRight, MessageCircle } from "lucide-react-native";
 import { apiRequest } from "@/lib/api";
-import { PersonAvatar, photoUri, useMe, useFollows, useUnreadCount } from "@/components/social";
+import { PersonAvatar, WebsiteLink, photoUri, useMe, useFollows, useUnreadCount } from "@/components/social";
 import { C, getAppearance, setAppearance, type Appearance } from "@/lib/theme";
 
 const LINKS = [
@@ -50,7 +50,9 @@ export default function ProfileScreen() {
         </View>
         <View style={{ paddingHorizontal: 4, marginTop: 10, marginBottom: 22 }}>
           <Text style={{ fontFamily: "Sora-Bold", fontSize: 24, color: C.text }} numberOfLines={1}>{me?.name ?? ""}</Text>
+          {me?.username ? <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.muted, marginTop: 1 }}>@{me.username}</Text> : null}
           {me?.bio ? <Text style={{ fontFamily: "Sora", fontSize: 13, lineHeight: 19, color: C.text2, marginTop: 4 }}>{me.bio}</Text> : null}
+          {me?.website ? <View style={{ marginTop: 6 }}><WebsiteLink url={me.website} /></View> : null}
           <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted, marginTop: 4 }} numberOfLines={1}>
             {targets?.calories ? `${Math.round(targets.calories).toLocaleString()} kcal · ${Math.round(targets.proteinG ?? 0)} g protein a day` : me?.email ?? ""}
           </Text>

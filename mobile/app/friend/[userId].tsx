@@ -13,7 +13,7 @@ import {
   GitCompareArrows, MessageCircle,
 } from "lucide-react-native";
 import { C } from "@/lib/theme";
-import { PersonAvatar, confirmUnfollow, photoUri, useFollowActions } from "@/components/social";
+import { PersonAvatar, WebsiteLink, confirmUnfollow, photoUri, useFollowActions } from "@/components/social";
 
 const LIME   = C.text;
 const BLUE   = C.text2;
@@ -390,10 +390,11 @@ export default function FriendProfileScreen() {
               <Image source={{ uri: photoUri(friendCard.coverUrl)! }} resizeMode="cover"
                 style={{ height: 120, marginTop: -20, marginHorizontal: -20, marginBottom: 16 }} />
             ) : null}
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 16, marginBottom: friendCard.bio ? 10 : 16 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 16, marginBottom: friendCard.bio || friendCard.website ? 10 : 16 }}>
               <PersonAvatar person={friendCard} size={64} />
               <View style={{ flex: 1 }}>
                 <Text style={{ fontFamily: "Sora-Bold", fontSize: 22, color: text }}>{friendCard.name}</Text>
+                {friendCard.username ? <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted }}>@{friendCard.username}</Text> : null}
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 3 }}>
                   <Flame size={13} color={C.text} />
                   <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: muted }}>
@@ -410,8 +411,9 @@ export default function FriendProfileScreen() {
             </View>
 
             {friendCard.bio ? (
-              <Text style={{ fontFamily: "Sora", fontSize: 13, lineHeight: 19, color: C.text2, marginBottom: 16 }}>{friendCard.bio}</Text>
+              <Text style={{ fontFamily: "Sora", fontSize: 13, lineHeight: 19, color: C.text2, marginBottom: friendCard.website ? 8 : 16 }}>{friendCard.bio}</Text>
             ) : null}
+            {friendCard.website ? <View style={{ marginBottom: 16 }}><WebsiteLink url={friendCard.website} /></View> : null}
 
             {friendCard.id !== user?.id && (
               <View style={{ flexDirection: "row", gap: 8, marginBottom: 8 }}>
