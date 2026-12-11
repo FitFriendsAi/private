@@ -28,6 +28,7 @@ import { postOps, type AuthorRow } from "./services/posts.js";
 import { inboxOps } from "./services/inbox.js";
 import { recapOps } from "./services/recap.js";
 import { mealOps } from "./services/meals.js";
+import { deleteAccount } from "./services/account.js";
 import type { PostAuthor } from "../shared/posts.js";
 import { weeklyStreak, weeklyTargetFromRoutine, type WeeklyStreak } from "../shared/streak.js";
 
@@ -152,6 +153,8 @@ export const storage = {
   // ── Feed posts (see server/services/posts.ts); routes supply how authors are shown ──
   postsWith: (toAuthor: (u: AuthorRow) => PostAuthor) => postOps(db, toAuthor),
   recap: recapOps(db),
+  /** Removes the account and everything that belongs to it. */
+  deleteAccount: (userId: number) => deleteAccount(db, userId),
   mealsWith: (toAuthor: (u: AuthorRow) => PostAuthor, ready: () => Promise<void>) => mealOps(db, toAuthor, ready),
   inboxWith: (toAuthor: (u: AuthorRow) => PostAuthor, ready: () => Promise<void>) => inboxOps(db, toAuthor, ready),
 

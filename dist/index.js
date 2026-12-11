@@ -22184,20 +22184,20 @@ var require_charset = __commonJS({
       var match = simpleCharsetRegExp.exec(str);
       if (!match) return null;
       var charset = match[1];
-      var q2 = 1;
+      var q3 = 1;
       if (match[2]) {
         var params = match[2].split(";");
         for (var j2 = 0; j2 < params.length; j2++) {
           var p3 = params[j2].trim().split("=");
           if (p3[0] === "q") {
-            q2 = parseFloat(p3[1]);
+            q3 = parseFloat(p3[1]);
             break;
           }
         }
       }
       return {
         charset,
-        q: q2,
+        q: q3,
         i: i2
       };
     }
@@ -22282,20 +22282,20 @@ var require_encoding = __commonJS({
       var match = simpleEncodingRegExp.exec(str);
       if (!match) return null;
       var encoding = match[1];
-      var q2 = 1;
+      var q3 = 1;
       if (match[2]) {
         var params = match[2].split(";");
         for (var j2 = 0; j2 < params.length; j2++) {
           var p3 = params[j2].trim().split("=");
           if (p3[0] === "q") {
-            q2 = parseFloat(p3[1]);
+            q3 = parseFloat(p3[1]);
             break;
           }
         }
       }
       return {
         encoding,
-        q: q2,
+        q: q3,
         i: i2
       };
     }
@@ -22372,18 +22372,18 @@ var require_language = __commonJS({
       var suffix = match[2];
       var full = prefix;
       if (suffix) full += "-" + suffix;
-      var q2 = 1;
+      var q3 = 1;
       if (match[3]) {
         var params = match[3].split(";");
         for (var j2 = 0; j2 < params.length; j2++) {
           var p3 = params[j2].split("=");
-          if (p3[0] === "q") q2 = parseFloat(p3[1]);
+          if (p3[0] === "q") q3 = parseFloat(p3[1]);
         }
       }
       return {
         prefix,
         suffix,
-        q: q2,
+        q: q3,
         i: i2,
         full
       };
@@ -22464,7 +22464,7 @@ var require_mediaType = __commonJS({
       var match = simpleMediaTypeRegExp.exec(str);
       if (!match) return null;
       var params = /* @__PURE__ */ Object.create(null);
-      var q2 = 1;
+      var q3 = 1;
       var subtype = match[2];
       var type = match[1];
       if (match[3]) {
@@ -22475,7 +22475,7 @@ var require_mediaType = __commonJS({
           var val = pair[1];
           var value = val && val[0] === '"' && val[val.length - 1] === '"' ? val.substr(1, val.length - 2) : val;
           if (key === "q") {
-            q2 = parseFloat(value);
+            q3 = parseFloat(value);
             break;
           }
           params[key] = value;
@@ -22485,7 +22485,7 @@ var require_mediaType = __commonJS({
         type,
         subtype,
         params,
-        q: q2,
+        q: q3,
         i: i2
       };
     }
@@ -34964,7 +34964,7 @@ function Et(e2) {
 function kt(e2, t2, r2, o2, n2, a2) {
   const i2 = e2.getReader(), l2 = t2.getWriter();
   Vt(e2) && (e2._disturbed = true);
-  let s2, _2, g2, w2 = false, S2 = false, v2 = "readable", R2 = "writable", T2 = false, q2 = false;
+  let s2, _2, g2, w2 = false, S2 = false, v2 = "readable", R2 = "writable", T2 = false, q3 = false;
   const C2 = u((e3) => {
     g2 = e3;
   });
@@ -34995,7 +34995,7 @@ function kt(e2, t2, r2, o2, n2, a2) {
     if (void 0 !== a2 && (k2 = () => {
       const e3 = void 0 !== a2.reason ? a2.reason : new Wt("Aborted", "AbortError"), t3 = [];
       o2 || t3.push(() => "writable" === R2 ? l2.abort(e3) : c2(void 0)), n2 || t3.push(() => "readable" === v2 ? i2.cancel(e3) : c2(void 0)), z2(() => Promise.all(t3.map((e4) => e4())), true, e3);
-    }, a2.aborted ? k2() : a2.addEventListener("abort", k2)), Vt(e2) && (v2 = e2._state, s2 = e2._storedError), Ge(t2) && (R2 = t2._state, _2 = t2._storedError, T2 = rt(t2)), Vt(e2) && Ge(t2) && (q2 = true, g2()), "errored" === v2) A2(s2);
+    }, a2.aborted ? k2() : a2.addEventListener("abort", k2)), Vt(e2) && (v2 = e2._state, s2 = e2._storedError), Ge(t2) && (R2 = t2._state, _2 = t2._storedError, T2 = rt(t2)), Vt(e2) && Ge(t2) && (q3 = true, g2()), "errored" === v2) A2(s2);
     else if ("erroring" === R2 || "errored" === R2) j2(_2);
     else if ("closed" === v2) B2();
     else if (T2 || "closed" === R2) {
@@ -35014,7 +35014,7 @@ function kt(e2, t2, r2, o2, n2, a2) {
       function n3() {
         return e3 ? b(e3(), () => F2(t3, r3), (e4) => F2(true, e4)) : F2(t3, r3), null;
       }
-      w2 || (w2 = true, q2 ? o3() : h(C2, o3));
+      w2 || (w2 = true, q3 ? o3() : h(C2, o3));
     }
     function L2(e3, t3) {
       z2(void 0, e3, t3);
@@ -35024,8 +35024,8 @@ function kt(e2, t2, r2, o2, n2, a2) {
     }
     w2 || (b(i2.closed, B2, A2), b(l2.closed, function() {
       return S2 || (R2 = "closed"), null;
-    }, j2)), q2 ? O2() : y(() => {
-      q2 = true, g2(), O2();
+    }, j2)), q3 ? O2() : y(() => {
+      q3 = true, g2(), O2();
     });
   });
 }
@@ -35110,12 +35110,12 @@ function Ot(e2, t2) {
       }
       return m3;
     }
-    const q2 = new ReadableStream3({ type: "bytes", start(e4) {
+    const q3 = new ReadableStream3({ type: "bytes", start(e4) {
       o2 = e4;
     }, pull: S2, cancel: R2 }), C2 = new ReadableStream3({ type: "bytes", start(e4) {
       n2 = e4;
     }, pull: v2, cancel: T2 });
-    return y2(i2), [q2, C2];
+    return y2(i2), [q3, C2];
   }(e2) : function(e3, t3) {
     const r2 = e3.getReader();
     let o2, n2, a2, i2, l2, s2 = false, d2 = false, f3 = false, h2 = false;
@@ -35383,7 +35383,7 @@ function qr(e2) {
 function Cr(e2) {
   "erroring" === e2._writableState && qr(e2);
 }
-var e, o, a, i, l, s, y, S, v, R, T, q, C, z, L, ReadableStreamDefaultReader, te, re, ae, ReadableStreamBYOBRequest, ReadableByteStreamController, ReadableStreamBYOBReader, Ue, WritableStream, WritableStreamDefaultWriter, lt2, WritableStreamDefaultController, Pt, Wt, ReadableStreamDefaultController, ReadableStream3, er, ByteLengthQueuingStrategy, or2, CountQueuingStrategy, TransformStream, TransformStreamDefaultController;
+var e, o, a, i, l, s, y, S, v, R, T, q2, C, z, L, ReadableStreamDefaultReader, te, re, ae, ReadableStreamBYOBRequest, ReadableByteStreamController, ReadableStreamBYOBReader, Ue, WritableStream, WritableStreamDefaultWriter, lt2, WritableStreamDefaultController, Pt, Wt, ReadableStreamDefaultController, ReadableStream3, er, ByteLengthQueuingStrategy, or2, CountQueuingStrategy, TransformStream, TransformStreamDefaultController;
 var init_ponyfill = __esm({
   "node_modules/web-streams-polyfill/dist/ponyfill.mjs"() {
     e = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? Symbol : (e2) => `Symbol(${e2})`;
@@ -35432,7 +35432,7 @@ var init_ponyfill = __esm({
     v = e("[[AbortSteps]]");
     R = e("[[ErrorSteps]]");
     T = e("[[CancelSteps]]");
-    q = e("[[PullSteps]]");
+    q2 = e("[[PullSteps]]");
     C = e("[[ReleaseSteps]]");
     z = Number.isFinite || function(e2) {
       return "number" == typeof e2 && isFinite(e2);
@@ -35460,7 +35460,7 @@ var init_ponyfill = __esm({
         });
         return function(e3, t3) {
           const r3 = e3._ownerReadableStream;
-          r3._disturbed = true, "closed" === r3._state ? t3._closeSteps() : "errored" === r3._state ? t3._errorSteps(r3._storedError) : r3._readableStreamController[q](t3);
+          r3._disturbed = true, "closed" === r3._state ? t3._closeSteps() : "errored" === r3._state ? t3._errorSteps(r3._storedError) : r3._readableStreamController[q2](t3);
         }(this, { _chunkSteps: (t3) => e2({ value: t3, done: false }), _closeSteps: () => e2({ value: void 0, done: true }), _errorSteps: (e3) => t2(e3) }), r2;
       }
       releaseLock() {
@@ -35637,7 +35637,7 @@ var init_ponyfill = __esm({
         const t2 = this._cancelAlgorithm(e2);
         return Ee(this), t2;
       }
-      [q](e2) {
+      [q2](e2) {
         const t2 = this._controlledReadableByteStream;
         if (this._queueTotalSize > 0) return void We(this, e2);
         const r2 = this._autoAllocateChunkSize;
@@ -35947,7 +35947,7 @@ var init_ponyfill = __esm({
         const t2 = this._cancelAlgorithm(e2);
         return jt(this), t2;
       }
-      [q](e2) {
+      [q2](e2) {
         const t2 = this._controlledReadableStream;
         if (this._queue.length > 0) {
           const r2 = se(this);
@@ -245959,8 +245959,8 @@ function archiveOps(db2) {
     });
     return ready;
   };
-  const specs = async (q2) => {
-    const have = new Set(rowsOf(await q2.execute(sql`SELECT "table_name" FROM information_schema.tables WHERE "table_schema" = current_schema()`)).map((x2) => String(x2.table_name)));
+  const specs = async (q3) => {
+    const have = new Set(rowsOf(await q3.execute(sql`SELECT "table_name" FROM information_schema.tables WHERE "table_schema" = current_schema()`)).map((x2) => String(x2.table_name)));
     return ARCHIVE_SPECS.filter((s2) => have.has(s2.table));
   };
   async function list(userId) {
@@ -245978,7 +245978,7 @@ function archiveOps(db2) {
         counts[s2.table] = Number(rowsOf(r2)[0]?.n ?? 0);
       }
       if (!Object.values(counts).some((n2) => n2 > 0)) return null;
-      const one = async (q2) => rowsOf(await tx.execute(q2))[0] ?? {};
+      const one = async (q3) => rowsOf(await tx.execute(q3))[0] ?? {};
       const range = await one(sql`SELECT min(d)::text AS first, max(d)::text AS last FROM (
         SELECT "date" AS d FROM "workouts" WHERE "user_id" = ${userId}
         UNION ALL SELECT "date" FROM "food_log" WHERE "user_id" = ${userId}
@@ -246295,7 +246295,7 @@ function challengeOps(db2) {
     });
     return ready;
   };
-  const one = async (q2, tx = db2) => rowsOf2(await tx.execute(q2))[0];
+  const one = async (q3, tx = db2) => rowsOf2(await tx.execute(q3))[0];
   async function getChallenge(id, tx = db2) {
     const r2 = await one(sql`SELECT "id", "code", "name", "description", "format", "start_date"::text AS start_date,
       "end_date"::text AS end_date, "owner_id", "metrics" FROM "challenges" WHERE "id" = ${id}`, tx);
@@ -246374,23 +246374,23 @@ function challengeOps(db2) {
     };
     const ids = idList(userIds);
     const notWarmup = sql`NOT coalesce(s."is_warmup", false)`;
-    let q2 = null;
+    let q3 = null;
     switch (m3.kind) {
       case "workouts":
-        q2 = sql`SELECT w."user_id" AS u, w."date"::text AS d, count(*)::float AS v FROM "workouts" w
+        q3 = sql`SELECT w."user_id" AS u, w."date"::text AS d, count(*)::float AS v FROM "workouts" w
           WHERE w."user_id" IN (${ids}) AND w."date" BETWEEN ${start} AND ${end}
             AND EXISTS (SELECT 1 FROM "workout_sets" s WHERE s."workout_id" = w."id" AND ${notWarmup} AND s."reps" > 0)
           GROUP BY 1, 2`;
         break;
       case "reps":
-        q2 = sql`SELECT w."user_id" AS u, w."date"::text AS d, sum(s."reps")::float AS v
+        q3 = sql`SELECT w."user_id" AS u, w."date"::text AS d, sum(s."reps")::float AS v
           FROM "workout_sets" s JOIN "workouts" w ON w."id" = s."workout_id"
           WHERE w."user_id" IN (${ids}) AND w."date" BETWEEN ${start} AND ${end}
             AND s."exercise_id" = ${m3.exerciseId ?? 0} AND ${notWarmup} AND s."reps" > 0
           GROUP BY 1, 2`;
         break;
       case "volume":
-        q2 = sql`SELECT w."user_id" AS u, w."date"::text AS d, (sum(s."reps" * s."weight_grams") / ${GRAMS_PER_LB})::float AS v
+        q3 = sql`SELECT w."user_id" AS u, w."date"::text AS d, (sum(s."reps" * s."weight_grams") / ${GRAMS_PER_LB})::float AS v
           FROM "workout_sets" s JOIN "workouts" w ON w."id" = s."workout_id"
           WHERE w."user_id" IN (${ids}) AND w."date" BETWEEN ${start} AND ${end}
             AND ${notWarmup} AND s."reps" > 0 AND s."weight_grams" > 0
@@ -246398,7 +246398,7 @@ function challengeOps(db2) {
         break;
       case "steps":
         if (!await tableExists("daily_activity")) return out;
-        q2 = sql`SELECT "user_id" AS u, "date"::text AS d, sum("steps")::float AS v FROM "daily_activity"
+        q3 = sql`SELECT "user_id" AS u, "date"::text AS d, sum("steps")::float AS v FROM "daily_activity"
           WHERE "user_id" IN (${ids}) AND "date" BETWEEN ${start} AND ${end} AND "date" > '2000-01-01' AND "steps" > 0
           GROUP BY 1, 2`;
         break;
@@ -246410,12 +246410,12 @@ function challengeOps(db2) {
         const logged = hasLogged ? sql`SELECT "user_id" AS u, "date" AS d, 0::float AS dev, "meters"::float AS log FROM "distance_entries"
           WHERE "user_id" IN (${ids}) AND "date" BETWEEN ${start} AND ${end}` : null;
         const union2 = device && logged ? sql`${device} UNION ALL ${logged}` : device ?? logged;
-        q2 = sql`SELECT u, d::text AS d, greatest(sum(dev), sum(log))::float AS v FROM (${union2}) x GROUP BY u, d HAVING greatest(sum(dev), sum(log)) > 0`;
+        q3 = sql`SELECT u, d::text AS d, greatest(sum(dev), sum(log))::float AS v FROM (${union2}) x GROUP BY u, d HAVING greatest(sum(dev), sum(log)) > 0`;
         break;
       }
     }
-    if (!q2) return out;
-    for (const r2 of rowsOf2(await db2.execute(q2))) add(Number(r2.u), String(r2.d), Number(r2.v) || 0);
+    if (!q3) return out;
+    for (const r2 of rowsOf2(await db2.execute(q3))) add(Number(r2.u), String(r2.d), Number(r2.v) || 0);
     return out;
   }
   const tablesSeen = /* @__PURE__ */ new Map();
@@ -246689,7 +246689,7 @@ function postOps(db2, toAuthor) {
     });
     return ready;
   };
-  const one = async (q2, tx = db2) => rowsOf3(await tx.execute(q2))[0];
+  const one = async (q3, tx = db2) => rowsOf3(await tx.execute(q3))[0];
   const visibleAuthors = (viewerId) => sql`(SELECT ${viewerId}::int UNION SELECT "friend_id" FROM "friendships" WHERE "user_id" = ${viewerId} AND "status" = 'accepted')`;
   const blockedWith = (viewerId, col) => sql`EXISTS (SELECT 1 FROM "user_blocks" b
     WHERE (b."blocker_id" = ${viewerId} AND b."blocked_id" = ${col}) OR (b."blocker_id" = ${col} AND b."blocked_id" = ${viewerId}))`;
@@ -247053,7 +247053,7 @@ function inboxOps(db2, toAuthor, ready) {
     });
     return made;
   };
-  const one = async (q2) => rowsOf4(await db2.execute(q2))[0];
+  const one = async (q3) => rowsOf4(await db2.execute(q3))[0];
   const blocked = (a2, b2) => sql`EXISTS (SELECT 1 FROM "user_blocks" x
     WHERE (x."blocker_id" = ${a2} AND x."blocked_id" = ${b2}) OR (x."blocker_id" = ${b2} AND x."blocked_id" = ${a2}))`;
   async function notify(userId, actorId, kind2, n2 = {}) {
@@ -247156,7 +247156,7 @@ function streakAsOf(workoutDates, monday) {
 var rowsOf5 = (r2) => r2?.rows ?? [];
 var G_PER_LB = 453.592;
 function recapOps(db2) {
-  const rows = async (q2) => rowsOf5(await db2.execute(q2));
+  const rows = async (q3) => rowsOf5(await db2.execute(q3));
   const tableExists = async (name) => !!rowsOf5(await db2.execute(sql`SELECT to_regclass(${name}) IS NOT NULL AS ok`))[0]?.ok;
   async function training(userId, start, end) {
     const r2 = (await rows(sql`SELECT count(DISTINCT w."id")::int AS workouts,
@@ -247443,7 +247443,7 @@ function mealOps(db2, toAuthor, ready = async () => {
     });
     return made;
   };
-  const one = async (q2) => rowsOf6(await db2.execute(q2))[0];
+  const one = async (q3) => rowsOf6(await db2.execute(q3))[0];
   const blockedWith = (viewerId, col) => sql`EXISTS (SELECT 1 FROM "user_blocks" b
     WHERE (b."blocker_id" = ${viewerId} AND b."blocked_id" = ${col}) OR (b."blocker_id" = ${col} AND b."blocked_id" = ${viewerId}))`;
   const openTo = (viewerId) => sql`(r."shared" AND r."deleted_at" IS NULL AND r."hidden_at" IS NULL
@@ -247645,8 +247645,8 @@ function mealOps(db2, toAuthor, ready = async () => {
     if (o2.scope === "mine") conds.push(sql`r."user_id" = ${viewerId} AND r."deleted_at" IS NULL`);
     else if (o2.scope === "saved") conds.push(sql`EXISTS (SELECT 1 FROM "recipe_saves" s WHERE s."recipe_id" = r."id" AND s."user_id" = ${viewerId}) AND (r."user_id" = ${viewerId} OR ${openTo(viewerId)})`);
     else conds.push(openTo(viewerId));
-    const q2 = o2.q?.trim().slice(0, 60);
-    if (q2) conds.push(sql`(r."title" ILIKE ${"%" + q2.replace(/[%_\\]/g, (m3) => "\\" + m3) + "%"} OR r."tags" @> ${JSON.stringify([q2.toLowerCase()])}::jsonb)`);
+    const q3 = o2.q?.trim().slice(0, 60);
+    if (q3) conds.push(sql`(r."title" ILIKE ${"%" + q3.replace(/[%_\\]/g, (m3) => "\\" + m3) + "%"} OR r."tags" @> ${JSON.stringify([q3.toLowerCase()])}::jsonb)`);
     if (o2.tag === "quick") conds.push(sql`r."minutes" <= 20`);
     else if (o2.tag === "high protein") conds.push(sql`r."protein_g" >= 30`);
     else if (o2.tag) conds.push(sql`r."tags" @> ${JSON.stringify([o2.tag.toLowerCase().slice(0, 24)])}::jsonb`);
@@ -247863,6 +247863,53 @@ function mealOps(db2, toAuthor, ready = async () => {
   };
 }
 
+// server/services/account.ts
+var rowsOf7 = (r2) => r2?.rows ?? [];
+var q = (name) => sql.identifier(name);
+async function deleteAccount(db2, userId) {
+  if (!Number.isInteger(userId) || userId <= 0) throw new Error("Bad user id");
+  return db2.transaction(async (tx) => {
+    const fks = rowsOf7(await tx.execute(sql`
+      SELECT cc.relname AS child, ca.attname AS "childCol", pc.relname AS parent, pa.attname AS "parentCol"
+      FROM pg_constraint c
+      JOIN pg_class cc ON cc.oid = c.conrelid
+      JOIN pg_class pc ON pc.oid = c.confrelid
+      JOIN pg_attribute ca ON ca.attrelid = c.conrelid AND ca.attnum = c.conkey[1]
+      JOIN pg_attribute pa ON pa.attrelid = c.confrelid AND pa.attnum = c.confkey[1]
+      WHERE c.contype = 'f' AND array_length(c.conkey, 1) = 1 AND c.connamespace = 'public'::regnamespace`));
+    const touched = /* @__PURE__ */ new Set();
+    async function remove(table, where, path) {
+      for (const fk of fks) {
+        if (fk.parent !== table || path.includes(fk.child)) continue;
+        if (fk.child === table) continue;
+        await remove(fk.child, sql`${q(fk.childCol)} IN (SELECT ${q(fk.parentCol)} FROM ${q(table)} WHERE ${where})`, [...path, table]);
+      }
+      const selfRef = fks.find((f3) => f3.child === table && f3.parent === table);
+      if (selfRef) {
+        const pk = selfRef.parentCol;
+        await tx.execute(sql`WITH RECURSIVE gone AS (
+            SELECT ${q(pk)} AS k FROM ${q(table)} WHERE ${where}
+            UNION SELECT t.${q(pk)} FROM ${q(table)} t JOIN gone g ON t.${q(selfRef.childCol)} = g.k)
+          DELETE FROM ${q(table)} WHERE ${q(pk)} IN (SELECT k FROM gone)`);
+      } else {
+        await tx.execute(sql`DELETE FROM ${q(table)} WHERE ${where}`);
+      }
+      touched.add(table);
+    }
+    const loose = rowsOf7(await tx.execute(sql`
+      SELECT c.table_name AS t FROM information_schema.columns c
+      JOIN information_schema.tables x ON x.table_schema = c.table_schema AND x.table_name = c.table_name AND x.table_type = 'BASE TABLE'
+      WHERE c.table_schema = 'public' AND c.column_name = 'user_id'`)).map((r2) => r2.t);
+    const governed = new Set(fks.filter((f3) => f3.parent === "users").map((f3) => f3.child));
+    for (const t2 of loose) {
+      if (governed.has(t2) || t2 === "users") continue;
+      await remove(t2, sql`${q("user_id")} = ${userId}`, []);
+    }
+    await remove("users", sql`${q("id")} = ${userId}`, []);
+    return { tables: touched.size };
+  });
+}
+
 // shared/streak.ts
 var DEFAULT_WEEKLY_TARGET = 3;
 var MAX_ROUTINE_TARGET = 5;
@@ -248008,6 +248055,8 @@ var storage = {
   // ── Feed posts (see server/services/posts.ts); routes supply how authors are shown ──
   postsWith: (toAuthor) => postOps(db, toAuthor),
   recap: recapOps(db),
+  /** Removes the account and everything that belongs to it. */
+  deleteAccount: (userId) => deleteAccount(db, userId),
   mealsWith: (toAuthor, ready) => mealOps(db, toAuthor, ready),
   inboxWith: (toAuthor, ready) => inboxOps(db, toAuthor, ready),
   // ── Users ──────────────────────────────────────────────────────────────────
@@ -248122,8 +248171,8 @@ var storage = {
     return item;
   },
   async searchFoodItems(query, foodQuery) {
-    const q2 = foodQuery || query;
-    return db.select().from(foodItems).where(or(ilike(foodItems.name, `%${q2}%`), ilike(foodItems.brand, `%${q2}%`))).limit(30);
+    const q3 = foodQuery || query;
+    return db.select().from(foodItems).where(or(ilike(foodItems.name, `%${q3}%`), ilike(foodItems.brand, `%${q3}%`))).limit(30);
   },
   async createFoodItem(data) {
     const [item] = await db.insert(foodItems).values(data).returning();
@@ -248479,8 +248528,8 @@ var storage = {
   },
   // ── Exercises ──────────────────────────────────────────────────────────────
   async getExercises(userId, muscle, search) {
-    let q2 = db.select().from(exercises).where(or(isNull(exercises.userId), eq(exercises.userId, userId)));
-    const results = await q2.orderBy(exercises.name);
+    let q3 = db.select().from(exercises).where(or(isNull(exercises.userId), eq(exercises.userId, userId)));
+    const results = await q3.orderBy(exercises.name);
     return results.filter((e2) => {
       if (muscle && e2.primaryMuscle.toLowerCase() !== muscle.toLowerCase()) return false;
       if (search && !e2.name.toLowerCase().includes(search.toLowerCase())) return false;
@@ -249043,14 +249092,14 @@ var storage = {
   /** Search users by name or email, excluding self, returning friendship status.
    *  When query is empty, returns all platform users (browse mode). */
   async searchUsers(currentUserId, query) {
-    const q2 = query.trim();
+    const q3 = query.trim();
     const results = await db.select().from(users).where(
-      q2 ? and(
+      q3 ? and(
         ne(users.id, currentUserId),
         or(
-          sql`lower(${users.name}) like ${`%${q2.toLowerCase()}%`}`,
-          sql`lower(${users.email}) like ${`%${q2.toLowerCase()}%`}`,
-          sql`${users.username} like ${`%${q2.toLowerCase().replace(/^@/, "")}%`}`
+          sql`lower(${users.name}) like ${`%${q3.toLowerCase()}%`}`,
+          sql`lower(${users.email}) like ${`%${q3.toLowerCase()}%`}`,
+          sql`${users.username} like ${`%${q3.toLowerCase().replace(/^@/, "")}%`}`
         )
       ) : ne(users.id, currentUserId)
     ).orderBy(users.name).limit(50);
@@ -252962,10 +253011,10 @@ async function searchBrandOFF(brandQuery, limit = 25) {
 function getUsdaKey() {
   return process.env.USDA_API_KEY?.trim() || "DEMO_KEY";
 }
-function apostropheVariant(q2) {
-  if (q2.includes("'") || q2.includes("\u2019")) return null;
-  const variant = q2.replace(/([a-zA-Z]+)s\b/g, "$1's");
-  return variant !== q2 ? variant : null;
+function apostropheVariant(q3) {
+  if (q3.includes("'") || q3.includes("\u2019")) return null;
+  const variant = q3.replace(/([a-zA-Z]+)s\b/g, "$1's");
+  return variant !== q3 ? variant : null;
 }
 async function fetchUSDA(query, limit, brandedOnly = false) {
   try {
@@ -260163,14 +260212,14 @@ var INGREDIENT_SCHEMA = {
 };
 var usdaCache = /* @__PURE__ */ new Map();
 async function usdaPer100g(query) {
-  const q2 = query.trim().toLowerCase();
-  if (!q2) return null;
-  if (usdaCache.has(q2)) return usdaCache.get(q2);
+  const q3 = query.trim().toLowerCase();
+  if (!q3) return null;
+  if (usdaCache.has(q3)) return usdaCache.get(q3);
   const key = process.env.USDA_API_KEY?.trim() || "DEMO_KEY";
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 6e3);
   try {
-    const url = `https://api.nal.usda.gov/fdc/v1/foods/search?query=${encodeURIComponent(q2)}&pageSize=3&dataType=Foundation,SR%20Legacy&api_key=${key}`;
+    const url = `https://api.nal.usda.gov/fdc/v1/foods/search?query=${encodeURIComponent(q3)}&pageSize=3&dataType=Foundation,SR%20Legacy&api_key=${key}`;
     const res = await fetch(url, { signal: ctrl.signal, headers: { Accept: "application/json" } });
     if (!res.ok) return null;
     const data = await res.json();
@@ -260184,7 +260233,7 @@ async function usdaPer100g(query) {
       break;
     }
     if (usdaCache.size > 5e3) usdaCache.clear();
-    usdaCache.set(q2, out);
+    usdaCache.set(q3, out);
     return out;
   } catch {
     return null;
@@ -260448,6 +260497,43 @@ function clean(raw, today3) {
     if (out.length >= MAX_ITEMS) break;
   }
   return out;
+}
+
+// server/services/login-guard.ts
+function loginGuard(opts = {}) {
+  const max = opts.max ?? 5;
+  const windowMs = opts.windowMs ?? 15 * 6e4;
+  const now = opts.now ?? Date.now;
+  const seen = /* @__PURE__ */ new Map();
+  const stale = (e2, t2) => e2.until > 0 ? e2.until <= t2 : t2 - e2.since > windowMs;
+  const norm3 = (k2) => String(k2 ?? "").trim().toLowerCase().slice(0, 200);
+  return {
+    wait(key) {
+      const e2 = seen.get(norm3(key));
+      if (!e2 || e2.until <= now()) return 0;
+      return Math.ceil((e2.until - now()) / 1e3);
+    },
+    fail(key) {
+      const k2 = norm3(key);
+      const t2 = now();
+      if (seen.size > 1e4) {
+        for (const [id, x2] of seen) if (stale(x2, t2)) seen.delete(id);
+      }
+      let e2 = seen.get(k2);
+      if (e2 && e2.until > t2) return;
+      if (!e2 || stale(e2, t2)) e2 = { n: 0, since: t2, until: 0 };
+      e2.n += 1;
+      if (e2.n >= max) e2.until = t2 + windowMs;
+      seen.set(k2, e2);
+    },
+    ok(key) {
+      seen.delete(norm3(key));
+    }
+  };
+}
+function waitMessage(seconds) {
+  const m3 = Math.max(1, Math.ceil(seconds / 60));
+  return `Too many sign-in attempts. Try again in ${m3} ${m3 === 1 ? "minute" : "minutes"}.`;
 }
 
 // shared/notifications.ts
@@ -260754,15 +260840,47 @@ function registerRoutes(app2) {
       res.status(400).json({ message: err.message });
     }
   });
+  const signIns = loginGuard();
   app2.post("/api/auth/login", (req, res, next) => {
+    const who = String(req.body?.email ?? "");
+    const wait = signIns.wait(who);
+    if (wait) return res.status(429).json({ message: waitMessage(wait) });
     import_passport.default.authenticate("local", (err, user, info) => {
       if (err) return next(err);
-      if (!user) return res.status(401).json({ message: info?.message || "Invalid credentials" });
+      if (!user) {
+        if (info?.message === "Invalid email or password") signIns.fail(who);
+        return res.status(401).json({ message: info?.message || "Invalid credentials" });
+      }
+      signIns.ok(who);
       req.login(user, (err2) => {
         if (err2) return next(err2);
         res.json(publicMe(user));
       });
     })(req, res, next);
+  });
+  app2.post("/api/account/delete", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = req.user.id;
+    const key = `delete:${id}`;
+    const wait = signIns.wait(key);
+    if (wait) return res.status(429).json({ message: waitMessage(wait) });
+    try {
+      const password = typeof req.body?.password === "string" ? req.body.password : "";
+      const user = await storage.getUserById(id);
+      if (!user) return res.status(404).json({ message: "Account not found." });
+      if (!password || !await verifyPassword(password, user.passwordHash)) {
+        signIns.fail(key);
+        return res.status(401).json({ message: "That password isn't right." });
+      }
+      await storage.deleteAccount(id);
+      signIns.ok(key);
+      const done = () => res.json({ ok: true });
+      if (req.isAuthenticated()) req.logout(() => req.session ? req.session.destroy(() => done()) : done());
+      else done();
+    } catch (err) {
+      console.error("Account deletion failed:", err);
+      res.status(500).json({ message: "Couldn't delete your account. Nothing was changed. Please try again, or contact us." });
+    }
   });
   app2.post("/api/auth/logout", (req, res) => {
     req.logout(() => res.sendStatus(200));
@@ -260790,10 +260908,19 @@ function registerRoutes(app2) {
   app2.post("/api/auth/login-mobile", async (req, res) => {
     try {
       const { email, password } = external_exports.object({ email: external_exports.string().email(), password: external_exports.string() }).parse(req.body);
+      const wait = signIns.wait(email);
+      if (wait) return res.status(429).json({ message: waitMessage(wait) });
       const user = await storage.getUserByEmail(email);
-      if (!user) return res.status(401).json({ message: "Invalid credentials" });
+      if (!user) {
+        signIns.fail(email);
+        return res.status(401).json({ message: "Invalid credentials" });
+      }
       const ok = await verifyPassword(password, user.passwordHash);
-      if (!ok) return res.status(401).json({ message: "Invalid credentials" });
+      if (!ok) {
+        signIns.fail(email);
+        return res.status(401).json({ message: "Invalid credentials" });
+      }
+      signIns.ok(email);
       const token = import_jsonwebtoken.default.sign({ userId: user.id }, JWT_SECRET, { expiresIn: "90d" });
       res.json({ token, user: publicMe(user) });
     } catch (err) {
@@ -261163,10 +261290,10 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
   });
   app2.get("/api/food/search", async (req, res) => {
     if (!requireAuth(req, res)) return;
-    const q2 = req.query.q;
+    const q3 = req.query.q;
     const typeFilter = req.query.type || "all";
-    if (!q2 || q2.length < 2) return res.json([]);
-    const ql = q2.toLowerCase();
+    if (!q3 || q3.length < 2) return res.json([]);
+    const ql = q3.toLowerCase();
     const userFoodIds = await storage.getUserFoodItemIds(req.user.id);
     function normName(s2) {
       return (s2 || "").toLowerCase().replace(/[^a-z0-9\s]/g, "").replace(/\s+/g, " ").trim();
@@ -261255,16 +261382,16 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       [/firehouse/i, "firehouse-subs"],
       [/\bchilis\b/i, "chilis"]
     ];
-    const matchedBrand = RESTAURANT_BRANDS.find(([rx]) => rx.test(q2));
+    const matchedBrand = RESTAURANT_BRANDS.find(([rx]) => rx.test(q3));
     const isRestaurant = typeFilter === "restaurant" || !!matchedBrand;
-    const brandSlug = matchedBrand?.[1] ?? q2;
+    const brandSlug = matchedBrand?.[1] ?? q3;
     const matchedBrandNorm = matchedBrand ? normName(matchedBrand[1]) : null;
-    const foodOnlyQuery = matchedBrand ? q2.replace(matchedBrand[0], "").replace(/\s+/g, " ").trim() || q2 : q2;
-    const queryWords = wordSet3(q2);
+    const foodOnlyQuery = matchedBrand ? q3.replace(matchedBrand[0], "").replace(/\s+/g, " ").trim() || q3 : q3;
+    const queryWords = wordSet3(q3);
     function relevanceScore(item) {
       const brandNorm = normName(item.brand || item.brandOwner || "");
       const nameNorm = normName(item.name || "");
-      const qNorm = normName(q2);
+      const qNorm = normName(q3);
       const qWords = wordSet3(qNorm);
       const itemWords = /* @__PURE__ */ new Set([...wordSet3(brandNorm), ...wordSet3(nameNorm)]);
       const sim = nameSimilarity(brandNorm + " " + nameNorm, qNorm);
@@ -261295,23 +261422,23 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       for (const w2 of filterWords) if (nameWords.has(w2)) matches++;
       return matches / filterWords.size >= 0.5;
     }
-    const local = await storage.searchFoodItems(q2, isRestaurant ? foodOnlyQuery : void 0);
+    const local = await storage.searchFoodItems(q3, isRestaurant ? foodOnlyQuery : void 0);
     if (!isRestaurant && local.length >= 10) {
       const scored = local.filter(isRelevant).sort((a2, b2) => relevanceScore(a2) - relevanceScore(b2));
       return res.json(scored.slice(0, 30));
     }
-    const apiQuery = isRestaurant ? foodOnlyQuery : q2;
+    const apiQuery = isRestaurant ? foodOnlyQuery : q3;
     const [usda, fs2, cn, off, offBrand] = await Promise.all([
       searchUSDA(apiQuery, isRestaurant ? 40 : 25, isRestaurant),
-      searchFatSecret(q2, 20),
+      searchFatSecret(q3, 20),
       // FatSecret handles brand names well — keep full query
       searchCalorieNinjas(apiQuery, 15),
       // OFF Meilisearch: always run with full query to fill any gaps in USDA/FatSecret;
       // for restaurants also add a food-only search to catch items not indexed under the brand
-      searchOFF(q2, isRestaurant ? 30 : 25),
+      searchOFF(q3, isRestaurant ? 30 : 25),
       isRestaurant ? searchBrandOFF(brandSlug, 30) : Promise.resolve([])
     ]);
-    console.log(`[food/search] q="${q2}" isRestaurant=${isRestaurant} brandSlug="${brandSlug}" | usda=${usda.length} fs=${fs2.length} cn=${cn.length} off=${off.length} offBrand=${offBrand.length} local=${local.length}`);
+    console.log(`[food/search] q="${q3}" isRestaurant=${isRestaurant} brandSlug="${brandSlug}" | usda=${usda.length} fs=${fs2.length} cn=${cn.length} off=${off.length} offBrand=${offBrand.length} local=${local.length}`);
     const allExternal = [...usda, ...cn, ...off, ...offBrand, ...fs2];
     const fused = fuseItems([...local, ...allExternal]);
     const relevant = fused.filter(isRelevant).sort((a2, b2) => relevanceScore(a2) - relevanceScore(b2));
@@ -261319,9 +261446,9 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
   });
   app2.get("/api/food/autocomplete", async (req, res) => {
     if (!requireAuth(req, res)) return;
-    const q2 = String(req.query.q ?? "").trim();
-    if (q2.length < 2) return res.json([]);
-    const suggestions = await autocompleteFatSecret(q2, 8);
+    const q3 = String(req.query.q ?? "").trim();
+    if (q3.length < 2) return res.json([]);
+    const suggestions = await autocompleteFatSecret(q3, 8);
     res.json(suggestions);
   });
   app2.get("/api/food/barcode/:code", async (req, res) => {
@@ -264036,8 +264163,8 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
   app2.get("/api/users/search", async (req, res) => {
     if (!requireAuth(req, res)) return;
     const userId = req.user.id;
-    const q2 = String(req.query.q ?? "").trim();
-    const [found, blocked] = await Promise.all([storage.searchUsers(userId, q2), posts.blockedEither(userId)]);
+    const q3 = String(req.query.q ?? "").trim();
+    const [found, blocked] = await Promise.all([storage.searchUsers(userId, q3), posts.blockedEither(userId)]);
     const results = found.filter((u2) => !blocked.has(u2.id));
     res.json(results.map((u2) => ({
       id: u2.id,

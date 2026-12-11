@@ -34,6 +34,7 @@ import { MealError } from "./services/meals.js";
 import { generateRecipes, analyzeIngredients, RecipeAiError } from "./services/recipe-ai.js";
 import { importFromImages } from "./services/recipe-import.js";
 import { scanPantry } from "./services/pantry-scan.js";
+import { loginGuard, waitMessage } from "./services/login-guard.js";
 import { SLOTS, weekStart as mealWeekStart, type Slot } from "../shared/meals.js";
 import { isAudience, REPORT_REASONS, REPORT_HIDE_AT, reasonLabel } from "../shared/posts.js";
 import { mentionsIn, NUDGE_EVERY_HOURS, MAX_NUDGE_TEXT, type NoticeKind } from "../shared/notifications.js";
@@ -189,15 +190,52 @@ export function registerRoutes(app: Express) {
     }
   });
 
+  // After 5 wrong passwords for an email address, sign-in is refused for 15 minutes
+  const signIns = loginGuard();
+
   app.post("/api/auth/login", (req, res, next) => {
+    const who = String(req.body?.email ?? "");
+    const wait = signIns.wait(who);
+    if (wait) return res.status(429).json({ message: waitMessage(wait) });
     passport.authenticate("local", (err: any, user: any, info: any) => {
       if (err) return next(err);
-      if (!user) return res.status(401).json({ message: info?.message || "Invalid credentials" });
+      if (!user) {
+        if (info?.message === "Invalid email or password") signIns.fail(who);
+        return res.status(401).json({ message: info?.message || "Invalid credentials" });
+      }
+      signIns.ok(who);
       req.login(user, (err) => {
         if (err) return next(err);
         res.json(publicMe(user));
       });
     })(req, res, next);
+  });
+
+  /** POST /api/account/delete { password } — permanently deletes the account and all its data */
+  app.post("/api/account/delete", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = (req.user as any).id as number;
+    const key = `delete:${id}`;
+    const wait = signIns.wait(key);
+    if (wait) return res.status(429).json({ message: waitMessage(wait) });
+    try {
+      const password = typeof req.body?.password === "string" ? req.body.password : "";
+      const user = await storage.getUserById(id);
+      if (!user) return res.status(404).json({ message: "Account not found." });
+      if (!password || !(await verifyPassword(password, user.passwordHash))) {
+        signIns.fail(key);
+        return res.status(401).json({ message: "That password isn't right." });
+      }
+      await storage.deleteAccount(id);
+      signIns.ok(key);
+      // End any web session; mobile tokens stop working because the account is gone
+      const done = () => res.json({ ok: true });
+      if (req.isAuthenticated()) req.logout(() => (req.session ? req.session.destroy(() => done()) : done()));
+      else done();
+    } catch (err) {
+      console.error("Account deletion failed:", err);
+      res.status(500).json({ message: "Couldn't delete your account. Nothing was changed. Please try again, or contact us." });
+    }
   });
 
   app.post("/api/auth/logout", (req, res) => {
@@ -230,10 +268,13 @@ export function registerRoutes(app: Express) {
   app.post("/api/auth/login-mobile", async (req, res) => {
     try {
       const { email, password } = z.object({ email: z.string().email(), password: z.string() }).parse(req.body);
+      const wait = signIns.wait(email);
+      if (wait) return res.status(429).json({ message: waitMessage(wait) });
       const user = await storage.getUserByEmail(email);
-      if (!user) return res.status(401).json({ message: "Invalid credentials" });
+      if (!user) { signIns.fail(email); return res.status(401).json({ message: "Invalid credentials" }); }
       const ok = await verifyPassword(password, user.passwordHash);
-      if (!ok) return res.status(401).json({ message: "Invalid credentials" });
+      if (!ok) { signIns.fail(email); return res.status(401).json({ message: "Invalid credentials" }); }
+      signIns.ok(email);
       const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: "90d" });
       res.json({ token, user: publicMe(user) });
     } catch (err: any) {

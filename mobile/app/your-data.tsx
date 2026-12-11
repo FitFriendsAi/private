@@ -4,12 +4,12 @@
  * deleted for good.
  */
 import { useState } from "react";
-import { View, Text, ScrollView, Pressable, Platform, ActivityIndicator, Alert } from "react-native";
+import { View, Text, ScrollView, Pressable, Platform, ActivityIndicator, Alert, TextInput } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, Archive, Download, RotateCcw, Trash2, Sparkles } from "lucide-react-native";
-import { apiRequest, getToken, API_BASE } from "@/lib/api";
+import { apiRequest, getToken, API_BASE, clearToken } from "@/lib/api";
 import { todayStr } from "@/lib/utils";
 import { C, inkA } from "@/lib/theme";
 
@@ -151,6 +151,8 @@ export default function YourDataScreen() {
   const [confirmFresh, setConfirmFresh] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [password, setPassword] = useState("");
 
   const { data: archives = [], isLoading } = useQuery<DataArchive[]>({
     queryKey: ["/api/archives"],
@@ -174,6 +176,11 @@ export default function YourDataScreen() {
     mutationFn: (id: number) => apiRequest("DELETE", `/api/archives/${id}`),
     onSuccess: () => { setError(null); setMessage("Archive deleted."); qc.invalidateQueries({ queryKey: ["/api/archives"] }); },
     onError: (e: any) => setError(e?.message ?? "Couldn't delete."),
+  });
+
+  const deleteAccount = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/account/delete", { password }, 120_000),
+    onSuccess: async () => { await clearToken(); qc.clear(); router.replace("/login" as any); },
   });
 
   return (
@@ -243,6 +250,35 @@ export default function YourDataScreen() {
             onRestore={() => restore.mutate(a.id)}
             onDelete={() => remove.mutate(a.id)} />
         ))}
+
+        {/* Delete account */}
+        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: C.muted, letterSpacing: 0.8, marginTop: 36 }}>DELETE ACCOUNT</Text>
+        <View style={{ borderRadius: 18, borderWidth: 1, borderColor: inkA(0.12), padding: 16, marginTop: 8 }}>
+          <Text style={{ fontFamily: "Sora", fontSize: 13.5, color: C.text2, lineHeight: 20 }}>
+            Permanently delete your account and everything in it: workouts, food, photos, recipes, pantry, posts and messages. This can't be undone. Download any archive you want to keep first.
+          </Text>
+          {deleting ? (
+            <View style={{ marginTop: 14, gap: 10 }}>
+              <TextInput value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" placeholder="Enter your password to confirm" placeholderTextColor={C.muted}
+                accessibilityLabel="Password" style={{ fontFamily: "Sora", fontSize: 15, color: C.text, backgroundColor: inkA(0.06), borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, outlineStyle: "none" } as any} />
+              {deleteAccount.isError ? <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.danger }}>{(deleteAccount.error as any)?.message ?? "Couldn't delete your account."}</Text> : null}
+              <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
+                <Pressable onPress={() => deleteAccount.mutate()} disabled={!password || deleteAccount.isPending}
+                  style={({ pressed }) => ({ backgroundColor: C.danger, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10, opacity: !password || deleteAccount.isPending ? 0.5 : pressed ? 0.8 : 1 })}>
+                  {deleteAccount.isPending ? <ActivityIndicator color="#fff" /> : <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13.5, color: "#fff" }}>Delete my account</Text>}
+                </Pressable>
+                <Pressable onPress={() => { setDeleting(false); setPassword(""); deleteAccount.reset(); }} style={{ paddingHorizontal: 12, paddingVertical: 9 }}>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.muted }}>Cancel</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : (
+            <Pressable onPress={() => { setMessage(null); setError(null); deleteAccount.reset(); setDeleting(true); }}
+              style={({ pressed }) => ({ alignSelf: "flex-start", marginTop: 14, borderRadius: 999, borderWidth: 1.5, borderColor: C.danger, paddingHorizontal: 16, paddingVertical: 9, opacity: pressed ? 0.8 : 1 })}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.danger }}>Delete account</Text>
+            </Pressable>
+          )}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
