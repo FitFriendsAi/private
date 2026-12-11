@@ -9,7 +9,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { useHealth } from "@/hooks/use-health";
 import { todayStr, gramsToLbs, mlToOz, ozToMl, nowTimeStr, timeStrToISO, fmtTime, formatDate } from "@/lib/utils";
 import {
-  Droplets, Pill, Flame, ChevronRight, Sparkles, Trash2, Scale, Plus, Minus, TrendingDown, TrendingUp,
+  Droplets, Pill, Flame, ChevronRight, Sparkles, Trash2, Scale, Plus, Minus, TrendingDown, TrendingUp, Dumbbell,
 } from "lucide-react-native";
 import Svg, { Circle, Polyline, Line as SvgLine } from "react-native-svg";
 const AnimatedPolyline = Animated.createAnimatedComponent(Polyline);
@@ -162,6 +162,14 @@ export default function DashboardScreen() {
   const [creatPeriod,  setCreatPeriod]  = useState<7 | 30 | 90>(30);
   const [creatSelectedIdx, setCreatSelectedIdx] = useState<number | null>(null);
   const [weightOpen,   setWeightOpen]   = useState(false);
+  // Workouts detail page (opened from the Streak tile)
+  const [workoutOpen,   setWorkoutOpen]   = useState(false);
+  const [workoutPeriod, setWorkoutPeriod] = useState<7 | 30 | 90>(30);
+  const { data: workoutHistory = [] } = useQuery<any[]>({
+    queryKey: ["/api/workouts", "expanded"],
+    queryFn:  () => apiRequest("GET", "/api/workouts?limit=200"),
+    enabled:  workoutOpen,
+  });
   // Calories detail page
   const [calOpen,      setCalOpen]      = useState(false);
   const [calPeriod,    setCalPeriod]    = useState<7 | 30 | 90>(30);
@@ -250,6 +258,52 @@ export default function DashboardScreen() {
   const weightAxisMin    = Math.max(0, Math.floor(weightBarMin - Math.max(weightAxisSpread * 0.08, 1)));
 
   const workoutDates = new Set(recentWorkouts.map((w: any) => w.date));
+
+  // ── Workouts page: sessions per day (7/30 days) or per week (90 days) ──
+  const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  const workoutBars = useMemo((): ChartBar[] => {
+    const now = new Date();
+    const cutoff = new Date(now); cutoff.setDate(now.getDate() - (workoutPeriod - 1));
+    const cutoffStr = ymd(cutoff);
+    const byDate: Record<string, number> = {};
+    workoutHistory.filter(w => w.date >= cutoffStr).forEach(w => { byDate[w.date] = (byDate[w.date] ?? 0) + 1; });
+    if (workoutPeriod === 90) {
+      const start = new Date(now); start.setDate(now.getDate() - 89);
+      const bars: ChartBar[] = [];
+      let total = 0, first: Date | null = null, prevMonth = -1;
+      for (let i = 0; i < 90; i++) {
+        const d = new Date(start); d.setDate(start.getDate() + i);
+        if (!first) first = d;
+        total += byDate[ymd(d)] ?? 0;
+        if ((i + 1) % 7 === 0 || i === 89) {
+          const month = first.getMonth();
+          bars.push({ value: total, label: MONTH_ABBR[month], showLabel: month !== prevMonth, isToday: false });
+          prevMonth = month; total = 0; first = null;
+        }
+      }
+      return bars;
+    }
+    return buildChartBars(Object.entries(byDate).map(([date, value]) => ({ date, value })), workoutPeriod);
+  }, [workoutHistory, workoutPeriod]);
+  const workoutBarMax = Math.max(...workoutBars.map(b => b.value), 1);
+  const workoutSessions = workoutBars.reduce((s, b) => s + b.value, 0);
+  const workoutThisWeek = useMemo(() => {
+    const d = new Date(); d.setDate(d.getDate() - 6);
+    return workoutHistory.filter(w => w.date >= ymd(d)).length;
+  }, [workoutHistory]);
+  // Month-by-month calendar, newest first (always includes this month)
+  const workoutMonths = useMemo(() => {
+    const byMonth: Record<string, Record<number, string>> = {};
+    workoutHistory.forEach(w => {
+      const ym = w.date.substring(0, 7), day = parseInt(w.date.split("-")[2]);
+      (byMonth[ym] ??= {})[day] ??= w.name || "Workout";
+    });
+    byMonth[ymd(new Date()).substring(0, 7)] ??= {};
+    return Object.keys(byMonth).sort().reverse().map(ym => {
+      const [year, month] = ym.split("-").map(Number);
+      return { ym, year, month, daysInMonth: new Date(year, month, 0).getDate(), firstDay: new Date(year, month - 1, 1).getDay(), byDay: byMonth[ym] };
+    });
+  }, [workoutHistory]);
 
   // Streak — use local date to match how workouts are stored
   let streak = 0;
@@ -771,7 +825,7 @@ export default function DashboardScreen() {
           </Tile>
         </View>
         <View style={{ flexDirection: "row", gap: 10 }}>
-          <Tile title="Streak" Icon={Flame} onPress={() => router.navigate("/(tabs)/progress")}
+          <Tile title="Streak" Icon={Flame} onPress={() => setWorkoutOpen(true)}
             value={String(streak)} unit={streak === 1 ? "day" : "days"}>
             <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 3, height: 40 }}>
               {week.map((on, i) => (
@@ -785,6 +839,76 @@ export default function DashboardScreen() {
           </Tile>
         </View>
       </ScrollView>
+
+      {/* ── Workouts detail page ──────────────────────────────────── */}
+      <ExpandCardModal
+        visible={workoutOpen} onClose={() => setWorkoutOpen(false)}
+        bgColor={C.bg} isDark={isDark}
+        glowColor={LIME}
+        title="Workouts" icon={<Dumbbell size={18} color={C.text} />}
+        period={workoutPeriod} onPeriodChange={setWorkoutPeriod}
+        chartBars={workoutBars} chartMaxValue={workoutBarMax}
+        chartLabel={workoutPeriod === 90 ? "SESSIONS / WEEK" : "DAILY SESSIONS"}
+        noWeeklyAvgLabel
+        formatValue={(v) => `${Math.round(v)} session${Math.round(v) !== 1 ? "s" : ""}`}
+        stats={[
+          { label: "THIS PERIOD", value: String(workoutSessions), unit: "sessions" },
+          { label: "THIS WEEK",   value: String(workoutThisWeek), unit: "sessions" },
+          { label: "STREAK",      value: String(streak),          unit: streak === 1 ? "day" : "days" },
+        ]}
+        logSection={
+          <View style={{ marginTop: 8 }}>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: inkA(0.4), letterSpacing: 0.6, marginBottom: 18 }}>WORKOUT CALENDAR</Text>
+            {workoutMonths.map(({ ym, year, month, daysInMonth, firstDay, byDay }) => (
+              <View key={ym} style={{ marginBottom: 26 }}>
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text, marginBottom: 10 }}>{MONTH_ABBR[month - 1]} {year}</Text>
+                <View style={{ flexDirection: "row", marginBottom: 4 }}>
+                  {["S","M","T","W","T","F","S"].map((d, i) => (
+                    <View key={i} style={{ flex: 1, alignItems: "center" }}>
+                      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 9, color: inkA(0.35) }}>{d}</Text>
+                    </View>
+                  ))}
+                </View>
+                <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+                  {Array.from({ length: firstDay }).map((_, i) => <View key={`b${i}`} style={{ width: "14.28%" }} />)}
+                  {Array.from({ length: daysInMonth }, (_, i) => i + 1).map(day => {
+                    const ds = `${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
+                    const name = byDay[day];
+                    const isTodayCell = ds === today;
+                    return (
+                      <View key={day} style={{ width: "14.28%", alignItems: "center", marginBottom: 7 }}>
+                        <View style={{
+                          width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center",
+                          backgroundColor: name ? C.text : "transparent",
+                          borderWidth: isTodayCell && !name ? 1 : 0, borderColor: inkA(0.3),
+                        }}>
+                          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, color: name ? C.bg : isTodayCell ? C.text : inkA(0.45) }}>{day}</Text>
+                        </View>
+                        {name ? (
+                          <Text numberOfLines={1} style={{ fontFamily: "Sora", fontSize: 7, color: inkA(0.55), textAlign: "center", marginTop: 2, width: "100%" }}>{name}</Text>
+                        ) : null}
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            ))}
+          </View>
+        }
+      >
+        <View style={{ alignItems: "center", marginBottom: 28, marginTop: 8 }}>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 72, color: C.text, lineHeight: 76, letterSpacing: -2 }}>{workoutSessions}</Text>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: inkA(0.5) }}>
+            session{workoutSessions !== 1 ? "s" : ""} in {workoutPeriod} days
+          </Text>
+          {streak > 0 && (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 8 }}>
+              <Flame size={14} color={C.text} />
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text }}>{streak}-day streak</Text>
+            </View>
+          )}
+        </View>
+      </ExpandCardModal>
 
       {/* ── Calories detail page ──────────────────────────────────── */}
       <ExpandCardModal
