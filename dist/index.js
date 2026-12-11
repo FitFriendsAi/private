@@ -27874,9 +27874,9 @@ var require_parser = __commonJS({
     exports.Parser = void 0;
     var messages_1 = require_messages();
     var buffer_reader_1 = require_buffer_reader();
-    var CODE_LENGTH = 1;
+    var CODE_LENGTH2 = 1;
     var LEN_LENGTH = 4;
-    var HEADER_LENGTH = CODE_LENGTH + LEN_LENGTH;
+    var HEADER_LENGTH = CODE_LENGTH2 + LEN_LENGTH;
     var LATEINIT_LENGTH = -1;
     var emptyBuffer = Buffer.allocUnsafe(0);
     var Parser = class {
@@ -27896,8 +27896,8 @@ var require_parser = __commonJS({
         let offset = this.bufferOffset;
         while (offset + HEADER_LENGTH <= bufferFullLength) {
           const code = this.buffer[offset];
-          const length = this.buffer.readUInt32BE(offset + CODE_LENGTH);
-          const fullMessageLength = CODE_LENGTH + length;
+          const length = this.buffer.readUInt32BE(offset + CODE_LENGTH2);
+          const fullMessageLength = CODE_LENGTH2 + length;
           if (fullMessageLength + offset <= bufferFullLength) {
             const message = this.handlePacket(offset + HEADER_LENGTH, code, length, this.buffer);
             callback(message);
@@ -30933,13 +30933,13 @@ var require_authenticate = __commonJS({
             if (!multi) {
               return callback(null, false, failures[0].challenge, failures[0].status);
             } else {
-              var challenges = failures.map(function(f3) {
+              var challenges2 = failures.map(function(f3) {
                 return f3.challenge;
               });
               var statuses = failures.map(function(f3) {
                 return f3.status;
               });
-              return callback(null, false, challenges, statuses);
+              return callback(null, false, challenges2, statuses);
             }
           }
           var failure = failures[0] || {}, challenge = failure.challenge || {}, msg;
@@ -246059,6 +246059,452 @@ function archiveOps(db2) {
   return { list, create, exportData, restore, remove };
 }
 
+// server/services/challenges.ts
+import { randomInt } from "crypto";
+
+// shared/challenges.ts
+var METRIC_KINDS = ["workouts", "reps", "volume", "steps", "distance"];
+var KIND_LABELS = {
+  workouts: "Workouts",
+  reps: "Reps",
+  volume: "Volume lifted",
+  steps: "Steps",
+  distance: "Distance"
+};
+var MAX_METRICS = 3;
+var MAX_MEMBERS = 50;
+var MAX_DAYS = 366;
+var CODE_LENGTH = 5;
+var CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function metricLabel(m3) {
+  if (m3.kind === "reps") return m3.exerciseName ? `${m3.exerciseName} reps` : "Reps";
+  return KIND_LABELS[m3.kind];
+}
+function shiftYmd(ymd2, n2) {
+  const d2 = /* @__PURE__ */ new Date(`${ymd2}T12:00:00Z`);
+  d2.setUTCDate(d2.getUTCDate() + n2);
+  return d2.toISOString().slice(0, 10);
+}
+function daysBetween(a2, b2) {
+  return Math.round(((/* @__PURE__ */ new Date(`${b2}T12:00:00Z`)).getTime() - (/* @__PURE__ */ new Date(`${a2}T12:00:00Z`)).getTime()) / 864e5);
+}
+function elapsedDays(c3, today2) {
+  const last = today2 < c3.endDate ? today2 : c3.endDate;
+  const out = [];
+  for (let d2 = c3.startDate; d2 <= last && out.length <= MAX_DAYS; d2 = shiftYmd(d2, 1)) out.push(d2);
+  return out;
+}
+function challengeStatus(c3, today2) {
+  if (today2 < c3.startDate) return "upcoming";
+  if (today2 > c3.endDate) return "ended";
+  return "active";
+}
+var sum = (xs) => (xs ?? []).reduce((a2, b2) => a2 + b2, 0);
+function memberTotal(d2, metric, userId) {
+  return sum(d2.values[metric]?.[userId]);
+}
+function duoName(duo, members) {
+  if (duo.name) return duo.name;
+  const names = duo.memberIds.map((id) => members.find((m3) => m3.id === id)?.name.split(" ")[0]).filter(Boolean);
+  return names.length ? names.join(" & ") : "Open pair";
+}
+function standings(d2, metric) {
+  const part = (userId) => ({ userId, total: memberTotal(d2, metric, userId) });
+  let rows;
+  if (d2.challenge.format === "duos") {
+    rows = d2.duos.filter((x2) => x2.memberIds.length).map((x2) => {
+      const parts = x2.memberIds.map(part);
+      return { key: `d${x2.id}`, name: duoName(x2, d2.members), memberIds: x2.memberIds, total: sum(parts.map((p3) => p3.total)), parts, isMine: x2.memberIds.includes(d2.me) };
+    });
+  } else {
+    rows = d2.members.map((m3) => {
+      const p3 = part(m3.id);
+      return { key: `u${m3.id}`, name: m3.name, memberIds: [m3.id], total: p3.total, parts: [p3], isMine: m3.id === d2.me };
+    });
+  }
+  rows.sort((a2, b2) => b2.total - a2.total || a2.name.localeCompare(b2.name));
+  let rank = 0, prev = Number.NaN;
+  return rows.map((r2, i2) => {
+    if (r2.total !== prev) {
+      rank = i2 + 1;
+      prev = r2.total;
+    }
+    return { ...r2, rank };
+  });
+}
+function keysAhead(d2) {
+  if (d2.challenge.format === "team") return [];
+  const rows = standings(d2, 0);
+  const mine = rows.find((r2) => r2.isMine);
+  if (!mine) return [];
+  return rows.filter((r2) => r2.rank < mine.rank).map((r2) => r2.key);
+}
+function summarize(d2) {
+  const rows = standings(d2, 0);
+  const mine = rows.find((r2) => r2.isMine);
+  const myDuo = d2.duos.find((x2) => x2.memberIds.includes(d2.me));
+  return {
+    challenge: d2.challenge,
+    status: challengeStatus(d2.challenge, d2.today),
+    memberCount: d2.members.length,
+    faces: d2.members.slice(0, 8).map(({ id, name, avatarUrl: avatarUrl2, initials, color }) => ({ id, name, avatarUrl: avatarUrl2, initials, color })),
+    myTotal: memberTotal(d2, 0, d2.me),
+    myRank: d2.challenge.format === "team" ? null : mine?.rank ?? null,
+    entries: rows.length,
+    teamTotal: d2.challenge.format === "team" ? rows.reduce((a2, r2) => a2 + r2.total, 0) : null,
+    passedBy: d2.passedBy,
+    needsPartner: d2.challenge.format === "duos" && !!myDuo && myDuo.memberIds.length < 2
+  };
+}
+var YMD = /^\d{4}-\d{2}-\d{2}$/;
+function validateChallenge(raw, today2) {
+  const name = String(raw?.name ?? "").trim().slice(0, 40);
+  if (!name) return "Give the challenge a name.";
+  const description = raw?.description ? String(raw.description).trim().slice(0, 200) || null : null;
+  const format = raw?.format;
+  if (format !== "ffa" && format !== "duos" && format !== "team") return "Pick a format.";
+  const { startDate, endDate } = raw ?? {};
+  if (!YMD.test(startDate ?? "") || !YMD.test(endDate ?? "")) return "Pick start and end dates.";
+  if (endDate < startDate) return "The end date is before the start date.";
+  if (endDate < today2) return "The end date has already passed.";
+  if (daysBetween(startDate, endDate) + 1 > MAX_DAYS) return "Challenges can run for up to a year.";
+  if (daysBetween(today2, startDate) > 90) return "Start within the next 90 days.";
+  if (!Array.isArray(raw?.metrics) || !raw.metrics.length) return "Pick what you're competing on.";
+  if (raw.metrics.length > MAX_METRICS) return `Pick up to ${MAX_METRICS} things to track.`;
+  const metrics = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const m3 of raw.metrics) {
+    if (!METRIC_KINDS.includes(m3?.kind)) return "Unknown thing to track.";
+    const out = { kind: m3.kind };
+    if (m3.kind === "reps") {
+      const id = Number(m3.exerciseId);
+      if (!Number.isInteger(id) || id <= 0) return "Pick an exercise for reps.";
+      out.exerciseId = id;
+      out.exerciseName = String(m3.exerciseName ?? "").trim().slice(0, 60) || null;
+    }
+    const key = `${out.kind}:${out.exerciseId ?? ""}`;
+    if (seen.has(key)) return `${metricLabel(out)} is in there twice.`;
+    seen.add(key);
+    if (m3.goal != null) {
+      const target = Number(m3.goal.target);
+      const per = m3.goal.per;
+      if (!(target > 0) || !Number.isFinite(target)) return `Enter a goal above zero for ${metricLabel(out)}.`;
+      if (per !== "day" && per !== "week" && per !== "challenge") return "Pick how often the goal resets.";
+      if (format === "team" && per === "day") return "Team goals are weekly or for the whole challenge.";
+      out.goal = { target, per };
+    } else if (format === "team") {
+      return `Set the team target for ${metricLabel(out)}.`;
+    }
+    metrics.push(out);
+  }
+  const duoName2 = raw?.duoName ? String(raw.duoName).trim().slice(0, 30) || null : null;
+  return { name, description, format, startDate, endDate, metrics, duoName: duoName2 };
+}
+
+// server/services/challenges.ts
+var rowsOf2 = (r2) => r2?.rows ?? [];
+var GRAMS_PER_LB = 453.59237;
+var ChallengeError = class extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.status = status;
+  }
+};
+var toChallenge = (r2) => ({
+  id: Number(r2.id),
+  code: r2.code,
+  name: r2.name,
+  description: r2.description ?? null,
+  format: r2.format,
+  startDate: r2.start_date,
+  endDate: r2.end_date,
+  ownerId: Number(r2.owner_id),
+  metrics: r2.metrics ?? []
+});
+var idList = (ids) => sql.join(ids.map((id) => sql`${id}`), sql`, `);
+function challengeOps(db2) {
+  let ready = null;
+  const ensure = () => {
+    ready ??= (async () => {
+      await db2.execute(sql`CREATE TABLE IF NOT EXISTS "challenges" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "code" text NOT NULL,
+        "name" text NOT NULL,
+        "description" text,
+        "format" text NOT NULL,
+        "start_date" date NOT NULL,
+        "end_date" date NOT NULL,
+        "owner_id" integer NOT NULL REFERENCES "users"("id"),
+        "metrics" jsonb NOT NULL,
+        "created_at" timestamp DEFAULT now() NOT NULL
+      )`);
+      await db2.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "challenges_code_idx" ON "challenges" ("code")`);
+      await db2.execute(sql`CREATE TABLE IF NOT EXISTS "challenge_duos" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "challenge_id" integer NOT NULL REFERENCES "challenges"("id") ON DELETE CASCADE,
+        "name" text
+      )`);
+      await db2.execute(sql`CREATE TABLE IF NOT EXISTS "challenge_members" (
+        "challenge_id" integer NOT NULL REFERENCES "challenges"("id") ON DELETE CASCADE,
+        "user_id" integer NOT NULL REFERENCES "users"("id"),
+        "duo_id" integer REFERENCES "challenge_duos"("id") ON DELETE SET NULL,
+        "joined_at" timestamp DEFAULT now() NOT NULL,
+        "last_ahead" jsonb,
+        PRIMARY KEY ("challenge_id", "user_id")
+      )`);
+      await db2.execute(sql`CREATE INDEX IF NOT EXISTS "challenge_members_user_idx" ON "challenge_members" ("user_id")`);
+    })().catch((err) => {
+      ready = null;
+      throw err;
+    });
+    return ready;
+  };
+  const one = async (q2, tx = db2) => rowsOf2(await tx.execute(q2))[0];
+  async function getChallenge(id, tx = db2) {
+    const r2 = await one(sql`SELECT "id", "code", "name", "description", "format", "start_date"::text AS start_date,
+      "end_date"::text AS end_date, "owner_id", "metrics" FROM "challenges" WHERE "id" = ${id}`, tx);
+    return r2 ? toChallenge(r2) : null;
+  }
+  async function newCode(tx) {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      let code = "";
+      for (let i2 = 0; i2 < CODE_LENGTH; i2++) code += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
+      if (!await one(sql`SELECT 1 AS x FROM "challenges" WHERE "code" = ${code}`, tx)) return code;
+    }
+    throw new Error("Couldn't make a unique challenge code");
+  }
+  async function addMember(tx, c3, userId, duo) {
+    const count = await one(sql`SELECT count(*)::int AS n FROM "challenge_members" WHERE "challenge_id" = ${c3.id}`, tx);
+    if (Number(count?.n ?? 0) >= MAX_MEMBERS) throw new ChallengeError(`This challenge is full (${MAX_MEMBERS} people).`);
+    let duoId = null;
+    if (c3.format === "duos") {
+      if (duo?.mode === "join") {
+        const row = await one(sql`SELECT "id" FROM "challenge_duos" WHERE "id" = ${duo.duoId} AND "challenge_id" = ${c3.id} FOR UPDATE`, tx);
+        if (!row) throw new ChallengeError("That pair isn't in this challenge.");
+        const n2 = await one(sql`SELECT count(*)::int AS n FROM "challenge_members" WHERE "duo_id" = ${duo.duoId}`, tx);
+        if (Number(n2?.n ?? 0) >= 2) throw new ChallengeError("That pair already has two people.");
+        duoId = duo.duoId;
+      } else {
+        const name = duo?.mode === "new" && duo.name ? String(duo.name).trim().slice(0, 30) || null : null;
+        duoId = Number((await one(sql`INSERT INTO "challenge_duos" ("challenge_id", "name") VALUES (${c3.id}, ${name}) RETURNING "id"`, tx)).id);
+      }
+    }
+    await tx.execute(sql`INSERT INTO "challenge_members" ("challenge_id", "user_id", "duo_id") VALUES (${c3.id}, ${userId}, ${duoId})`);
+  }
+  async function create(userId, input) {
+    await ensure();
+    return db2.transaction(async (tx) => {
+      const code = await newCode(tx);
+      const r2 = await one(sql`INSERT INTO "challenges" ("code", "name", "description", "format", "start_date", "end_date", "owner_id", "metrics")
+        VALUES (${code}, ${input.name}, ${input.description ?? null}, ${input.format}, ${input.startDate}, ${input.endDate}, ${userId}, ${JSON.stringify(input.metrics)}::jsonb)
+        RETURNING "id"`, tx);
+      const c3 = await getChallenge(Number(r2.id), tx);
+      await addMember(tx, c3, userId, c3.format === "duos" ? { mode: "new", name: input.duoName ?? null } : null);
+      return c3;
+    });
+  }
+  async function isMember(challengeId, userId) {
+    await ensure();
+    return !!await one(sql`SELECT 1 AS x FROM "challenge_members" WHERE "challenge_id" = ${challengeId} AND "user_id" = ${userId}`);
+  }
+  async function members(challengeId) {
+    const r2 = await db2.execute(sql`SELECT u."id", u."name", u."username", u."avatar_updated_at", m."duo_id", m."joined_at"
+      FROM "challenge_members" m JOIN "users" u ON u."id" = m."user_id"
+      WHERE m."challenge_id" = ${challengeId} ORDER BY m."joined_at", u."id"`);
+    return rowsOf2(r2).map((x2) => ({
+      id: Number(x2.id),
+      name: x2.name,
+      username: x2.username ?? null,
+      avatarUpdatedAt: x2.avatar_updated_at ? new Date(x2.avatar_updated_at) : null,
+      duoId: x2.duo_id == null ? null : Number(x2.duo_id),
+      joinedAt: new Date(x2.joined_at).toISOString()
+    }));
+  }
+  async function duos(challengeId, memberRows) {
+    const r2 = await db2.execute(sql`SELECT "id", "name" FROM "challenge_duos" WHERE "challenge_id" = ${challengeId} ORDER BY "id"`);
+    return rowsOf2(r2).map((x2) => ({
+      id: Number(x2.id),
+      name: x2.name ?? null,
+      memberIds: memberRows.filter((m3) => m3.duoId === Number(x2.id)).map((m3) => m3.id)
+    }));
+  }
+  async function dailyValues(m3, userIds, start, end) {
+    const out = /* @__PURE__ */ new Map();
+    if (!userIds.length || end < start) return out;
+    const add = (u2, d2, v2) => {
+      let byDay = out.get(u2);
+      if (!byDay) out.set(u2, byDay = /* @__PURE__ */ new Map());
+      byDay.set(d2, (byDay.get(d2) ?? 0) + v2);
+    };
+    const ids = idList(userIds);
+    const notWarmup = sql`NOT coalesce(s."is_warmup", false)`;
+    let q2 = null;
+    switch (m3.kind) {
+      case "workouts":
+        q2 = sql`SELECT w."user_id" AS u, w."date"::text AS d, count(*)::float AS v FROM "workouts" w
+          WHERE w."user_id" IN (${ids}) AND w."date" BETWEEN ${start} AND ${end}
+            AND EXISTS (SELECT 1 FROM "workout_sets" s WHERE s."workout_id" = w."id" AND ${notWarmup} AND s."reps" > 0)
+          GROUP BY 1, 2`;
+        break;
+      case "reps":
+        q2 = sql`SELECT w."user_id" AS u, w."date"::text AS d, sum(s."reps")::float AS v
+          FROM "workout_sets" s JOIN "workouts" w ON w."id" = s."workout_id"
+          WHERE w."user_id" IN (${ids}) AND w."date" BETWEEN ${start} AND ${end}
+            AND s."exercise_id" = ${m3.exerciseId ?? 0} AND ${notWarmup} AND s."reps" > 0
+          GROUP BY 1, 2`;
+        break;
+      case "volume":
+        q2 = sql`SELECT w."user_id" AS u, w."date"::text AS d, (sum(s."reps" * s."weight_grams") / ${GRAMS_PER_LB})::float AS v
+          FROM "workout_sets" s JOIN "workouts" w ON w."id" = s."workout_id"
+          WHERE w."user_id" IN (${ids}) AND w."date" BETWEEN ${start} AND ${end}
+            AND ${notWarmup} AND s."reps" > 0 AND s."weight_grams" > 0
+          GROUP BY 1, 2`;
+        break;
+      case "steps":
+        if (!await tableExists("daily_activity")) return out;
+        q2 = sql`SELECT "user_id" AS u, "date"::text AS d, sum("steps")::float AS v FROM "daily_activity"
+          WHERE "user_id" IN (${ids}) AND "date" BETWEEN ${start} AND ${end} AND "date" > '2000-01-01' AND "steps" > 0
+          GROUP BY 1, 2`;
+        break;
+      case "distance": {
+        const [hasDevice, hasLogged] = await Promise.all([tableExists("daily_activity"), tableExists("distance_entries")]);
+        if (!hasDevice && !hasLogged) return out;
+        const device = hasDevice ? sql`SELECT "user_id" AS u, "date" AS d, coalesce("distance_m", 0)::float AS dev, 0::float AS log FROM "daily_activity"
+          WHERE "user_id" IN (${ids}) AND "date" BETWEEN ${start} AND ${end} AND "date" > '2000-01-01'` : null;
+        const logged = hasLogged ? sql`SELECT "user_id" AS u, "date" AS d, 0::float AS dev, "meters"::float AS log FROM "distance_entries"
+          WHERE "user_id" IN (${ids}) AND "date" BETWEEN ${start} AND ${end}` : null;
+        const union2 = device && logged ? sql`${device} UNION ALL ${logged}` : device ?? logged;
+        q2 = sql`SELECT u, d::text AS d, greatest(sum(dev), sum(log))::float AS v FROM (${union2}) x GROUP BY u, d HAVING greatest(sum(dev), sum(log)) > 0`;
+        break;
+      }
+    }
+    if (!q2) return out;
+    for (const r2 of rowsOf2(await db2.execute(q2))) add(Number(r2.u), String(r2.d), Number(r2.v) || 0);
+    return out;
+  }
+  const tablesSeen = /* @__PURE__ */ new Map();
+  async function tableExists(name) {
+    if (tablesSeen.get(name)) return true;
+    const r2 = await one(sql`SELECT to_regclass(${name}) IS NOT NULL AS ok`);
+    const ok = !!r2?.ok;
+    if (ok) tablesSeen.set(name, true);
+    return ok;
+  }
+  async function detail(challengeId, viewerId, today2, markSeen) {
+    await ensure();
+    const c3 = await getChallenge(challengeId);
+    if (!c3) return null;
+    const memberRows = await members(challengeId);
+    if (!memberRows.some((m3) => m3.id === viewerId)) return null;
+    const duoRows = await duos(challengeId, memberRows);
+    const days = elapsedDays(c3, today2);
+    const ids = memberRows.map((m3) => m3.id);
+    const values = {};
+    await Promise.all(c3.metrics.map(async (m3, i2) => {
+      const byUser2 = days.length ? await dailyValues(m3, ids, days[0], days[days.length - 1]) : /* @__PURE__ */ new Map();
+      values[i2] = {};
+      for (const id of ids) values[i2][id] = days.map((d2) => byUser2.get(id)?.get(d2) ?? 0);
+    }));
+    const base = { challenge: c3, duos: duoRows, days, values, me: viewerId, today: today2 };
+    const named = { ...base, members: memberRows.map((m3) => ({ ...m3, avatarUrl: null, initials: "", color: "" })) };
+    const ahead = keysAhead(named);
+    const seenRow = await one(sql`SELECT "last_ahead" FROM "challenge_members" WHERE "challenge_id" = ${challengeId} AND "user_id" = ${viewerId}`);
+    const before = Array.isArray(seenRow?.last_ahead) ? seenRow.last_ahead : null;
+    const names = new Map(standings(named, 0).map((s2) => [s2.key, s2.name]));
+    const passedBy = before && days.length ? ahead.filter((k2) => !before.includes(k2)).map((k2) => names.get(k2)).filter(Boolean) : [];
+    if (markSeen) {
+      await db2.execute(sql`UPDATE "challenge_members" SET "last_ahead" = ${JSON.stringify(ahead)}::jsonb
+        WHERE "challenge_id" = ${challengeId} AND "user_id" = ${viewerId}`);
+    }
+    return { detail: { ...base, passedBy, memberRows } };
+  }
+  async function listIds(userId) {
+    await ensure();
+    const r2 = await db2.execute(sql`SELECT c."id" FROM "challenges" c JOIN "challenge_members" m ON m."challenge_id" = c."id"
+      WHERE m."user_id" = ${userId} ORDER BY c."end_date" DESC, c."id" DESC LIMIT 100`);
+    return rowsOf2(r2).map((x2) => Number(x2.id));
+  }
+  async function preview(code) {
+    await ensure();
+    const r2 = await one(sql`SELECT "id" FROM "challenges" WHERE "code" = ${code.toUpperCase()}`);
+    if (!r2) return null;
+    const c3 = await getChallenge(Number(r2.id));
+    const memberRows = await members(c3.id);
+    const duoRows = await duos(c3.id, memberRows);
+    const owner = await one(sql`SELECT "name" FROM "users" WHERE "id" = ${c3.ownerId}`);
+    return { challenge: c3, memberRows, duos: duoRows, ownerName: owner?.name ?? null };
+  }
+  async function join(code, userId, duo, today2) {
+    await ensure();
+    return db2.transaction(async (tx) => {
+      const r2 = await one(sql`SELECT "id" FROM "challenges" WHERE "code" = ${code.toUpperCase()} FOR UPDATE`, tx);
+      if (!r2) throw new ChallengeError("No challenge has that code.", 404);
+      const c3 = await getChallenge(Number(r2.id), tx);
+      if (c3.endDate < today2) throw new ChallengeError("That challenge has already ended.");
+      if (await one(sql`SELECT 1 AS x FROM "challenge_members" WHERE "challenge_id" = ${c3.id} AND "user_id" = ${userId}`, tx)) return c3;
+      await addMember(tx, c3, userId, duo);
+      return c3;
+    });
+  }
+  async function switchDuo(challengeId, userId, duo) {
+    await ensure();
+    await db2.transaction(async (tx) => {
+      const c3 = await getChallenge(challengeId, tx);
+      if (!c3 || c3.format !== "duos") throw new ChallengeError("This challenge doesn't have pairs.");
+      const mine = await one(sql`SELECT "duo_id" FROM "challenge_members" WHERE "challenge_id" = ${challengeId} AND "user_id" = ${userId} FOR UPDATE`, tx);
+      if (!mine) throw new ChallengeError("You're not in this challenge.", 404);
+      if (duo.mode === "join" && Number(mine.duo_id) === duo.duoId) return;
+      await tx.execute(sql`DELETE FROM "challenge_members" WHERE "challenge_id" = ${challengeId} AND "user_id" = ${userId}`);
+      await addMember(tx, c3, userId, duo);
+      await dropEmptyDuos(tx, challengeId);
+    });
+  }
+  async function dropEmptyDuos(tx, challengeId) {
+    await tx.execute(sql`DELETE FROM "challenge_duos" d WHERE d."challenge_id" = ${challengeId}
+      AND NOT EXISTS (SELECT 1 FROM "challenge_members" m WHERE m."duo_id" = d."id")`);
+  }
+  async function renameDuo(challengeId, userId, name) {
+    await ensure();
+    const mine = await one(sql`SELECT "duo_id" FROM "challenge_members" WHERE "challenge_id" = ${challengeId} AND "user_id" = ${userId}`);
+    if (!mine?.duo_id) throw new ChallengeError("You're not in a pair.");
+    await db2.execute(sql`UPDATE "challenge_duos" SET "name" = ${name} WHERE "id" = ${Number(mine.duo_id)}`);
+  }
+  async function leave(challengeId, userId) {
+    await ensure();
+    await db2.transaction(async (tx) => {
+      const c3 = await getChallenge(challengeId, tx);
+      if (!c3) return;
+      await tx.execute(sql`DELETE FROM "challenge_members" WHERE "challenge_id" = ${challengeId} AND "user_id" = ${userId}`);
+      await dropEmptyDuos(tx, challengeId);
+      const next = await one(sql`SELECT "user_id" FROM "challenge_members" WHERE "challenge_id" = ${challengeId} ORDER BY "joined_at", "user_id" LIMIT 1`, tx);
+      if (!next) await tx.execute(sql`DELETE FROM "challenges" WHERE "id" = ${challengeId}`);
+      else if (c3.ownerId === userId) await tx.execute(sql`UPDATE "challenges" SET "owner_id" = ${Number(next.user_id)} WHERE "id" = ${challengeId}`);
+    });
+  }
+  async function update(challengeId, userId, values) {
+    await ensure();
+    const c3 = await getChallenge(challengeId);
+    if (!c3) throw new ChallengeError("Challenge not found.", 404);
+    if (c3.ownerId !== userId) throw new ChallengeError("Only the person who made the challenge can change it.", 403);
+    await db2.execute(sql`UPDATE "challenges" SET
+      "name" = ${values.name ?? c3.name},
+      "description" = ${values.description === void 0 ? c3.description : values.description},
+      "end_date" = ${values.endDate ?? c3.endDate}
+      WHERE "id" = ${challengeId}`);
+  }
+  async function remove(challengeId, userId) {
+    await ensure();
+    const c3 = await getChallenge(challengeId);
+    if (!c3) return;
+    if (c3.ownerId !== userId) throw new ChallengeError("Only the person who made the challenge can delete it.", 403);
+    await db2.execute(sql`DELETE FROM "challenges" WHERE "id" = ${challengeId}`);
+  }
+  return { create, isMember, detail, listIds, preview, join, switchDuo, renameDuo, leave, update, remove, getChallenge: async (id) => {
+    await ensure();
+    return getChallenge(id);
+  } };
+}
+
 // shared/streak.ts
 var DEFAULT_WEEKLY_TARGET = 3;
 var MAX_ROUTINE_TARGET = 5;
@@ -246197,7 +246643,10 @@ var DEFAULT_SLEEP_GOAL_MIN = 480;
 var sha256 = async (s2) => (await import("crypto")).createHash("sha256").update(s2).digest("hex");
 var FASTED_MEAL = "fasted";
 var archives = archiveOps(db);
+var challenges = challengeOps(db);
 var storage = {
+  // ── Challenges (see server/services/challenges.ts) ──
+  challenges,
   // ── Users ──────────────────────────────────────────────────────────────────
   async createUser(data) {
     const [user] = await db.insert(users).values(data).returning();
@@ -257155,8 +257604,8 @@ var WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturda
 
 // server/services/training-coach.ts
 var client2 = new sdk_default({ apiKey: process.env.ANTHROPIC_API_KEY });
-var GRAMS_PER_LB = 453.59237;
-var gramsToLbs = (g2) => Math.round(g2 / GRAMS_PER_LB * 10) / 10;
+var GRAMS_PER_LB2 = 453.59237;
+var gramsToLbs = (g2) => Math.round(g2 / GRAMS_PER_LB2 * 10) / 10;
 var PROMPT = `You are a training coach reviewing proposed weight increases for a lifter's workout plan.
 Each candidate already has a proposed new target weight, computed from their most recent session
 (they hit every rep at the top of their target range, so a small increase is suggested).
@@ -257501,7 +257950,7 @@ async function computeBadgeMetrics(userId) {
   return {
     lifts,
     streakWeeks: weekly.weeks,
-    volumeLbs: allSets.reduce((sum, s2) => sum + s2.weightGrams * LBS_PER_GRAM * s2.reps, 0),
+    volumeLbs: allSets.reduce((sum2, s2) => sum2 + s2.weightGrams * LBS_PER_GRAM * s2.reps, 0),
     workouts: allWorkouts.length,
     ...activity
   };
@@ -257727,16 +258176,16 @@ function computeThresholds(multipliers, bodyweightGrams) {
 var BREAK_DAYS = 28;
 var RETURN_WINDOW_DAYS = 21;
 var dayNum = (ymd2) => Date.UTC(+ymd2.slice(0, 4), +ymd2.slice(5, 7) - 1, +ymd2.slice(8, 10)) / 864e5;
-var daysBetween = (a2, b2) => Math.round(dayNum(b2) - dayNum(a2));
+var daysBetween2 = (a2, b2) => Math.round(dayNum(b2) - dayNum(a2));
 function detectBreak(dates, today2) {
   const none = { status: "none", lastActive: null, returnedOn: null, gapDays: 0 };
   const days = [...new Set(dates)].filter((d2) => d2 <= today2).sort().reverse();
   if (days.length === 0) return none;
-  const sinceLast = daysBetween(days[0], today2);
+  const sinceLast = daysBetween2(days[0], today2);
   if (sinceLast >= BREAK_DAYS) return { status: "away", lastActive: days[0], returnedOn: today2, gapDays: sinceLast };
   for (let i2 = 0; i2 < days.length - 1; i2++) {
-    if (daysBetween(days[i2], today2) > RETURN_WINDOW_DAYS) break;
-    const gap = daysBetween(days[i2 + 1], days[i2]);
+    if (daysBetween2(days[i2], today2) > RETURN_WINDOW_DAYS) break;
+    const gap = daysBetween2(days[i2 + 1], days[i2]);
     if (gap >= BREAK_DAYS) return { status: "returning", lastActive: days[i2 + 1], returnedOn: days[i2], gapDays: gap };
   }
   return none;
@@ -259724,7 +260173,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     const end = `${month}-${String(new Date(y2, m3, 0).getDate()).padStart(2, "0")}`;
     const prevMonth = m3 === 1 ? ym(y2 - 1, 12) : ym(y2, m3 - 1);
     const sessions = await storage.getTrainingSessions(userId);
-    const sum = (list) => ({
+    const sum2 = (list) => ({
       workouts: list.length,
       minutes: list.reduce((s2, w2) => s2 + w2.minutes, 0),
       volumeGrams: list.reduce((s2, w2) => s2 + w2.volumeGrams, 0),
@@ -259759,8 +260208,8 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     }).sort((a2, b2) => b2.records.length - a2.records.length || a2.name.localeCompare(b2.name));
     res.json({
       month,
-      ...sum(inMonth),
-      previous: sum(inPrev),
+      ...sum2(inMonth),
+      previous: sum2(inPrev),
       prs,
       firstMonth: sessions.length ? sessions[0].date.slice(0, 7) : month
     });
@@ -260632,6 +261081,177 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const date2 = req.query.date || (/* @__PURE__ */ new Date()).toLocaleDateString("en-CA");
     const summary = await storage.getHeartRateSummary(userId, date2);
     res.json(summary.map((r2) => ({ ts: r2.ts.getTime(), bpm: r2.bpm })));
+  });
+  const challengeIdOf = (raw) => {
+    const id = Number(raw);
+    return Number.isInteger(id) && id > 0 ? id : null;
+  };
+  const toChallengeMember = (m3) => ({
+    id: m3.id,
+    name: m3.name,
+    username: m3.username,
+    avatarUrl: avatarUrl(m3),
+    initials: (m3.name[0] ?? "?").toUpperCase(),
+    color: friendColor(m3.id),
+    duoId: m3.duoId,
+    joinedAt: m3.joinedAt
+  });
+  const duoChoice = external_exports.union([
+    external_exports.object({ mode: external_exports.literal("new"), name: external_exports.string().max(30).nullish() }),
+    external_exports.object({ mode: external_exports.literal("join"), duoId: external_exports.number().int().positive() })
+  ]);
+  const challengeFail = (res, err, fallback) => {
+    if (err instanceof ChallengeError) return res.status(err.status).json({ message: err.message });
+    console.error(fallback, err);
+    res.status(500).json({ message: fallback });
+  };
+  async function challengeDetail(id, userId, today2, markSeen) {
+    const r2 = await storage.challenges.detail(id, userId, today2, markSeen);
+    if (!r2) return null;
+    const { memberRows, ...rest } = r2.detail;
+    return { ...rest, members: memberRows.map(toChallengeMember) };
+  }
+  app2.get("/api/challenges", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = req.user.id;
+    const today2 = clientToday(req.query.today);
+    try {
+      const ids = await storage.challenges.listIds(userId);
+      const details = await Promise.all(ids.map((id) => challengeDetail(id, userId, today2, false)));
+      res.json(details.filter(Boolean).map((d2) => summarize(d2)));
+    } catch (err) {
+      challengeFail(res, err, "Couldn't load your challenges.");
+    }
+  });
+  app2.post("/api/challenges", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const today2 = clientToday(req.body?.today);
+    const input = validateChallenge(req.body, today2);
+    if (typeof input === "string") return res.status(400).json({ message: input });
+    try {
+      res.json(await storage.challenges.create(req.user.id, input));
+    } catch (err) {
+      challengeFail(res, err, "Couldn't create the challenge.");
+    }
+  });
+  app2.get("/api/challenges/code/:code", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const code = String(req.params.code ?? "").trim().toUpperCase();
+    if (!/^[A-Z0-9]{5}$/.test(code)) return res.status(400).json({ message: "Codes are 5 letters and numbers." });
+    try {
+      const p3 = await storage.challenges.preview(code);
+      if (!p3) return res.status(404).json({ message: "No challenge has that code." });
+      const members = p3.memberRows.map(toChallengeMember);
+      const userId = req.user.id;
+      res.json({
+        challenge: p3.challenge,
+        ownerName: p3.ownerName,
+        memberCount: members.length,
+        faces: members.slice(0, 8).map(({ id, name, avatarUrl: avatarUrl2, initials, color }) => ({ id, name, avatarUrl: avatarUrl2, initials, color })),
+        // Pairs with a free spot, for duos challenges
+        openDuos: p3.duos.filter((d2) => d2.memberIds.length === 1).map((d2) => ({
+          id: d2.id,
+          name: d2.name,
+          members: d2.memberIds.map((id) => members.find((m3) => m3.id === id)).filter(Boolean)
+        })),
+        alreadyIn: members.some((m3) => m3.id === userId)
+      });
+    } catch (err) {
+      challengeFail(res, err, "Couldn't look up that code.");
+    }
+  });
+  app2.post("/api/challenges/join", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const code = String(req.body?.code ?? "").trim().toUpperCase();
+    if (!/^[A-Z0-9]{5}$/.test(code)) return res.status(400).json({ message: "Codes are 5 letters and numbers." });
+    const duo = req.body?.duo == null ? null : duoChoice.safeParse(req.body.duo);
+    if (duo && !duo.success) return res.status(400).json({ message: "Pick a pair to join." });
+    try {
+      res.json(await storage.challenges.join(code, req.user.id, duo ? duo.data : null, clientToday(req.body?.today)));
+    } catch (err) {
+      challengeFail(res, err, "Couldn't join the challenge.");
+    }
+  });
+  app2.get("/api/challenges/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = challengeIdOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid challenge" });
+    try {
+      const d2 = await challengeDetail(id, req.user.id, clientToday(req.query.today), true);
+      if (!d2) return res.status(404).json({ message: "Challenge not found" });
+      res.json(d2);
+    } catch (err) {
+      challengeFail(res, err, "Couldn't load the challenge.");
+    }
+  });
+  app2.patch("/api/challenges/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = challengeIdOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid challenge" });
+    const body = external_exports.object({
+      name: external_exports.string().trim().min(1).max(40).optional(),
+      description: external_exports.string().trim().max(200).nullable().optional(),
+      endDate: external_exports.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()
+    }).safeParse(req.body);
+    if (!body.success) return res.status(400).json({ message: "Check the name and dates." });
+    try {
+      const c3 = await storage.challenges.getChallenge(id);
+      if (!c3 || !await storage.challenges.isMember(id, req.user.id)) return res.status(404).json({ message: "Challenge not found" });
+      const endDate = body.data.endDate;
+      if (endDate && (endDate < c3.startDate || shiftYmd(c3.startDate, MAX_DAYS - 1) < endDate)) {
+        return res.status(400).json({ message: "The end date has to be after the start and within a year." });
+      }
+      await storage.challenges.update(id, req.user.id, { ...body.data, description: body.data.description === "" ? null : body.data.description });
+      res.json({ ok: true });
+    } catch (err) {
+      challengeFail(res, err, "Couldn't update the challenge.");
+    }
+  });
+  app2.delete("/api/challenges/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = challengeIdOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid challenge" });
+    try {
+      await storage.challenges.remove(id, req.user.id);
+      res.json({ ok: true });
+    } catch (err) {
+      challengeFail(res, err, "Couldn't delete the challenge.");
+    }
+  });
+  app2.post("/api/challenges/:id/leave", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = challengeIdOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid challenge" });
+    try {
+      await storage.challenges.leave(id, req.user.id);
+      res.json({ ok: true });
+    } catch (err) {
+      challengeFail(res, err, "Couldn't leave the challenge.");
+    }
+  });
+  app2.post("/api/challenges/:id/duo", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = challengeIdOf(req.params.id);
+    const duo = duoChoice.safeParse(req.body?.duo);
+    if (!id || !duo.success) return res.status(400).json({ message: "Pick a pair." });
+    try {
+      await storage.challenges.switchDuo(id, req.user.id, duo.data);
+      res.json({ ok: true });
+    } catch (err) {
+      challengeFail(res, err, "Couldn't change pairs.");
+    }
+  });
+  app2.patch("/api/challenges/:id/duo", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = challengeIdOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid challenge" });
+    const name = req.body?.name == null ? null : String(req.body.name).trim().slice(0, 30) || null;
+    try {
+      await storage.challenges.renameDuo(id, req.user.id, name);
+      res.json({ ok: true });
+    } catch (err) {
+      challengeFail(res, err, "Couldn't rename your pair.");
+    }
   });
   function friendColor(id) {
     const COLORS = ["#f8c8dc", "#c8e84c", "#ffb88c", "#9bd1ff", "#d3a8ff", "#a8f0c6", "#ffd6a5", "#b5ead7"];

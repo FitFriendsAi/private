@@ -15,6 +15,7 @@ import {
 } from "lucide-react-native";
 import { C, inkA, paperA } from "@/lib/theme";
 import { DistanceLeaderboard } from "@/components/activity/DistanceLeaderboard";
+import { ChallengesTab } from "@/components/challenges/ChallengesTab";
 import { Image } from "react-native";
 import {
   PersonAvatar, FollowButton, confirmUnfollow, photoUri, useFollowActions, useUnreadCount,
@@ -612,31 +613,7 @@ export default function FriendsScreen() {
         )}
 
         {/* ════════════ CHALLENGES ════════════ */}
-        {tab === "Challenges" && (
-          <View style={{ paddingHorizontal: 16, gap: 12 }}>
-            <Pressable
-              onPress={() => Alert.alert("Start a Challenge", "Coming soon!")}
-              style={({ pressed }) => ({
-                borderWidth: 1.5, borderStyle: "dashed", borderColor: C.line,
-                borderRadius: 18, paddingVertical: 16,
-                flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
-                opacity: pressed ? 0.7 : 1,
-              })}
-            >
-              <Plus size={16} color={muted} />
-              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: muted }}>
-                Start a challenge with friends
-              </Text>
-            </Pressable>
-
-            <View style={{ backgroundColor: card, borderRadius: 20, borderWidth: 1, borderColor: border, padding: 32, alignItems: "center", gap: 10 }}>
-              <Trophy size={32} color={muted} strokeWidth={1.5} />
-              <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: muted, textAlign: "center" }}>
-                Challenges coming soon!{"\n"}Add friends to get started.
-              </Text>
-            </View>
-          </View>
-        )}
+        {tab === "Challenges" && <ChallengesTab />}
 
       </ScrollView>
 

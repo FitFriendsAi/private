@@ -23,6 +23,7 @@ import {
   type Friendship, type ActiveRoutine, type RoutineDay, type UserBadge,
 } from "../shared/schema.js";
 import { archiveOps } from "./services/archive.js";
+import { challengeOps } from "./services/challenges.js";
 import { weeklyStreak, weeklyTargetFromRoutine, type WeeklyStreak } from "../shared/streak.js";
 
 // For Supabase connections, parse the URL ourselves and pass explicit params to pg
@@ -138,8 +139,12 @@ const sha256 = async (s: string) => (await import("crypto")).createHash("sha256"
 export const FASTED_MEAL = "fasted";
 
 const archives = archiveOps(db);
+const challenges = challengeOps(db);
 
 export const storage = {
+  // ── Challenges (see server/services/challenges.ts) ──
+  challenges,
+
   // ── Users ──────────────────────────────────────────────────────────────────
   async createUser(data: InsertUser): Promise<User> {
     const [user] = await db.insert(users).values(data).returning();

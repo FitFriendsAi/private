@@ -28,6 +28,8 @@ import {
 import { getStrengthStandard, computeThresholds, getLevelIndex, LEVEL_NAMES } from "../shared/strength-standards.js";
 import { runCheckIn, askCoach, clearConversation, resolveSuggestion, markUndone, weekProgress, CoachError } from "./services/coach.js";
 import { clientToday, getUserBreak } from "./services/comeback.js";
+import { ChallengeError, type MemberRow } from "./services/challenges.js";
+import { validateChallenge, summarize as summarizeChallenge, MAX_DAYS as MAX_CHALLENGE_DAYS, shiftYmd, type ChallengeDetail, type ChallengeMember } from "../shared/challenges.js";
 import { z } from "zod";
 
 /**
@@ -2950,6 +2952,165 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const date = (req.query.date as string) || new Date().toLocaleDateString("en-CA");
     const summary = await storage.getHeartRateSummary(userId, date);
     res.json(summary.map(r => ({ ts: r.ts.getTime(), bpm: r.bpm })));
+  });
+
+  // ── Challenges ─────────────────────────────────────────────────────────────
+  // Scores come from logged workouts, sets, steps and runs (see shared/challenges.ts).
+  const challengeIdOf = (raw: string) => { const id = Number(raw); return Number.isInteger(id) && id > 0 ? id : null; };
+  const toChallengeMember = (m: MemberRow): ChallengeMember => ({
+    id: m.id, name: m.name, username: m.username, avatarUrl: avatarUrl(m),
+    initials: (m.name[0] ?? "?").toUpperCase(), color: friendColor(m.id), duoId: m.duoId, joinedAt: m.joinedAt,
+  });
+  const duoChoice = z.union([
+    z.object({ mode: z.literal("new"), name: z.string().max(30).nullish() }),
+    z.object({ mode: z.literal("join"), duoId: z.number().int().positive() }),
+  ]);
+  const challengeFail = (res: Response, err: unknown, fallback: string) => {
+    if (err instanceof ChallengeError) return res.status(err.status).json({ message: err.message });
+    console.error(fallback, err);
+    res.status(500).json({ message: fallback });
+  };
+  async function challengeDetail(id: number, userId: number, today: string, markSeen: boolean): Promise<ChallengeDetail | null> {
+    const r = await storage.challenges.detail(id, userId, today, markSeen);
+    if (!r) return null;
+    const { memberRows, ...rest } = r.detail;
+    return { ...rest, members: memberRows.map(toChallengeMember) };
+  }
+
+  /** GET /api/challenges?today= — my challenges with my standing in each. */
+  app.get("/api/challenges", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = (req.user as any).id;
+    const today = clientToday(req.query.today);
+    try {
+      const ids = await storage.challenges.listIds(userId);
+      const details = await Promise.all(ids.map(id => challengeDetail(id, userId, today, false)));
+      res.json(details.filter(Boolean).map(d => summarizeChallenge(d!)));
+    } catch (err) { challengeFail(res, err, "Couldn't load your challenges."); }
+  });
+
+  /** POST /api/challenges { name, description, format, startDate, endDate, metrics, duoName, today } */
+  app.post("/api/challenges", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const today = clientToday(req.body?.today);
+    const input = validateChallenge(req.body, today);
+    if (typeof input === "string") return res.status(400).json({ message: input });
+    try {
+      res.json(await storage.challenges.create((req.user as any).id, input));
+    } catch (err) { challengeFail(res, err, "Couldn't create the challenge."); }
+  });
+
+  /** GET /api/challenges/code/:code — what you'd be joining. */
+  app.get("/api/challenges/code/:code", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const code = String(req.params.code ?? "").trim().toUpperCase();
+    if (!/^[A-Z0-9]{5}$/.test(code)) return res.status(400).json({ message: "Codes are 5 letters and numbers." });
+    try {
+      const p = await storage.challenges.preview(code);
+      if (!p) return res.status(404).json({ message: "No challenge has that code." });
+      const members = p.memberRows.map(toChallengeMember);
+      const userId = (req.user as any).id;
+      res.json({
+        challenge: p.challenge, ownerName: p.ownerName, memberCount: members.length,
+        faces: members.slice(0, 8).map(({ id, name, avatarUrl, initials, color }) => ({ id, name, avatarUrl, initials, color })),
+        // Pairs with a free spot, for duos challenges
+        openDuos: p.duos.filter(d => d.memberIds.length === 1).map(d => ({
+          id: d.id, name: d.name, members: d.memberIds.map(id => members.find(m => m.id === id)!).filter(Boolean),
+        })),
+        alreadyIn: members.some(m => m.id === userId),
+      });
+    } catch (err) { challengeFail(res, err, "Couldn't look up that code."); }
+  });
+
+  /** POST /api/challenges/join { code, duo?, today } */
+  app.post("/api/challenges/join", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const code = String(req.body?.code ?? "").trim().toUpperCase();
+    if (!/^[A-Z0-9]{5}$/.test(code)) return res.status(400).json({ message: "Codes are 5 letters and numbers." });
+    const duo = req.body?.duo == null ? null : duoChoice.safeParse(req.body.duo);
+    if (duo && !duo.success) return res.status(400).json({ message: "Pick a pair to join." });
+    try {
+      res.json(await storage.challenges.join(code, (req.user as any).id, duo ? duo.data : null, clientToday(req.body?.today)));
+    } catch (err) { challengeFail(res, err, "Couldn't join the challenge."); }
+  });
+
+  /** GET /api/challenges/:id?today= — members, pairs and everyone's daily values. */
+  app.get("/api/challenges/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = challengeIdOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid challenge" });
+    try {
+      const d = await challengeDetail(id, (req.user as any).id, clientToday(req.query.today), true);
+      if (!d) return res.status(404).json({ message: "Challenge not found" });
+      res.json(d);
+    } catch (err) { challengeFail(res, err, "Couldn't load the challenge."); }
+  });
+
+  /** PATCH /api/challenges/:id { name?, description?, endDate? } — owner only. */
+  app.patch("/api/challenges/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = challengeIdOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid challenge" });
+    const body = z.object({
+      name: z.string().trim().min(1).max(40).optional(),
+      description: z.string().trim().max(200).nullable().optional(),
+      endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    }).safeParse(req.body);
+    if (!body.success) return res.status(400).json({ message: "Check the name and dates." });
+    try {
+      const c = await storage.challenges.getChallenge(id);
+      if (!c || !(await storage.challenges.isMember(id, (req.user as any).id))) return res.status(404).json({ message: "Challenge not found" });
+      const endDate = body.data.endDate;
+      if (endDate && (endDate < c.startDate || shiftYmd(c.startDate, MAX_CHALLENGE_DAYS - 1) < endDate)) {
+        return res.status(400).json({ message: "The end date has to be after the start and within a year." });
+      }
+      await storage.challenges.update(id, (req.user as any).id, { ...body.data, description: body.data.description === "" ? null : body.data.description });
+      res.json({ ok: true });
+    } catch (err) { challengeFail(res, err, "Couldn't update the challenge."); }
+  });
+
+  app.delete("/api/challenges/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = challengeIdOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid challenge" });
+    try {
+      await storage.challenges.remove(id, (req.user as any).id);
+      res.json({ ok: true });
+    } catch (err) { challengeFail(res, err, "Couldn't delete the challenge."); }
+  });
+
+  app.post("/api/challenges/:id/leave", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = challengeIdOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid challenge" });
+    try {
+      await storage.challenges.leave(id, (req.user as any).id);
+      res.json({ ok: true });
+    } catch (err) { challengeFail(res, err, "Couldn't leave the challenge."); }
+  });
+
+  /** POST /api/challenges/:id/duo { duo } — move to a new or open pair. */
+  app.post("/api/challenges/:id/duo", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = challengeIdOf(req.params.id);
+    const duo = duoChoice.safeParse(req.body?.duo);
+    if (!id || !duo.success) return res.status(400).json({ message: "Pick a pair." });
+    try {
+      await storage.challenges.switchDuo(id, (req.user as any).id, duo.data);
+      res.json({ ok: true });
+    } catch (err) { challengeFail(res, err, "Couldn't change pairs."); }
+  });
+
+  /** PATCH /api/challenges/:id/duo { name } — rename my pair. */
+  app.patch("/api/challenges/:id/duo", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = challengeIdOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid challenge" });
+    const name = req.body?.name == null ? null : String(req.body.name).trim().slice(0, 30) || null;
+    try {
+      await storage.challenges.renameDuo(id, (req.user as any).id, name);
+      res.json({ ok: true });
+    } catch (err) { challengeFail(res, err, "Couldn't rename your pair."); }
   });
 
   // ── Social / Friends ───────────────────────────────────────────────────────
