@@ -16,7 +16,7 @@ import {
 import { C, inkA, paperA } from "@/lib/theme";
 import { DistanceLeaderboard } from "@/components/activity/DistanceLeaderboard";
 import { ChallengesTab } from "@/components/challenges/ChallengesTab";
-import { FeedList, NewPostButton } from "@/components/feed/FeedList";
+import { FeedList, FeedScopeToggle, NewPostButton } from "@/components/feed/FeedList";
 import { Image } from "react-native";
 import {
   PersonAvatar, FollowButton, confirmUnfollow, photoUri, useFollowActions, useUnreadCount,
@@ -72,6 +72,7 @@ export default function FriendsScreen() {
   const { card, cardBorder: border, text, muted, bg } = palette;
   const [tab, setTab]               = useState<Tab>("Feed");
   const [board, setBoard]           = useState<"points" | "distance">("points");
+  const [feedScope, setFeedScope]   = useState<"following" | "everyone">("following");
   const [showAddModal, setShowAddModal]   = useState(false);
   const [modalTab, setModalTab]           = useState<"add" | "invite">("add");
   const [addEmail, setAddEmail]           = useState("");
@@ -342,7 +343,8 @@ export default function FriendsScreen() {
             {/* Posts */}
             <View style={{ paddingHorizontal: 16, gap: 12 }}>
               <NewPostButton />
-              {friends.length === 0 && !loadingFriends ? (
+              <FeedScopeToggle value={feedScope} onChange={setFeedScope} />
+              {feedScope === "following" && friends.length === 0 && !loadingFriends ? (
                 <View style={{ backgroundColor: card, borderRadius: 20, borderWidth: 1, borderColor: border, padding: 28 }}>
                   {/* Icon + message */}
                   <View style={{ alignItems: "center", marginBottom: 20 }}>
@@ -392,7 +394,11 @@ export default function FriendsScreen() {
               ) : (
                 null
               )}
-              <FeedList emptyHint={friends.length === 0 ? null : "Posts from you and the people you follow show up here. Finished workouts, new badges and challenge wins post on their own."} />
+              {feedScope === "everyone" ? (
+                <FeedList key="everyone" src="everyone" emptyHint="Public posts from everyone on Balunce show up here. Nobody has posted one yet." />
+              ) : (
+                <FeedList key="following" emptyHint={friends.length === 0 ? null : "Posts from you and the people you follow show up here. Finished workouts, new badges and challenge wins post on their own."} />
+              )}
             </View>
           </View>
         )}

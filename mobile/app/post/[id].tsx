@@ -11,12 +11,12 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { X, Heart, MessageCircle, Send, MoreHorizontal, Trash2, ArrowUp } from "lucide-react-native";
+import { X, Heart, MessageCircle, Send, MoreHorizontal, Trash2, ArrowUp, Globe, Users } from "lucide-react-native";
 import { apiRequest } from "@/lib/api";
-import { FEED_KEY, loadMore, setCommentCount, sharePost, useFeed, useLike } from "@/lib/posts";
+import { dropPost, loadMore, setCommentCount, sharePost, sourceFromParam, useFeed, useLike, useSetAudience } from "@/lib/posts";
 import { PersonAvatar } from "@/components/social";
 import { SlideView, slidesFor } from "@/components/feed/PostSlides";
-import { postHeadline, timeAgo, MAX_COMMENT, type FeedPost, type PostComment } from "@shared/posts";
+import { postHeadline, timeAgo, MAX_COMMENT, type Audience, type FeedPost, type PostComment } from "@shared/posts";
 
 const WHITE = "#FFFFFF";
 const DIM = "rgba(255,255,255,0.65)";
@@ -27,9 +27,11 @@ export default function PostViewer() {
   const router = useRouter();
   const qc = useQueryClient();
   const { height: H, width: W } = useWindowDimensions();
-  const params = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string; from?: string }>();
   const id = Number(params.id);
-  const feed = useFeed();
+  // Swipe through the list the post was opened from
+  const src = useMemo(() => sourceFromParam(params.from), [params.from]);
+  const feed = useFeed(src);
   const inFeed = !!feed.data?.some(p => p.id === id);
   const single = useQuery<FeedPost>({
     queryKey: ["/api/posts", id],
@@ -58,8 +60,8 @@ export default function PostViewer() {
   useEffect(() => {
     if (!inFeed || loading.current || page < list.length - 3) return;
     loading.current = true;
-    loadMore(qc, list).finally(() => { loading.current = false; });
-  }, [page, list, inFeed, qc]);
+    loadMore(qc, list, src).finally(() => { loading.current = false; });
+  }, [page, list, inFeed, qc, src]);
 
   if (!list.length) {
     return (
@@ -105,6 +107,8 @@ function PostPage({ post, active, onClose, onComments, hint }: {
   const slides = useMemo(() => slidesFor(post), [post]);
   const [index, setIndex] = useState(0);
   const [menu, setMenu] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const audience = useSetAudience();
   const [note, setNote] = useState("");
   const [expanded, setExpanded] = useState(false);
   const go = (d: number) => setIndex(i => Math.max(0, Math.min(slides.length - 1, i + d)));
@@ -112,7 +116,7 @@ function PostPage({ post, active, onClose, onComments, hint }: {
   const del = useMutation({
     mutationFn: () => apiRequest("DELETE", `/api/posts/${post.id}`),
     onSuccess: () => {
-      qc.setQueryData<FeedPost[]>([FEED_KEY], old => old?.filter(p => p.id !== post.id));
+      dropPost(qc, post.id);
       setMenu(false);
       onClose();
     },
@@ -169,7 +173,10 @@ function PostPage({ post, active, onClose, onComments, hint }: {
           <PersonAvatar person={post.author} size={34} />
           <View pointerEvents="none" style={{ flex: 1 }}>
             <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: WHITE }} numberOfLines={1}>{post.author.name}</Text>
-            <Text style={{ fontFamily: "Sora", fontSize: 11, color: DIM }}>{timeAgo(post.createdAt)}</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+              <Text style={{ fontFamily: "Sora", fontSize: 11, color: DIM }}>{timeAgo(post.createdAt)} ·</Text>
+              {post.audience === "everyone" ? <Globe size={11} color={DIM} /> : <Users size={11} color={DIM} />}
+            </View>
           </View>
           {post.mine && (
             <Pressable onPress={() => setMenu(true)} hitSlop={10} accessibilityLabel="More" style={{ padding: 4 }}>
@@ -214,25 +221,68 @@ function PostPage({ post, active, onClose, onComments, hint }: {
         </View>
       ) : null}
 
-      <Modal visible={menu} transparent animationType="fade" onRequestClose={() => setMenu(false)}>
-        <Pressable onPress={() => setMenu(false)} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)" }} />
+      <Modal visible={menu} transparent animationType="fade" onRequestClose={() => { setMenu(false); setConfirmDelete(false); }}>
+        <Pressable onPress={() => { setMenu(false); setConfirmDelete(false); }} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)" }} />
         <View style={{ backgroundColor: "#151515", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: insets.bottom + 28, gap: 14 }}>
-          <Text style={{ fontFamily: "Sora-Bold", fontSize: 18, color: WHITE }}>Delete this post?</Text>
-          <Text style={{ fontFamily: "Sora", fontSize: 14, color: DIM, lineHeight: 20 }}>
-            It's removed from the feed for everyone, with its likes and comments. {post.kind !== "manual" ? "Your workouts and badges aren't touched." : ""}
-          </Text>
-          {del.isError && <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: LIKE_RED }}>{(del.error as Error).message}</Text>}
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <Pressable onPress={() => setMenu(false)} style={{ flex: 1, borderRadius: 999, borderWidth: 1, borderColor: "rgba(255,255,255,0.2)", paddingVertical: 13, alignItems: "center" }}>
-              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: WHITE }}>Cancel</Text>
-            </Pressable>
-            <Pressable onPress={() => del.mutate()} disabled={del.isPending}
-              style={{ flex: 1, flexDirection: "row", gap: 8, justifyContent: "center", borderRadius: 999, backgroundColor: LIKE_RED, paddingVertical: 13, alignItems: "center" }}>
-              {del.isPending ? <ActivityIndicator color={WHITE} /> : <><Trash2 size={16} color={WHITE} /><Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: WHITE }}>Delete</Text></>}
-            </Pressable>
-          </View>
+          {confirmDelete ? (
+            <>
+              <Text style={{ fontFamily: "Sora-Bold", fontSize: 18, color: WHITE }}>Delete this post?</Text>
+              <Text style={{ fontFamily: "Sora", fontSize: 14, color: DIM, lineHeight: 20 }}>
+                It's removed for everyone, with its likes and comments. {post.kind !== "manual" ? "Your workouts and badges aren't touched." : ""}
+              </Text>
+              {del.isError && <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: LIKE_RED }}>{(del.error as Error).message}</Text>}
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                <Pressable onPress={() => setConfirmDelete(false)} style={{ flex: 1, borderRadius: 999, borderWidth: 1, borderColor: "rgba(255,255,255,0.2)", paddingVertical: 13, alignItems: "center" }}>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: WHITE }}>Cancel</Text>
+                </Pressable>
+                <Pressable onPress={() => del.mutate()} disabled={del.isPending}
+                  style={{ flex: 1, flexDirection: "row", gap: 8, justifyContent: "center", borderRadius: 999, backgroundColor: LIKE_RED, paddingVertical: 13, alignItems: "center" }}>
+                  {del.isPending ? <ActivityIndicator color={WHITE} /> : <><Trash2 size={16} color={WHITE} /><Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: WHITE }}>Delete</Text></>}
+                </Pressable>
+              </View>
+            </>
+          ) : (
+            <>
+              <Text style={{ fontFamily: "Sora-Bold", fontSize: 16, color: WHITE }}>Who can see this</Text>
+              <AudiencePicker value={post.audience} onChange={a => a !== post.audience && audience.mutate({ post, audience: a })} />
+              {audience.isError && <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: LIKE_RED }}>{(audience.error as Error).message}</Text>}
+              <Pressable onPress={() => setConfirmDelete(true)}
+                style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 14, marginTop: 4, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)", opacity: pressed ? 0.6 : 1 })}>
+                <Trash2 size={18} color={LIKE_RED} />
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: LIKE_RED }}>Delete post</Text>
+              </Pressable>
+            </>
+          )}
         </View>
       </Modal>
+    </View>
+  );
+}
+
+const AUDIENCES: { key: Audience; label: string; sub: string; Icon: typeof Globe }[] = [
+  { key: "everyone", label: "Everyone", sub: "Anyone on Balunce", Icon: Globe },
+  { key: "followers", label: "Followers", sub: "Only people who follow you", Icon: Users },
+];
+
+function AudiencePicker({ value, onChange }: { value: Audience; onChange: (a: Audience) => void }) {
+  return (
+    <View style={{ gap: 8 }}>
+      {AUDIENCES.map(({ key, label, sub, Icon }) => {
+        const on = value === key;
+        return (
+          <Pressable key={key} onPress={() => onChange(key)} accessibilityRole="radio" accessibilityState={{ selected: on }}
+            style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: on ? WHITE : "rgba(255,255,255,0.15)" }}>
+            <Icon size={18} color={WHITE} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: WHITE }}>{label}</Text>
+              <Text style={{ fontFamily: "Sora", fontSize: 12, color: DIM }}>{sub}</Text>
+            </View>
+            <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: WHITE, alignItems: "center", justifyContent: "center" }}>
+              {on && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: WHITE }} />}
+            </View>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }

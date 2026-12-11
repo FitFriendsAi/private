@@ -3,9 +3,9 @@ import { useState } from "react";
 import { View, Text, Pressable, Image, ActivityIndicator } from "react-native";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Heart, MessageCircle, PenSquare, Images } from "lucide-react-native";
+import { Heart, MessageCircle, PenSquare, Images, Globe, Users } from "lucide-react-native";
 import { C } from "@/lib/theme";
-import { loadMore, useFeed, useLike } from "@/lib/posts";
+import { loadMore, sourceParam, useFeed, useLike, type FeedSource } from "@/lib/posts";
 import { PersonAvatar, photoUri } from "@/components/social";
 import { SlideView, slidesFor } from "@/components/feed/PostSlides";
 import { postHeadline, timeAgo, type FeedPost } from "@shared/posts";
@@ -26,9 +26,26 @@ export function NewPostButton() {
 }
 
 /** `emptyHint` null: show nothing when there are no posts (the screen has its own empty state). */
-export function FeedList({ emptyHint }: { emptyHint: string | null }) {
+/** Following / Everyone switch above the feed */
+export function FeedScopeToggle({ value, onChange }: { value: "following" | "everyone"; onChange: (v: "following" | "everyone") => void }) {
+  return (
+    <View style={{ flexDirection: "row", gap: 8 }}>
+      {([["following", "Following"], ["everyone", "Everyone"]] as const).map(([key, label]) => {
+        const on = value === key;
+        return (
+          <Pressable key={key} onPress={() => onChange(key)} accessibilityRole="tab" accessibilityState={{ selected: on }}
+            style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: on ? C.text : "transparent", borderWidth: 1, borderColor: on ? C.text : C.line }}>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: on ? C.bg : C.text2 }}>{label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function FeedList({ emptyHint, src = "following" }: { emptyHint: string | null; src?: FeedSource }) {
   const qc = useQueryClient();
-  const { data, isLoading, isError } = useFeed();
+  const { data, isLoading, isError } = useFeed(src);
   const [more, setMore] = useState<"idle" | "loading" | "done">("idle");
   const posts = data ?? [];
 
@@ -45,9 +62,9 @@ export function FeedList({ emptyHint }: { emptyHint: string | null }) {
   }
   return (
     <View style={{ gap: 12 }}>
-      {posts.map(p => <FeedCard key={p.id} post={p} />)}
+      {posts.map(p => <FeedCard key={p.id} post={p} src={src} />)}
       {posts.length >= 30 && more !== "done" && (
-        <Pressable onPress={async () => { setMore("loading"); const n = await loadMore(qc, posts).catch(() => 0); setMore(n ? "idle" : "done"); }}
+        <Pressable onPress={async () => { setMore("loading"); const n = await loadMore(qc, posts, src).catch(() => 0); setMore(n ? "idle" : "done"); }}
           style={{ paddingVertical: 14, alignItems: "center" }}>
           {more === "loading" ? <ActivityIndicator color={C.text} /> : <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text2 }}>Show older posts</Text>}
         </Pressable>
@@ -56,10 +73,10 @@ export function FeedList({ emptyHint }: { emptyHint: string | null }) {
   );
 }
 
-function FeedCard({ post }: { post: FeedPost }) {
+function FeedCard({ post, src }: { post: FeedPost; src: FeedSource }) {
   const router = useRouter();
   const like = useLike();
-  const open = () => router.push(`/post/${post.id}` as any);
+  const open = () => router.push(`/post/${post.id}?from=${sourceParam(src)}` as any);
   const slides = slidesFor(post);
   const text = post.kind === "manual" ? post.body : postHeadline(post);
   const showMedia = post.photos.length > 0 || post.kind !== "manual";
@@ -70,9 +87,14 @@ function FeedCard({ post }: { post: FeedPost }) {
         <PersonAvatar person={post.author} size={38} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text }} numberOfLines={1}>{post.mine ? `${post.author.name} (you)` : post.author.name}</Text>
-          <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted }}>
-            {timeAgo(post.createdAt)}{KIND_LABEL[post.kind] ? ` · ${KIND_LABEL[post.kind]}` : ""}
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+            <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted }}>
+              {timeAgo(post.createdAt)}{KIND_LABEL[post.kind] ? ` · ${KIND_LABEL[post.kind]}` : ""}{post.mine ? " ·" : ""}
+            </Text>
+            {post.mine && (post.audience === "everyone"
+              ? <Globe size={11} color={C.muted} accessibilityLabel="Everyone can see this" />
+              : <Users size={11} color={C.muted} accessibilityLabel="Followers can see this" />)}
+          </View>
         </View>
       </View>
 

@@ -8,6 +8,7 @@ import { apiRequest } from "@/lib/api";
 import { WebsiteLink, useMe, useFollows } from "@/components/social";
 import { ProfileHeader, FeedRow, DateSquare, ago } from "@/components/profile/ProfileHeader";
 import { BadgeEmblem } from "@/components/badges/BadgeEmblem";
+import { PostGrid } from "@/components/feed/PostGrid";
 import type { BadgeDef } from "@shared/badges";
 import { C, getAppearance, setAppearance, type Appearance } from "@/lib/theme";
 
@@ -16,14 +17,14 @@ const MODES: { key: Appearance; label: string }[] = [
   { key: "dark", label: "Dark" },
   { key: "system", label: "Auto" },
 ];
-const TABS = ["Activity", "Badges", "About"];
+const TABS = ["Posts", "Activity", "Badges", "About"];
 type Badge = BadgeDef & { earned: boolean; earnedAt: string | null };
 
 export default function ProfileScreen() {
   const router = useRouter();
   const { data: me } = useMe();
   const { data: follows } = useFollows();
-  const [tab, setTab] = useState("Activity");
+  const [tab, setTab] = useState("Posts");
   const back = () => (router.canGoBack() ? router.back() : router.navigate("/(tabs)"));
 
   return (
@@ -53,6 +54,7 @@ export default function ProfileScreen() {
           tabs={TABS} tab={tab} onTab={setTab}
         />
         <View style={{ paddingHorizontal: 20, paddingTop: 6 }}>
+          {tab === "Posts" && me?.id && <PostGrid authorId={me.id} mine emptyText="Your posts show up here, along with your shared workouts, badges and challenge wins." />}
           {tab === "Activity" && <ActivityTab />}
           {tab === "Badges" && <BadgesTab />}
           {tab === "About" && <AboutTab me={me} />}

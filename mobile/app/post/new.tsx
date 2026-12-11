@@ -5,12 +5,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
-import { X, ImagePlus, Dumbbell, Award, Trophy } from "lucide-react-native";
+import { X, ImagePlus, Dumbbell, Award, Trophy, Globe, Users } from "lucide-react-native";
 import { apiRequest } from "@/lib/api";
 import { C, inkA } from "@/lib/theme";
 import { FEED_KEY } from "@/lib/posts";
 import { shrink, useMe, PersonAvatar } from "@/components/social";
-import { MAX_BODY, MAX_PHOTOS, type AutoPostPrefs, type FeedPost } from "@shared/posts";
+import { MAX_BODY, MAX_PHOTOS, type Audience, type AutoPostPrefs, type FeedPost } from "@shared/posts";
 
 async function pickPhotos(room: number): Promise<string[]> {
   if (Platform.OS !== "web") {
@@ -47,6 +47,7 @@ export default function NewPost() {
   const [photos, setPhotos] = useState<string[]>([]);
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState("");
+  const [audience, setAudience] = useState<Audience>("everyone");
   const prefs = useQuery<AutoPostPrefs>({ queryKey: ["/api/post-prefs"], queryFn: () => apiRequest("GET", "/api/post-prefs") });
   const setPref = useMutation({
     mutationFn: (p: Partial<AutoPostPrefs>) => apiRequest<AutoPostPrefs>("PATCH", "/api/post-prefs", p),
@@ -55,9 +56,11 @@ export default function NewPost() {
   });
 
   const post = useMutation({
-    mutationFn: () => apiRequest<FeedPost>("POST", "/api/posts", { body, photos }, 60_000),
+    mutationFn: () => apiRequest<FeedPost>("POST", "/api/posts", { body, photos, audience }, 60_000),
     onSuccess: (p) => {
       qc.setQueryData<FeedPost[]>([FEED_KEY], old => [p, ...(old ?? [])]);
+      qc.invalidateQueries({ queryKey: [FEED_KEY, "everyone"] });
+      qc.invalidateQueries({ queryKey: [FEED_KEY, "author"] });
       close();
     },
     onError: (e: Error) => setError(e.message),
@@ -113,11 +116,17 @@ export default function NewPost() {
           </ScrollView>
 
           {error ? <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: C.danger }}>{error}</Text> : null}
-          <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted }}>Seen by you and the people who follow you.</Text>
+          <View style={{ gap: 8 }}>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text }}>Who can see this</Text>
+            <AudienceToggle value={audience} onChange={setAudience} />
+            <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted }}>
+              {audience === "everyone" ? "Anyone on Balunce, in the Everyone feed and on your profile." : "Only people who follow you."}
+            </Text>
+          </View>
 
           <View style={{ backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line, padding: 16, gap: 4, marginTop: 6 }}>
             <Text style={{ fontFamily: "Sora-Bold", fontSize: 15, color: C.text }}>Share automatically</Text>
-            <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted, marginBottom: 8 }}>Posted to your followers' feeds for you. Delete any of them anytime.</Text>
+            <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted, marginBottom: 8 }}>Posted for you. Delete any of them anytime.</Text>
             {AUTO.map(a => (
               <View key={a.key} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 }}>
                 <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: inkA(0.06), alignItems: "center", justifyContent: "center" }}>
@@ -132,9 +141,31 @@ export default function NewPost() {
                   trackColor={{ true: C.text, false: C.line }} thumbColor={C.bg} {...(Platform.OS === "web" ? { activeThumbColor: C.bg } as any : {})} />
               </View>
             ))}
+            <View style={{ borderTopWidth: 1, borderTopColor: C.line, marginTop: 6, paddingTop: 12, gap: 8 }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text }}>Who sees automatic posts</Text>
+              <AudienceToggle value={prefs.data?.audience ?? "followers"} disabled={!prefs.data}
+                onChange={a => setPref.mutate({ audience: a })} />
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+function AudienceToggle({ value, onChange, disabled }: { value: Audience; onChange: (a: Audience) => void; disabled?: boolean }) {
+  return (
+    <View style={{ flexDirection: "row", backgroundColor: inkA(0.06), borderRadius: 12, padding: 3, opacity: disabled ? 0.5 : 1 }}>
+      {([["everyone", "Everyone", Globe], ["followers", "Followers", Users]] as const).map(([key, label, Icon]) => {
+        const on = value === key;
+        return (
+          <Pressable key={key} onPress={() => onChange(key)} disabled={disabled} accessibilityRole="radio" accessibilityState={{ selected: on }}
+            style={{ flex: 1, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center", paddingVertical: 9, borderRadius: 9, backgroundColor: on ? C.text : "transparent" }}>
+            <Icon size={14} color={on ? C.bg : C.muted} />
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: on ? C.bg : C.muted }}>{label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }

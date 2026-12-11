@@ -246544,7 +246544,8 @@ function challengeOps(db2) {
 import { randomBytes } from "crypto";
 
 // shared/posts.ts
-var DEFAULT_AUTO_POST = { workouts: true, badges: true, challenges: true };
+var DEFAULT_AUTO_POST = { workouts: true, badges: true, challenges: true, audience: "followers" };
+var isAudience = (v2) => v2 === "everyone" || v2 === "followers";
 var MAX_PHOTOS = 4;
 var MAX_BODY = 1e3;
 var MAX_COMMENT = 500;
@@ -246603,6 +246604,9 @@ function postOps(db2, toAuthor) {
         "badges" boolean NOT NULL DEFAULT true,
         "challenges" boolean NOT NULL DEFAULT true
       )`);
+      await db2.execute(sql`ALTER TABLE "posts" ADD COLUMN IF NOT EXISTS "audience" text NOT NULL DEFAULT 'followers'`);
+      await db2.execute(sql`CREATE INDEX IF NOT EXISTS "posts_public_idx" ON "posts" ("id") WHERE "audience" = 'everyone'`);
+      await db2.execute(sql`ALTER TABLE "post_prefs" ADD COLUMN IF NOT EXISTS "audience" text NOT NULL DEFAULT 'followers'`);
     })().catch((err) => {
       ready = null;
       throw err;
@@ -246611,9 +246615,10 @@ function postOps(db2, toAuthor) {
   };
   const one = async (q2, tx = db2) => rowsOf3(await tx.execute(q2))[0];
   const visibleAuthors = (viewerId) => sql`(SELECT ${viewerId}::int UNION SELECT "friend_id" FROM "friendships" WHERE "user_id" = ${viewerId} AND "status" = 'accepted')`;
+  const canView = (viewerId) => sql`(p."audience" = 'everyone' OR p."user_id" IN ${visibleAuthors(viewerId)})`;
   async function canSee(viewerId, postId) {
     await ensure();
-    return !!await one(sql`SELECT 1 AS x FROM "posts" WHERE "id" = ${postId} AND "user_id" IN ${visibleAuthors(viewerId)}`);
+    return !!await one(sql`SELECT 1 AS x FROM "posts" p WHERE p."id" = ${postId} AND ${canView(viewerId)}`);
   }
   async function hydrate(viewerId, rows) {
     if (!rows.length) return [];
@@ -246644,15 +246649,16 @@ function postOps(db2, toAuthor) {
       likes: likeN.get(Number(r2.id)) ?? 0,
       liked: liked.has(Number(r2.id)),
       comments: commentN.get(Number(r2.id)) ?? 0,
-      mine: Number(r2.user_id) === viewerId
+      mine: Number(r2.user_id) === viewerId,
+      audience: r2.audience === "everyone" ? "everyone" : "followers"
     }));
   }
-  const POST_COLS = sql`p."id", p."user_id", p."kind", p."body", p."data", p."created_at", u."name", u."username", u."avatar_updated_at"`;
-  async function feed(viewerId, before, limit, authorId) {
+  const POST_COLS = sql`p."id", p."user_id", p."kind", p."body", p."data", p."audience", p."created_at", u."name", u."username", u."avatar_updated_at"`;
+  async function feed(viewerId, before, limit, opts = {}) {
     await ensure();
+    const where = opts.authorId ? sql`p."user_id" = ${opts.authorId} AND ${canView(viewerId)}` : opts.scope === "everyone" ? sql`p."audience" = 'everyone'` : sql`p."user_id" IN ${visibleAuthors(viewerId)}`;
     const r2 = await db2.execute(sql`SELECT ${POST_COLS} FROM "posts" p JOIN "users" u ON u."id" = p."user_id"
-      WHERE p."user_id" IN ${visibleAuthors(viewerId)}
-        ${authorId ? sql`AND p."user_id" = ${authorId}` : sql``}
+      WHERE ${where}
         ${before ? sql`AND p."id" < ${before}` : sql``}
       ORDER BY p."id" DESC LIMIT ${limit}`);
     return hydrate(viewerId, rowsOf3(r2));
@@ -246662,7 +246668,7 @@ function postOps(db2, toAuthor) {
     const r2 = await db2.execute(sql`SELECT ${POST_COLS} FROM "posts" p JOIN "users" u ON u."id" = p."user_id" WHERE p."id" = ${postId}`);
     return (await hydrate(viewerId, rowsOf3(r2)))[0] ?? null;
   }
-  async function create(userId, body, photos) {
+  async function create(userId, body, photos, audience = "followers") {
     await ensure();
     const text2 = body?.trim().slice(0, MAX_BODY) || null;
     if (!text2 && !photos.length) throw new PostError("Write something or add a photo.");
@@ -246671,7 +246677,7 @@ function postOps(db2, toAuthor) {
       if (typeof p3 !== "string" || p3.length > MAX_PHOTO_CHARS || !PHOTO_RE.test(p3)) throw new PostError("One of the photos couldn't be read. Try a different one.");
     }
     return db2.transaction(async (tx) => {
-      const r2 = await one(sql`INSERT INTO "posts" ("user_id", "kind", "body") VALUES (${userId}, 'manual', ${text2}) RETURNING "id"`, tx);
+      const r2 = await one(sql`INSERT INTO "posts" ("user_id", "kind", "body", "audience") VALUES (${userId}, 'manual', ${text2}, ${audience}) RETURNING "id"`, tx);
       const id = Number(r2.id);
       for (let i2 = 0; i2 < photos.length; i2++) {
         await tx.execute(sql`INSERT INTO "post_photos" ("post_id", "idx", "key", "data") VALUES (${id}, ${i2}, ${randomBytes(12).toString("hex")}, ${photos[i2]})`);
@@ -246681,20 +246687,22 @@ function postOps(db2, toAuthor) {
   }
   async function prefs(userId) {
     await ensure();
-    const r2 = await one(sql`SELECT "workouts", "badges", "challenges" FROM "post_prefs" WHERE "user_id" = ${userId}`);
-    return r2 ? { workouts: !!r2.workouts, badges: !!r2.badges, challenges: !!r2.challenges } : { ...DEFAULT_AUTO_POST };
+    const r2 = await one(sql`SELECT "workouts", "badges", "challenges", "audience" FROM "post_prefs" WHERE "user_id" = ${userId}`);
+    return r2 ? { workouts: !!r2.workouts, badges: !!r2.badges, challenges: !!r2.challenges, audience: r2.audience === "everyone" ? "everyone" : "followers" } : { ...DEFAULT_AUTO_POST };
   }
   async function setPrefs(userId, p3) {
     const next = { ...await prefs(userId), ...p3 };
-    await db2.execute(sql`INSERT INTO "post_prefs" ("user_id", "workouts", "badges", "challenges") VALUES (${userId}, ${next.workouts}, ${next.badges}, ${next.challenges})
-      ON CONFLICT ("user_id") DO UPDATE SET "workouts" = EXCLUDED."workouts", "badges" = EXCLUDED."badges", "challenges" = EXCLUDED."challenges"`);
+    await db2.execute(sql`INSERT INTO "post_prefs" ("user_id", "workouts", "badges", "challenges", "audience")
+      VALUES (${userId}, ${next.workouts}, ${next.badges}, ${next.challenges}, ${next.audience})
+      ON CONFLICT ("user_id") DO UPDATE SET "workouts" = EXCLUDED."workouts", "badges" = EXCLUDED."badges",
+        "challenges" = EXCLUDED."challenges", "audience" = EXCLUDED."audience"`);
     return next;
   }
   async function autoPost(userId, kind2, ref, data) {
     const p3 = await prefs(userId);
     const on = kind2 === "workout" ? p3.workouts : kind2 === "badges" ? p3.badges : p3.challenges;
     if (!on) return null;
-    const r2 = await one(sql`INSERT INTO "posts" ("user_id", "kind", "data", "ref") VALUES (${userId}, ${kind2}, ${JSON.stringify(data)}::jsonb, ${ref})
+    const r2 = await one(sql`INSERT INTO "posts" ("user_id", "kind", "data", "ref", "audience") VALUES (${userId}, ${kind2}, ${JSON.stringify(data)}::jsonb, ${ref}, ${p3.audience})
       ON CONFLICT ("ref") DO NOTHING RETURNING "id"`);
     return r2 ? Number(r2.id) : null;
   }
@@ -246747,6 +246755,11 @@ function postOps(db2, toAuthor) {
     const r2 = await db2.execute(sql`DELETE FROM "posts" WHERE "id" = ${postId} AND "user_id" = ${userId} RETURNING "id"`);
     return rowsOf3(r2).length > 0;
   }
+  async function setAudience(userId, postId, audience) {
+    await ensure();
+    const r2 = await db2.execute(sql`UPDATE "posts" SET "audience" = ${audience} WHERE "id" = ${postId} AND "user_id" = ${userId} RETURNING "id"`);
+    return rowsOf3(r2).length > 0;
+  }
   async function setLike(userId, postId, on) {
     if (!await canSee(userId, postId)) throw new PostError("Post not found", 404);
     if (on) await db2.execute(sql`INSERT INTO "post_likes" ("post_id", "user_id") VALUES (${postId}, ${userId}) ON CONFLICT DO NOTHING`);
@@ -246783,7 +246796,7 @@ function postOps(db2, toAuthor) {
     const r2 = await one(sql`SELECT "data" FROM "post_photos" WHERE "id" = ${photoId} AND "key" = ${key}`);
     return r2?.data ?? null;
   }
-  return { ensure, feed, get, create, prefs, setPrefs, autoPost, postWorkout, workoutSummary, remove, setLike, comments, addComment, deleteComment, photo };
+  return { ensure, feed, get, create, prefs, setPrefs, autoPost, postWorkout, workoutSummary, remove, setAudience, setLike, comments, addComment, deleteComment, photo };
 }
 
 // shared/streak.ts
@@ -261602,8 +261615,9 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const before = postIdOf(String(req.query.before ?? ""));
     const limit = Math.max(1, Math.min(Number(req.query.limit) || 20, 50));
     const author = postIdOf(String(req.query.author ?? "")) ?? void 0;
+    const scope = req.query.scope === "everyone" ? "everyone" : "following";
     try {
-      res.json(await posts.feed(req.user.id, before, limit, author));
+      res.json(await posts.feed(req.user.id, before, limit, { authorId: author, scope }));
     } catch (err) {
       postFail(res, err, "Couldn't load the feed.");
     }
@@ -261618,7 +261632,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
   });
   app2.patch("/api/post-prefs", async (req, res) => {
     if (!requireAuth(req, res)) return;
-    const body = external_exports.object({ workouts: external_exports.boolean().optional(), badges: external_exports.boolean().optional(), challenges: external_exports.boolean().optional() }).safeParse(req.body);
+    const body = external_exports.object({ workouts: external_exports.boolean().optional(), badges: external_exports.boolean().optional(), challenges: external_exports.boolean().optional(), audience: external_exports.enum(["everyone", "followers"]).optional() }).safeParse(req.body);
     if (!body.success) return res.status(400).json({ message: "Invalid settings" });
     try {
       res.json(await posts.setPrefs(req.user.id, body.data));
@@ -261630,7 +261644,12 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     if (!requireAuth(req, res)) return;
     const photos = Array.isArray(req.body?.photos) ? req.body.photos : [];
     try {
-      const id = await posts.create(req.user.id, typeof req.body?.body === "string" ? req.body.body : null, photos);
+      const id = await posts.create(
+        req.user.id,
+        typeof req.body?.body === "string" ? req.body.body : null,
+        photos,
+        isAudience(req.body?.audience) ? req.body.audience : "followers"
+      );
       res.json(await posts.get(req.user.id, id));
     } catch (err) {
       postFail(res, err, "Couldn't share your post.");
@@ -261646,6 +261665,17 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       res.json(p3);
     } catch (err) {
       postFail(res, err, "Couldn't load the post.");
+    }
+  });
+  app2.patch("/api/posts/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = postIdOf(req.params.id);
+    if (!id || !isAudience(req.body?.audience)) return res.status(400).json({ message: "Invalid request" });
+    try {
+      if (!await posts.setAudience(req.user.id, id, req.body.audience)) return res.status(404).json({ message: "Post not found" });
+      res.json(await posts.get(req.user.id, id));
+    } catch (err) {
+      postFail(res, err, "Couldn't change who can see this.");
     }
   });
   app2.delete("/api/posts/:id", async (req, res) => {

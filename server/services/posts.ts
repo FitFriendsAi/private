@@ -10,7 +10,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { randomBytes } from "crypto";
 import {
   DEFAULT_AUTO_POST, MAX_BODY, MAX_COMMENT, MAX_PHOTOS,
-  type AutoPostPrefs, type FeedPost, type PostAuthor, type PostComment, type PostData, type PostKind, type WorkoutPostData,
+  type Audience, type AutoPostPrefs, type FeedPost, type FeedScope, type PostAuthor, type PostComment, type PostData, type PostKind, type WorkoutPostData,
 } from "../../shared/posts.js";
 
 const rowsOf = (r: any): any[] => r?.rows ?? [];
@@ -66,17 +66,23 @@ export function postOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor) {
         "badges" boolean NOT NULL DEFAULT true,
         "challenges" boolean NOT NULL DEFAULT true
       )`);
+      // Who can see a post. Older posts were followers-only, so that's the default.
+      await db.execute(sql`ALTER TABLE "posts" ADD COLUMN IF NOT EXISTS "audience" text NOT NULL DEFAULT 'followers'`);
+      await db.execute(sql`CREATE INDEX IF NOT EXISTS "posts_public_idx" ON "posts" ("id") WHERE "audience" = 'everyone'`);
+      await db.execute(sql`ALTER TABLE "post_prefs" ADD COLUMN IF NOT EXISTS "audience" text NOT NULL DEFAULT 'followers'`);
     })().catch((err) => { ready = null; throw err; });
     return ready;
   };
   const one = async (q: SQL, tx: any = db) => rowsOf(await tx.execute(q))[0] as any;
 
-  /** Authors whose posts the viewer sees: themselves and everyone they follow. */
+  /** The viewer and everyone they follow. */
   const visibleAuthors = (viewerId: number) => sql`(SELECT ${viewerId}::int UNION SELECT "friend_id" FROM "friendships" WHERE "user_id" = ${viewerId} AND "status" = 'accepted')`;
+  /** Post `p` is the viewer's own, public, or by someone they follow. */
+  const canView = (viewerId: number) => sql`(p."audience" = 'everyone' OR p."user_id" IN ${visibleAuthors(viewerId)})`;
 
   async function canSee(viewerId: number, postId: number): Promise<boolean> {
     await ensure();
-    return !!(await one(sql`SELECT 1 AS x FROM "posts" WHERE "id" = ${postId} AND "user_id" IN ${visibleAuthors(viewerId)}`));
+    return !!(await one(sql`SELECT 1 AS x FROM "posts" p WHERE p."id" = ${postId} AND ${canView(viewerId)}`));
   }
 
   async function hydrate(viewerId: number, rows: any[]): Promise<FeedPost[]> {
@@ -104,17 +110,25 @@ export function postOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor) {
       photos: photoMap.get(Number(r.id)) ?? [],
       likes: likeN.get(Number(r.id)) ?? 0, liked: liked.has(Number(r.id)),
       comments: commentN.get(Number(r.id)) ?? 0, mine: Number(r.user_id) === viewerId,
+      audience: r.audience === "everyone" ? "everyone" : "followers",
     }));
   }
 
-  const POST_COLS = sql`p."id", p."user_id", p."kind", p."body", p."data", p."created_at", u."name", u."username", u."avatar_updated_at"`;
+  const POST_COLS = sql`p."id", p."user_id", p."kind", p."body", p."data", p."audience", p."created_at", u."name", u."username", u."avatar_updated_at"`;
 
-  /** Newest first. `before` is the last post id already shown. */
-  async function feed(viewerId: number, before: number | null, limit: number, authorId?: number): Promise<FeedPost[]> {
+  /**
+   * Newest first. `before` is the last post id already shown. With `authorId`:
+   * that person's posts the viewer may see. Otherwise `scope` "following" is
+   * the viewer's and followed people's posts; "everyone" is all public posts.
+   */
+  async function feed(viewerId: number, before: number | null, limit: number,
+    opts: { authorId?: number; scope?: FeedScope } = {}): Promise<FeedPost[]> {
     await ensure();
+    const where = opts.authorId ? sql`p."user_id" = ${opts.authorId} AND ${canView(viewerId)}`
+      : opts.scope === "everyone" ? sql`p."audience" = 'everyone'`
+      : sql`p."user_id" IN ${visibleAuthors(viewerId)}`;
     const r = await db.execute(sql`SELECT ${POST_COLS} FROM "posts" p JOIN "users" u ON u."id" = p."user_id"
-      WHERE p."user_id" IN ${visibleAuthors(viewerId)}
-        ${authorId ? sql`AND p."user_id" = ${authorId}` : sql``}
+      WHERE ${where}
         ${before ? sql`AND p."id" < ${before}` : sql``}
       ORDER BY p."id" DESC LIMIT ${limit}`);
     return hydrate(viewerId, rowsOf(r));
@@ -126,7 +140,7 @@ export function postOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor) {
     return (await hydrate(viewerId, rowsOf(r)))[0] ?? null;
   }
 
-  async function create(userId: number, body: string | null, photos: string[]): Promise<number> {
+  async function create(userId: number, body: string | null, photos: string[], audience: Audience = "followers"): Promise<number> {
     await ensure();
     const text = body?.trim().slice(0, MAX_BODY) || null;
     if (!text && !photos.length) throw new PostError("Write something or add a photo.");
@@ -135,7 +149,7 @@ export function postOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor) {
       if (typeof p !== "string" || p.length > MAX_PHOTO_CHARS || !PHOTO_RE.test(p)) throw new PostError("One of the photos couldn't be read. Try a different one.");
     }
     return db.transaction(async (tx: any) => {
-      const r = await one(sql`INSERT INTO "posts" ("user_id", "kind", "body") VALUES (${userId}, 'manual', ${text}) RETURNING "id"`, tx);
+      const r = await one(sql`INSERT INTO "posts" ("user_id", "kind", "body", "audience") VALUES (${userId}, 'manual', ${text}, ${audience}) RETURNING "id"`, tx);
       const id = Number(r.id);
       for (let i = 0; i < photos.length; i++) {
         await tx.execute(sql`INSERT INTO "post_photos" ("post_id", "idx", "key", "data") VALUES (${id}, ${i}, ${randomBytes(12).toString("hex")}, ${photos[i]})`);
@@ -146,13 +160,16 @@ export function postOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor) {
 
   async function prefs(userId: number): Promise<AutoPostPrefs> {
     await ensure();
-    const r = await one(sql`SELECT "workouts", "badges", "challenges" FROM "post_prefs" WHERE "user_id" = ${userId}`);
-    return r ? { workouts: !!r.workouts, badges: !!r.badges, challenges: !!r.challenges } : { ...DEFAULT_AUTO_POST };
+    const r = await one(sql`SELECT "workouts", "badges", "challenges", "audience" FROM "post_prefs" WHERE "user_id" = ${userId}`);
+    return r ? { workouts: !!r.workouts, badges: !!r.badges, challenges: !!r.challenges, audience: r.audience === "everyone" ? "everyone" : "followers" }
+      : { ...DEFAULT_AUTO_POST };
   }
   async function setPrefs(userId: number, p: Partial<AutoPostPrefs>): Promise<AutoPostPrefs> {
     const next = { ...(await prefs(userId)), ...p };
-    await db.execute(sql`INSERT INTO "post_prefs" ("user_id", "workouts", "badges", "challenges") VALUES (${userId}, ${next.workouts}, ${next.badges}, ${next.challenges})
-      ON CONFLICT ("user_id") DO UPDATE SET "workouts" = EXCLUDED."workouts", "badges" = EXCLUDED."badges", "challenges" = EXCLUDED."challenges"`);
+    await db.execute(sql`INSERT INTO "post_prefs" ("user_id", "workouts", "badges", "challenges", "audience")
+      VALUES (${userId}, ${next.workouts}, ${next.badges}, ${next.challenges}, ${next.audience})
+      ON CONFLICT ("user_id") DO UPDATE SET "workouts" = EXCLUDED."workouts", "badges" = EXCLUDED."badges",
+        "challenges" = EXCLUDED."challenges", "audience" = EXCLUDED."audience"`);
     return next;
   }
 
@@ -161,7 +178,7 @@ export function postOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor) {
     const p = await prefs(userId);
     const on = kind === "workout" ? p.workouts : kind === "badges" ? p.badges : p.challenges;
     if (!on) return null;
-    const r = await one(sql`INSERT INTO "posts" ("user_id", "kind", "data", "ref") VALUES (${userId}, ${kind}, ${JSON.stringify(data)}::jsonb, ${ref})
+    const r = await one(sql`INSERT INTO "posts" ("user_id", "kind", "data", "ref", "audience") VALUES (${userId}, ${kind}, ${JSON.stringify(data)}::jsonb, ${ref}, ${p.audience})
       ON CONFLICT ("ref") DO NOTHING RETURNING "id"`);
     return r ? Number(r.id) : null;
   }
@@ -216,6 +233,13 @@ export function postOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor) {
     return rowsOf(r).length > 0;
   }
 
+  /** The author changes who can see a post. */
+  async function setAudience(userId: number, postId: number, audience: Audience): Promise<boolean> {
+    await ensure();
+    const r = await db.execute(sql`UPDATE "posts" SET "audience" = ${audience} WHERE "id" = ${postId} AND "user_id" = ${userId} RETURNING "id"`);
+    return rowsOf(r).length > 0;
+  }
+
   async function setLike(userId: number, postId: number, on: boolean): Promise<{ likes: number; liked: boolean }> {
     if (!(await canSee(userId, postId))) throw new PostError("Post not found", 404);
     if (on) await db.execute(sql`INSERT INTO "post_likes" ("post_id", "user_id") VALUES (${postId}, ${userId}) ON CONFLICT DO NOTHING`);
@@ -256,5 +280,5 @@ export function postOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor) {
     return r?.data ?? null;
   }
 
-  return { ensure, feed, get, create, prefs, setPrefs, autoPost, postWorkout, workoutSummary, remove, setLike, comments, addComment, deleteComment, photo };
+  return { ensure, feed, get, create, prefs, setPrefs, autoPost, postWorkout, workoutSummary, remove, setAudience, setLike, comments, addComment, deleteComment, photo };
 }

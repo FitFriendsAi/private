@@ -30,6 +30,7 @@ import { runCheckIn, askCoach, clearConversation, resolveSuggestion, markUndone,
 import { clientToday, getUserBreak } from "./services/comeback.js";
 import { ChallengeError, type MemberRow } from "./services/challenges.js";
 import { PostError } from "./services/posts.js";
+import { isAudience } from "../shared/posts.js";
 import type { BadgeDef } from "../shared/badges.js";
 import { validateChallenge, summarize as summarizeChallenge, MAX_DAYS as MAX_CHALLENGE_DAYS, shiftYmd, challengeStatus, daysBetween, standings as challengeStandings, metricLabel, fmtValue as fmtChallengeValue, metricUnit as challengeMetricUnit, type ChallengeDetail, type ChallengeMember } from "../shared/challenges.js";
 import { z } from "zod";
@@ -3166,13 +3167,14 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     }
   };
 
-  /** GET /api/feed?before=&limit= — my posts and those of people I follow, newest first. */
+  /** GET /api/feed?before=&limit=&scope=following|everyone&author= — newest first. */
   app.get("/api/feed", async (req, res) => {
     if (!requireAuth(req, res)) return;
     const before = postIdOf(String(req.query.before ?? ""));
     const limit = Math.max(1, Math.min(Number(req.query.limit) || 20, 50));
     const author = postIdOf(String(req.query.author ?? "")) ?? undefined;
-    try { res.json(await posts.feed((req.user as any).id, before, limit, author)); }
+    const scope = req.query.scope === "everyone" ? "everyone" : "following";
+    try { res.json(await posts.feed((req.user as any).id, before, limit, { authorId: author, scope })); }
     catch (err) { postFail(res, err, "Couldn't load the feed."); }
   });
 
@@ -3183,18 +3185,19 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
   });
   app.patch("/api/post-prefs", async (req, res) => {
     if (!requireAuth(req, res)) return;
-    const body = z.object({ workouts: z.boolean().optional(), badges: z.boolean().optional(), challenges: z.boolean().optional() }).safeParse(req.body);
+    const body = z.object({ workouts: z.boolean().optional(), badges: z.boolean().optional(), challenges: z.boolean().optional(), audience: z.enum(["everyone", "followers"]).optional() }).safeParse(req.body);
     if (!body.success) return res.status(400).json({ message: "Invalid settings" });
     try { res.json(await posts.setPrefs((req.user as any).id, body.data)); }
     catch (err) { postFail(res, err, "Couldn't save your sharing settings."); }
   });
 
-  /** POST /api/posts { body, photos: data URLs } */
+  /** POST /api/posts { body, photos: data URLs, audience } (no audience: followers-only) */
   app.post("/api/posts", async (req, res) => {
     if (!requireAuth(req, res)) return;
     const photos = Array.isArray(req.body?.photos) ? req.body.photos : [];
     try {
-      const id = await posts.create((req.user as any).id, typeof req.body?.body === "string" ? req.body.body : null, photos);
+      const id = await posts.create((req.user as any).id, typeof req.body?.body === "string" ? req.body.body : null, photos,
+        isAudience(req.body?.audience) ? req.body.audience : "followers");
       res.json(await posts.get((req.user as any).id, id));
     } catch (err) { postFail(res, err, "Couldn't share your post."); }
   });
@@ -3208,6 +3211,17 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       if (!p) return res.status(404).json({ message: "Post not found" });
       res.json(p);
     } catch (err) { postFail(res, err, "Couldn't load the post."); }
+  });
+
+  /** PATCH /api/posts/:id { audience } — the author changes who can see it */
+  app.patch("/api/posts/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = postIdOf(req.params.id);
+    if (!id || !isAudience(req.body?.audience)) return res.status(400).json({ message: "Invalid request" });
+    try {
+      if (!(await posts.setAudience((req.user as any).id, id, req.body.audience))) return res.status(404).json({ message: "Post not found" });
+      res.json(await posts.get((req.user as any).id, id));
+    } catch (err) { postFail(res, err, "Couldn't change who can see this."); }
   });
 
   app.delete("/api/posts/:id", async (req, res) => {

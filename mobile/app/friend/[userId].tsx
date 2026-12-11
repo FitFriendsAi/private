@@ -13,6 +13,7 @@ import {
   GitCompareArrows, MessageCircle, ChevronRight,
 } from "lucide-react-native";
 import { ProfileHeader } from "@/components/profile/ProfileHeader";
+import { PostGrid } from "@/components/feed/PostGrid";
 import { C } from "@/lib/theme";
 import { PersonAvatar, WebsiteLink, confirmUnfollow, photoUri, useFollowActions } from "@/components/social";
 
@@ -240,6 +241,7 @@ export default function FriendProfileScreen() {
   const [period, setPeriod]             = useState<Period>("1M");
   const [h2hMode, setH2hMode]           = useState<"fair" | "absolute">("fair");
   const [compareMode, setCompareMode]   = useState(false);
+  const [postsTab, setPostsTab]         = useState(false);
   const [showExPicker, setShowExPicker] = useState(false);
   const [selectedEx, setSelectedEx]     = useState<any>(null);
   const [weightW, setWeightW]           = useState(0);
@@ -391,9 +393,9 @@ export default function FriendProfileScreen() {
           secondary={friendCard && friendCard.id !== user?.id
             ? { label: "Following", onPress: () => confirmUnfollow(friendCard.name, () => unfollow.mutate(friendCard.id, { onSuccess: () => router.back() })) }
             : undefined}
-          tabs={["Stats", "Compare"]}
-          tab={compareMode ? "Compare" : "Stats"}
-          onTab={t => setCompareMode(t === "Compare")}
+          tabs={["Stats", "Compare", "Posts"]}
+          tab={postsTab ? "Posts" : compareMode ? "Compare" : "Stats"}
+          onTab={t => { setPostsTab(t === "Posts"); if (t !== "Posts") setCompareMode(t === "Compare"); }}
         />
 
         {friendCard && (
@@ -418,6 +420,11 @@ export default function FriendProfileScreen() {
           </View>
         )}
 
+        {postsTab ? (
+          <View style={{ paddingHorizontal: 20 }}>
+            <PostGrid authorId={friendId} mine={friendId === user?.id} emptyText={`${friendCard?.name?.split(" ")[0] ?? "They"} hasn't posted yet.`} />
+          </View>
+        ) : (<>
         {/* ── Period picker ── */}
         <View style={{ flexDirection: "row", gap: 6, paddingHorizontal: 16, marginBottom: 16 }}>
           {PERIODS.map(p => (
@@ -744,6 +751,7 @@ export default function FriendProfileScreen() {
           </View>
 
         </View>
+        </>)}
       </ScrollView>
 
       {/* ── Exercise picker modal ── */}

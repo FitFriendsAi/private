@@ -1,9 +1,15 @@
 /**
  * Feed posts. People can post text with up to 4 photos, and some posts are
  * made automatically: a finished workout (with any new bests), newly earned
- * badges, and challenge wins. Posts are seen by the author and the people who
- * follow them.
+ * badges, and challenge wins. Each post is seen either by everyone on Balunce
+ * or only by the author's followers. Posts made before the setting existed,
+ * and automatic posts unless the user changes it, are followers-only.
  */
+
+/** Who can see a post */
+export type Audience = "everyone" | "followers";
+/** Which feed: people you follow (any audience), or everyone's public posts */
+export type FeedScope = "following" | "everyone";
 
 export type PostKind = "manual" | "workout" | "badges" | "challenge";
 
@@ -41,12 +47,14 @@ export interface FeedPost {
   liked: boolean;
   comments: number;
   mine: boolean;
+  audience: Audience;
 }
 
 export interface PostComment { id: number; body: string; createdAt: string; author: PostAuthor; mine: boolean }
 
-export interface AutoPostPrefs { workouts: boolean; badges: boolean; challenges: boolean }
-export const DEFAULT_AUTO_POST: AutoPostPrefs = { workouts: true, badges: true, challenges: true };
+export interface AutoPostPrefs { workouts: boolean; badges: boolean; challenges: boolean; /** for automatic posts */ audience: Audience }
+export const DEFAULT_AUTO_POST: AutoPostPrefs = { workouts: true, badges: true, challenges: true, audience: "followers" };
+export const isAudience = (v: unknown): v is Audience => v === "everyone" || v === "followers";
 
 export const MAX_PHOTOS = 4;
 export const MAX_BODY = 1000;
