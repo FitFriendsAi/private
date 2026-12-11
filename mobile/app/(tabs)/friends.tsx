@@ -256,6 +256,20 @@ export default function FriendsScreen() {
         >
           <UserPlus size={18} color={text} />
         </Pressable>
+        {/* Your own profile, same button as on Home */}
+        <Pressable
+          onPress={() => router.navigate("/(tabs)/profile")}
+          accessibilityLabel="Profile"
+          style={({ pressed }) => ({
+            width: 40, height: 40, borderRadius: 20,
+            backgroundColor: C.card, borderWidth: 1, borderColor: border,
+            alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1,
+          })}
+        >
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: text }}>
+            {(user?.name ?? "").slice(0, 1).toUpperCase()}
+          </Text>
+        </Pressable>
         </View>
       </View>
 
