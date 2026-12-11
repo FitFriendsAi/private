@@ -14,6 +14,7 @@ import {
   Target, Zap, Check, UserPlus, Trophy, X, Mail, Smartphone, Send, Search,
 } from "lucide-react-native";
 import { C, inkA, paperA } from "@/lib/theme";
+import { DistanceLeaderboard } from "@/components/activity/DistanceLeaderboard";
 import { Image } from "react-native";
 import {
   PersonAvatar, FollowButton, confirmUnfollow, photoUri, useFollowActions, useUnreadCount,
@@ -93,6 +94,7 @@ export default function FriendsScreen() {
   const unread      = useUnreadCount();
   const { card, cardBorder: border, text, muted, bg } = palette;
   const [tab, setTab]               = useState<Tab>("Feed");
+  const [board, setBoard]           = useState<"points" | "distance">("points");
   const [showAddModal, setShowAddModal]   = useState(false);
   const [modalTab, setModalTab]           = useState<"add" | "invite">("add");
   const [addEmail, setAddEmail]           = useState("");
@@ -465,6 +467,16 @@ export default function FriendsScreen() {
         {/* ════════════ LEADERBOARD ════════════ */}
         {tab === "Leaderboard" && (
           <View style={{ paddingHorizontal: 16, gap: 12 }}>
+            {/* Points or distance */}
+            <View style={{ flexDirection: "row", backgroundColor: inkA(0.07), borderRadius: 12, padding: 3 }}>
+              {(["points", "distance"] as const).map(m => (
+                <Pressable key={m} onPress={() => setBoard(m)}
+                  style={{ flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: "center", backgroundColor: board === m ? C.text : "transparent" }}>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: board === m ? C.bg : C.text }}>{m === "points" ? "Points" : "Distance"}</Text>
+                </Pressable>
+              ))}
+            </View>
+            {board === "distance" ? <DistanceLeaderboard /> : (<>
 
             {/* Your rank card */}
             <View style={{ backgroundColor: C.text, borderRadius: 20, padding: 18 }}>
@@ -581,6 +593,7 @@ export default function FriendsScreen() {
                 </View>
               ))}
             </View>
+            </>)}
           </View>
         )}
 

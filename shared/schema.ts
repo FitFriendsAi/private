@@ -430,3 +430,35 @@ export const tasks = pgTable("tasks", {
   userDateIdx: index("tasks_user_date_idx").on(t.userId, t.date),
 }));
 export type Task = typeof tasks.$inferSelect;
+
+// ─── Daily activity (steps, sleep, distance, active calories) ────────────────
+// One row per user per day. Each metric remembers where it came from
+// ("manual" or "apple_health"). The row dated 2000-01-01 holds the user's step
+// and sleep goals. Created by the server on first use (storage.ensureActivityTables).
+export const dailyActivity = pgTable("daily_activity", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  date: date("date").notNull(),
+  steps: integer("steps"),
+  stepsSource: text("steps_source"),
+  sleepMinutes: integer("sleep_minutes"),
+  sleepSource: text("sleep_source"),
+  distanceM: real("distance_m"),
+  distanceSource: text("distance_source"),
+  activeKcal: integer("active_kcal"),
+  activeKcalSource: text("active_kcal_source"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (t) => ({
+  userDateIdx: uniqueIndex("daily_activity_user_date_idx").on(t.userId, t.date),
+}));
+export type DailyActivity = typeof dailyActivity.$inferSelect;
+
+// Private token a user's Apple Shortcut sends with each sync (only the hash is stored).
+export const healthImportTokens = pgTable("health_import_tokens", {
+  userId: integer("user_id").primaryKey().references(() => users.id),
+  tokenHash: text("token_hash").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  lastUsedAt: timestamp("last_used_at"),
+}, (t) => ({
+  hashIdx: uniqueIndex("health_import_tokens_hash_idx").on(t.tokenHash),
+}));

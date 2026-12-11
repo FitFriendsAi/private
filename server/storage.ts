@@ -10,7 +10,8 @@ import {
   nutritionTargets, waterLog, supplementLog, exercises, workoutTemplates,
   templateExercises, workouts, workoutSets, heartRateLog, savedMeals, mealIngredients,
   friendships, aiCoachPlans, activeRoutines, userBadges, messages, userPhotos, tasks,
-  type Message, type Task, type User, type UserProfile, type Goal, type BodyMeasurement, type ProgressPhoto, type FoodItem,
+  dailyActivity, healthImportTokens,
+  type Message, type Task, type DailyActivity, type User, type UserProfile, type Goal, type BodyMeasurement, type ProgressPhoto, type FoodItem,
   type FoodLogEntry, type NutritionTarget, type WaterLogEntry, type SupplementLogEntry,
   type Exercise, type WorkoutTemplate, type TemplateExercise, type Workout, type WorkoutSet,
   type HeartRateLogEntry, type InsertHeartRateLogEntry,
@@ -69,6 +70,48 @@ function ensureTasksTable(): Promise<void> {
   })().catch((err) => { tasksReady = null; throw err; });
   return tasksReady;
 }
+
+// Steps / sleep / distance / calories tables, created on first use like tasks.
+let activityReady: Promise<void> | null = null;
+function ensureActivityTables(): Promise<void> {
+  activityReady ??= (async () => {
+    await db.execute(sql`CREATE TABLE IF NOT EXISTS "daily_activity" (
+      "id" serial PRIMARY KEY NOT NULL,
+      "user_id" integer NOT NULL,
+      "date" date NOT NULL,
+      "steps" integer,
+      "steps_source" text,
+      "sleep_minutes" integer,
+      "sleep_source" text,
+      "distance_m" real,
+      "distance_source" text,
+      "active_kcal" integer,
+      "active_kcal_source" text,
+      "updated_at" timestamp DEFAULT now() NOT NULL,
+      CONSTRAINT "daily_activity_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "users"("id")
+    )`);
+    await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "daily_activity_user_date_idx" ON "daily_activity" ("user_id", "date")`);
+    await db.execute(sql`CREATE TABLE IF NOT EXISTS "health_import_tokens" (
+      "user_id" integer PRIMARY KEY NOT NULL,
+      "token_hash" text NOT NULL,
+      "created_at" timestamp DEFAULT now() NOT NULL,
+      "last_used_at" timestamp,
+      CONSTRAINT "health_import_tokens_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "users"("id")
+    )`);
+    await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "health_import_tokens_hash_idx" ON "health_import_tokens" ("token_hash")`);
+  })().catch((err) => { activityReady = null; throw err; });
+  return activityReady;
+}
+
+/** Date of the row that stores a user's step and sleep goals. */
+const ACTIVITY_GOALS_DATE = "2000-01-01";
+export const DEFAULT_STEP_GOAL = 10_000;
+export const DEFAULT_SLEEP_GOAL_MIN = 480;
+
+export type ActivityValues = Partial<Pick<DailyActivity,
+  "steps" | "stepsSource" | "sleepMinutes" | "sleepSource" | "distanceM" | "distanceSource" | "activeKcal" | "activeKcalSource">>;
+
+const sha256 = async (s: string) => (await import("crypto")).createHash("sha256").update(s).digest("hex");
 
 /** Meal type of the entry that marks a day as "didn't eat anything". */
 export const FASTED_MEAL = "fasted";
@@ -1489,6 +1532,95 @@ export const storage = {
   },
 
   // ── Active Routine ─────────────────────────────────────────────────────────
+  // ── Daily activity ──
+  async getActivity(userId: number, start: string, end: string): Promise<DailyActivity[]> {
+    await ensureActivityTables();
+    return db.select().from(dailyActivity)
+      .where(and(eq(dailyActivity.userId, userId), gte(dailyActivity.date, start), lte(dailyActivity.date, end)))
+      .orderBy(dailyActivity.date);
+  },
+
+  /** Insert or update one day; only the fields given are changed (null clears a metric). */
+  async upsertActivity(userId: number, date: string, values: ActivityValues): Promise<DailyActivity> {
+    await ensureActivityTables();
+    const [row] = await db.insert(dailyActivity)
+      .values({ userId, date, ...values, updatedAt: new Date() })
+      .onConflictDoUpdate({ target: [dailyActivity.userId, dailyActivity.date], set: { ...values, updatedAt: new Date() } })
+      .returning();
+    return row;
+  },
+
+  async getActivityGoals(userId: number): Promise<{ steps: number; sleepMinutes: number }> {
+    await ensureActivityTables();
+    const [row] = await db.select().from(dailyActivity)
+      .where(and(eq(dailyActivity.userId, userId), eq(dailyActivity.date, ACTIVITY_GOALS_DATE)));
+    return { steps: row?.steps ?? DEFAULT_STEP_GOAL, sleepMinutes: row?.sleepMinutes ?? DEFAULT_SLEEP_GOAL_MIN };
+  },
+
+  async setActivityGoals(userId: number, goals: { steps?: number; sleepMinutes?: number }) {
+    const values: ActivityValues = {};
+    if (goals.steps !== undefined) values.steps = goals.steps;
+    if (goals.sleepMinutes !== undefined) values.sleepMinutes = goals.sleepMinutes;
+    await this.upsertActivity(userId, ACTIVITY_GOALS_DATE, values);
+    return this.getActivityGoals(userId);
+  },
+
+  /** Total distance (meters) per user between two dates, for the leaderboard. */
+  async getDistanceTotals(userIds: number[], start: string, end: string): Promise<Map<number, number>> {
+    await ensureActivityTables();
+    if (!userIds.length) return new Map();
+    const rows = await db.select({ userId: dailyActivity.userId, total: sql<number>`coalesce(sum(${dailyActivity.distanceM}), 0)` })
+      .from(dailyActivity)
+      .where(and(inArray(dailyActivity.userId, userIds), gte(dailyActivity.date, start), lte(dailyActivity.date, end)))
+      .groupBy(dailyActivity.userId);
+    return new Map(rows.map(r => [r.userId, Number(r.total)]));
+  },
+
+  /** Per-workout duration, working-set count and volume (lbs) between two dates, for calorie estimates. */
+  async getWorkoutLoads(userId: number, start: string, end: string): Promise<{ date: string; minutes: number | null; sets: number; volumeLbs: number }[]> {
+    const rows = await db.select({
+      date: workouts.date,
+      minutes: workouts.durationMinutes,
+      sets: sql<number>`count(${workoutSets.id}) filter (where not coalesce(${workoutSets.isWarmup}, false))`,
+      volumeGrams: sql<number>`coalesce(sum(${workoutSets.weightGrams} * ${workoutSets.reps}) filter (where not coalesce(${workoutSets.isWarmup}, false)), 0)`,
+    })
+      .from(workouts)
+      .leftJoin(workoutSets, eq(workoutSets.workoutId, workouts.id))
+      .where(and(eq(workouts.userId, userId), gte(workouts.date, start), lte(workouts.date, end), sql`${workouts.completedAt} is not null`))
+      .groupBy(workouts.id, workouts.date, workouts.durationMinutes);
+    return rows.map(r => ({ date: r.date, minutes: r.minutes, sets: Number(r.sets), volumeLbs: Number(r.volumeGrams) / 453.592 }));
+  },
+
+  // ── Apple Health (Shortcuts) sync tokens ──
+  /** Makes a new private sync token (replacing any old one) and returns it; only its hash is stored. */
+  async createHealthImportToken(userId: number): Promise<string> {
+    await ensureActivityTables();
+    const token = (await import("crypto")).randomBytes(24).toString("base64url");
+    const tokenHash = await sha256(token);
+    await db.insert(healthImportTokens).values({ userId, tokenHash })
+      .onConflictDoUpdate({ target: healthImportTokens.userId, set: { tokenHash, createdAt: new Date(), lastUsedAt: null } });
+    return token;
+  },
+
+  async deleteHealthImportToken(userId: number): Promise<void> {
+    await ensureActivityTables();
+    await db.delete(healthImportTokens).where(eq(healthImportTokens.userId, userId));
+  },
+
+  async getHealthImportStatus(userId: number): Promise<{ connected: boolean; lastSyncAt: Date | null }> {
+    await ensureActivityTables();
+    const [row] = await db.select().from(healthImportTokens).where(eq(healthImportTokens.userId, userId));
+    return { connected: !!row, lastSyncAt: row?.lastUsedAt ?? null };
+  },
+
+  /** The user a sync token belongs to (and marks it used), or null. */
+  async userForHealthImportToken(token: string): Promise<number | null> {
+    await ensureActivityTables();
+    const [row] = await db.update(healthImportTokens).set({ lastUsedAt: new Date() })
+      .where(eq(healthImportTokens.tokenHash, await sha256(token))).returning({ userId: healthImportTokens.userId });
+    return row?.userId ?? null;
+  },
+
   // ── Tasks ──
   async getTasks(userId: number, start: string, end: string): Promise<Task[]> {
     await ensureTasksTable();

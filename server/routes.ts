@@ -2925,6 +2925,212 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     res.json(cards.filter(Boolean));
   });
 
+  // ── Daily activity: steps, sleep, distance, calories burned ────────────────
+  const ACT_DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+  const shiftDay = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return isoDay(d); };
+
+  /**
+   * Calories burned estimate for days without a device reading.
+   * Workouts: MET by how hard the session was (lbs moved per minute), 3.5 (light) to 6 (hard),
+   * active part only (MET − 1) × kg × hours. Steps: ~0.0005 kcal per step per kg (≈0.04 kcal/step
+   * at 80 kg); if only distance is known, ~0.6 kcal per kg per km.
+   */
+  function estimateActiveKcal(kg: number, loads: { minutes: number | null; sets: number; volumeLbs: number }[], steps: number | null, distanceM: number | null) {
+    let workoutKcal = 0;
+    for (const w of loads) {
+      const minutes = w.minutes && w.minutes > 0 ? Math.min(w.minutes, 240) : Math.max(15, w.sets * 2.5);
+      const lbsPerMin = w.volumeLbs / minutes;
+      const met = Math.max(3.5, Math.min(6, 3.5 + lbsPerMin / 250));
+      workoutKcal += (met - 1) * kg * (minutes / 60);
+    }
+    const moveKcal = steps != null && steps > 0 ? steps * 0.0005 * kg
+      : distanceM != null && distanceM > 0 ? 0.6 * kg * (distanceM / 1000) : 0;
+    return { total: Math.round(workoutKcal + moveKcal), workoutKcal: Math.round(workoutKcal), moveKcal: Math.round(moveKcal) };
+  }
+
+  async function bodyKg(userId: number) {
+    const m = await storage.getLatestMeasurement(userId);
+    return m?.weightGrams ? m.weightGrams / 1000 : 75;
+  }
+
+  /**
+   * GET /api/activity?start=YYYY-MM-DD&end=YYYY-MM-DD (at most 120 days)
+   * Each day's steps, sleep, distance and calories burned (device or entered,
+   * otherwise estimated), plus the user's step and sleep goals.
+   */
+  app.get("/api/activity", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const start = String(req.query.start ?? ""), end = String(req.query.end ?? "");
+    if (!ACT_DATE.test(start) || !ACT_DATE.test(end) || end < start || (Date.parse(end) - Date.parse(start)) / 86_400_000 > 120) {
+      return res.status(400).json({ message: "Invalid date range" });
+    }
+    const userId = (req.user as any).id;
+    try {
+      const [rows, goals, loads, kg, apple] = await Promise.all([
+        storage.getActivity(userId, start, end),
+        storage.getActivityGoals(userId),
+        storage.getWorkoutLoads(userId, start, end),
+        bodyKg(userId),
+        storage.getHealthImportStatus(userId),
+      ]);
+      const byDate = new Map(rows.map(r => [r.date, r]));
+      const dates = new Set<string>([...rows.map(r => r.date), ...loads.map(l => l.date)]);
+      const days = [...dates].sort().map(date => {
+        const r = byDate.get(date);
+        const est = estimateActiveKcal(kg, loads.filter(l => l.date === date), r?.steps ?? null, r?.distanceM ?? null);
+        return {
+          date,
+          steps: r?.steps ?? null, stepsSource: r?.stepsSource ?? null,
+          sleepMinutes: r?.sleepMinutes ?? null, sleepSource: r?.sleepSource ?? null,
+          distanceM: r?.distanceM ?? null, distanceSource: r?.distanceSource ?? null,
+          activeKcal: r?.activeKcal ?? null, activeKcalSource: r?.activeKcalSource ?? null,
+          estimatedKcal: est.total, estimatedWorkoutKcal: est.workoutKcal, estimatedMoveKcal: est.moveKcal,
+        };
+      });
+      res.json({ days, goals, appleHealth: apple });
+    } catch (err) {
+      console.error("activity error:", (err as Error).message);
+      res.status(500).json({ message: "Couldn't load activity" });
+    }
+  });
+
+  const actManual = z.object({
+    steps: z.number().int().min(0).max(200_000).nullable().optional(),
+    sleepMinutes: z.number().int().min(0).max(1440).nullable().optional(),
+    distanceM: z.number().min(0).max(500_000).nullable().optional(),
+    activeKcal: z.number().int().min(0).max(15_000).nullable().optional(),
+  }).strict();
+
+  /** PUT /api/activity/:date — values the user typed in (null clears one). */
+  app.put("/api/activity/:date", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const date = req.params.date;
+    const parsed = actManual.safeParse(req.body);
+    if (!ACT_DATE.test(date) || date < "2010-01-01" || date > shiftDay(isoDay(new Date()), 1) || !parsed.success) {
+      return res.status(400).json({ message: "Invalid entry" });
+    }
+    const b = parsed.data, values: Record<string, unknown> = {};
+    if (b.steps !== undefined)        Object.assign(values, { steps: b.steps, stepsSource: b.steps == null ? null : "manual" });
+    if (b.sleepMinutes !== undefined) Object.assign(values, { sleepMinutes: b.sleepMinutes, sleepSource: b.sleepMinutes == null ? null : "manual" });
+    if (b.distanceM !== undefined)    Object.assign(values, { distanceM: b.distanceM, distanceSource: b.distanceM == null ? null : "manual" });
+    if (b.activeKcal !== undefined)   Object.assign(values, { activeKcal: b.activeKcal, activeKcalSource: b.activeKcal == null ? null : "manual" });
+    if (!Object.keys(values).length) return res.status(400).json({ message: "Nothing to save" });
+    await storage.upsertActivity((req.user as any).id, date, values);
+    res.json({ ok: true });
+  });
+
+  app.patch("/api/activity/goals", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const parsed = z.object({
+      steps: z.number().int().min(500).max(100_000).optional(),
+      sleepMinutes: z.number().int().min(180).max(840).optional(),
+    }).strict().safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Steps 500–100,000; sleep 3–14 hours" });
+    res.json(await storage.setActivityGoals((req.user as any).id, parsed.data));
+  });
+
+  // Apple Health sync through an Apple Shortcut: the user creates a private token here and
+  // pastes it into the Shortcut, which posts their totals to /api/activity/import.
+  app.get("/api/activity/apple-health", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    res.json(await storage.getHealthImportStatus((req.user as any).id));
+  });
+  app.post("/api/activity/apple-health/token", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const token = await storage.createHealthImportToken((req.user as any).id);
+    // Behind Render's proxy req.protocol is "http"; the forwarded header has the real one
+    const proto = String(req.get("x-forwarded-proto") ?? req.protocol).split(",")[0].trim();
+    res.json({ token, endpoint: `${proto}://${req.get("host")}/api/activity/import` });
+  });
+  app.delete("/api/activity/apple-health/token", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    await storage.deleteHealthImportToken((req.user as any).id);
+    res.sendStatus(204);
+  });
+
+  /** "6,240" → 6240, "7,5" → 7.5, "7.5 hr" → 7.5 */
+  function looseNumber(v: unknown): number | null {
+    if (typeof v === "number") return Number.isFinite(v) ? v : null;
+    if (Array.isArray(v)) { const ns = v.map(looseNumber).filter((n): n is number => n != null); return ns.length ? ns.reduce((a, b) => a + b, 0) : null; }
+    if (typeof v !== "string") return null;
+    let s = v.trim().replace(/\s/g, "");
+    if (/^\d{1,3}(,\d{3})+(\.\d+)?/.test(s)) s = s.replace(/,/g, "");
+    else s = s.replace(",", ".");
+    const m = s.match(/-?\d+(\.\d+)?/);
+    return m ? Number(m[0]) : null;
+  }
+  /** Sleep sent as minutes, hours, seconds or text like "7 hr 32 min" → minutes. */
+  function sleepToMinutes(b: any): number | null {
+    if (b.sleepMinutes != null) return looseNumber(b.sleepMinutes);
+    if (b.sleepHours != null) { const h = looseNumber(b.sleepHours); return h == null ? null : h * 60; }
+    const v = b.sleep;
+    if (v == null) return null;
+    if (typeof v === "string") {
+      const hr = v.match(/(\d+(?:[.,]\d+)?)\s*h/i), mi = v.match(/(\d+)\s*m(?!s)/i);
+      if (hr || mi) return (hr ? Number(hr[1].replace(",", ".")) * 60 : 0) + (mi ? Number(mi[1]) : 0);
+    }
+    const n = looseNumber(v);
+    if (n == null) return null;
+    return n <= 24 ? n * 60 : n <= 1440 ? n : n / 60; // hours, minutes or seconds
+  }
+
+  /**
+   * POST /api/activity/import — called by the user's Apple Shortcut, not the app.
+   * Header X-Import-Token: <private token>. JSON body, every field optional:
+   * { date: "YYYY-MM-DD", steps, sleep | sleepHours | sleepMinutes, distance, distanceUnit: "mi"|"km"|"m", activeCalories }
+   */
+  app.post("/api/activity/import", async (req, res) => {
+    const token = String(req.headers["x-import-token"] ?? "").trim();
+    if (!token || token.length > 100) return res.status(401).json({ message: "Missing token" });
+    const userId = await storage.userForHealthImportToken(token);
+    if (!userId) return res.status(401).json({ message: "This sync link was turned off. Make a new one in the app." });
+
+    const b = req.body ?? {};
+    const today = isoDay(new Date());
+    const date = typeof b.date === "string" && ACT_DATE.test(b.date.trim()) ? b.date.trim() : today;
+    if (date < shiftDay(today, -60) || date > shiftDay(today, 1)) return res.status(400).json({ message: "Date out of range" });
+
+    const values: Record<string, unknown> = {};
+    const steps = looseNumber(b.steps);
+    if (steps != null && steps >= 0 && steps <= 200_000) Object.assign(values, { steps: Math.round(steps), stepsSource: "apple_health" });
+    const sleep = sleepToMinutes(b);
+    if (sleep != null && sleep > 0 && sleep <= 1440) Object.assign(values, { sleepMinutes: Math.round(sleep), sleepSource: "apple_health" });
+    const dist = looseNumber(b.distance);
+    if (dist != null && dist >= 0) {
+      let unit = String(b.distanceUnit ?? (typeof b.distance === "string" ? b.distance : "")).toLowerCase();
+      if (!/mi|km|m\b|meter/.test(unit)) {
+        const profile = await storage.getProfile(userId);
+        unit = profile?.weightUnitPref === "kg" ? "km" : "mi";
+      }
+      const meters = unit.includes("mi") ? dist * 1609.344 : unit.includes("km") ? dist * 1000 : dist;
+      if (meters <= 500_000) Object.assign(values, { distanceM: Math.round(meters), distanceSource: "apple_health" });
+    }
+    const kcal = looseNumber(b.activeCalories ?? b.activeEnergy);
+    if (kcal != null && kcal >= 0 && kcal <= 15_000) Object.assign(values, { activeKcal: Math.round(kcal), activeKcalSource: "apple_health" });
+
+    if (!Object.keys(values).length) return res.status(400).json({ message: "No steps, sleep, distance or calories in the request" });
+    await storage.upsertActivity(userId, date, values);
+    res.json({ ok: true, date, saved: Object.keys(values).filter(k => !k.endsWith("Source")) });
+  });
+
+  /** GET /api/friends/distance-leaderboard?days=7 — me + friends by distance covered. */
+  app.get("/api/friends/distance-leaderboard", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = (req.user as any).id;
+    const days = Math.max(1, Math.min(Number(req.query.days) || 7, 90));
+    const end = shiftDay(isoDay(new Date()), 1), start = shiftDay(isoDay(new Date()), -(days - 1));
+    const friends = await storage.getFriends(userId);
+    const ids = [userId, ...friends.map(f => f.friend.id)];
+    const totals = await storage.getDistanceTotals(ids, start, end);
+    const cards = (await Promise.all(ids.map(buildFriendCard))).filter(Boolean) as any[];
+    const rows = cards.map(c => ({
+      id: c.id, name: c.name, username: c.username, avatarUrl: c.avatarUrl, initials: c.initials, color: c.color,
+      distanceM: Math.round(totals.get(c.id) ?? 0), isMe: c.id === userId,
+    })).sort((a, b) => b.distanceM - a.distanceM);
+    res.json({ days, rows });
+  });
+
   // Leaderboard = me + friends with real points/streaks, ranked. (Must be before
   // "/api/friends/:id" so "leaderboard" isn't parsed as an id.)
   app.get("/api/friends/leaderboard", async (req, res) => {

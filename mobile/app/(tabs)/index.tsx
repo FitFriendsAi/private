@@ -23,6 +23,8 @@ import { buildChartBars, type ChartBar } from "@/lib/chart-utils";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { C, inkA, paperA, isDark } from "@/lib/theme";
 import { Ring } from "@/components/ui/Ring";
+import { Tile } from "@/components/ui/Tile";
+import { ActivityTiles } from "@/components/activity/ActivityTiles";
 import { BalunceMark } from "@/components/brand/BalunceLogo";
 import { DailyGoalsModal, type GoalField } from "@/components/DailyGoalsModal";
 
@@ -45,29 +47,6 @@ const MONTH_ABBR = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct",
 
 
 // ── Small metric card ────────────────────────────────────────────
-function Tile({ title, Icon, value, unit, onPress, children }: {
-  title: string; Icon: any; value: string; unit: string; onPress: () => void; children: React.ReactNode;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => ({ flex: 1, backgroundColor: C.card, borderRadius: 22, padding: 16, opacity: pressed ? 0.85 : 1 })}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 18 }}>
-        <Icon size={15} color={C.text} />
-        <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: C.text }}>{title}</Text>
-      </View>
-      <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 6 }}>
-        <View style={{ flexShrink: 1 }}>
-          <Text style={{ fontFamily: "Sora-Bold", fontSize: 22, color: C.text }} numberOfLines={1}>{value}</Text>
-          <Text style={{ fontFamily: "Sora", fontSize: 10, color: C.muted }} numberOfLines={1}>{unit}</Text>
-        </View>
-        {children}
-      </View>
-    </Pressable>
-  );
-}
-
 // ── Weight sparkline ─────────────────────────────────────────────
 function WeightSparkline({
   measurements,
@@ -896,6 +875,7 @@ export default function DashboardScreen() {
             <Ring progress={creatineGoal > 0 ? creatineGrams / creatineGoal : 0} size={52} />
           </Tile>
         </View>
+        <ActivityTiles />
       </ScrollView>
 
       {/* ── Workouts detail page ──────────────────────────────────── */}

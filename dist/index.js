@@ -26354,7 +26354,7 @@ var require_utils4 = __commonJS({
       postgresMd5PasswordHash,
       randomBytes: randomBytes2,
       deriveKey,
-      sha256,
+      sha256: sha2562,
       hashByName,
       hmacSha256,
       md5
@@ -26379,7 +26379,7 @@ var require_utils4 = __commonJS({
       const outer = await md5(Buffer.concat([Buffer.from(inner), salt]));
       return "md5" + outer;
     }
-    async function sha256(text2) {
+    async function sha2562(text2) {
       return await subtleCrypto.digest("SHA-256", text2);
     }
     async function hashByName(hashName, text2) {
@@ -41665,18 +41665,18 @@ var require_sha256 = __commonJS({
     (function(root, factory) {
       var exports2 = {};
       factory(exports2);
-      var sha256 = exports2["default"];
+      var sha2562 = exports2["default"];
       for (var k2 in exports2) {
-        sha256[k2] = exports2[k2];
+        sha2562[k2] = exports2[k2];
       }
       if (typeof module === "object" && typeof module.exports === "object") {
-        module.exports = sha256;
+        module.exports = sha2562;
       } else if (typeof define === "function" && define.amd) {
         define(function() {
-          return sha256;
+          return sha2562;
         });
       } else {
-        root.sha256 = sha256;
+        root.sha256 = sha2562;
       }
     })(exports, function(exports2) {
       "use strict";
@@ -42091,7 +42091,7 @@ var require_dist2 = __commonJS({
     exports.Webhook = exports.WebhookVerificationError = void 0;
     var timing_safe_equal_1 = require_timing_safe_equal();
     var base64 = require_base64();
-    var sha256 = require_sha256();
+    var sha2562 = require_sha256();
     var WEBHOOK_TOLERANCE_IN_SECONDS = 5 * 60;
     var ExtendableError = class _ExtendableError extends Error {
       constructor(message) {
@@ -42167,7 +42167,7 @@ var require_dist2 = __commonJS({
         const encoder = new TextEncoder();
         const timestampNumber = Math.floor(timestamp2.getTime() / 1e3);
         const toSign = encoder.encode(`${msgId}.${timestampNumber}.${payload}`);
-        const expectedSignature = base64.encode(sha256.hmac(this.key, toSign));
+        const expectedSignature = base64.encode(sha2562.hmac(this.key, toSign));
         return `v1,${expectedSignature}`;
       }
       verifyTimestamp(timestampHeader) {
@@ -245873,6 +245873,30 @@ var tasks = pgTable("tasks", {
 }, (t2) => ({
   userDateIdx: index("tasks_user_date_idx").on(t2.userId, t2.date)
 }));
+var dailyActivity = pgTable("daily_activity", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  date: date("date").notNull(),
+  steps: integer("steps"),
+  stepsSource: text("steps_source"),
+  sleepMinutes: integer("sleep_minutes"),
+  sleepSource: text("sleep_source"),
+  distanceM: real("distance_m"),
+  distanceSource: text("distance_source"),
+  activeKcal: integer("active_kcal"),
+  activeKcalSource: text("active_kcal_source"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull()
+}, (t2) => ({
+  userDateIdx: uniqueIndex("daily_activity_user_date_idx").on(t2.userId, t2.date)
+}));
+var healthImportTokens = pgTable("health_import_tokens", {
+  userId: integer("user_id").primaryKey().references(() => users.id),
+  tokenHash: text("token_hash").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  lastUsedAt: timestamp("last_used_at")
+}, (t2) => ({
+  hashIdx: uniqueIndex("health_import_tokens_hash_idx").on(t2.tokenHash)
+}));
 
 // server/storage.ts
 var _rawDbUrl = process.env.DATABASE_URL ?? "";
@@ -245918,6 +245942,43 @@ function ensureTasksTable() {
   });
   return tasksReady;
 }
+var activityReady = null;
+function ensureActivityTables() {
+  activityReady ??= (async () => {
+    await db.execute(sql`CREATE TABLE IF NOT EXISTS "daily_activity" (
+      "id" serial PRIMARY KEY NOT NULL,
+      "user_id" integer NOT NULL,
+      "date" date NOT NULL,
+      "steps" integer,
+      "steps_source" text,
+      "sleep_minutes" integer,
+      "sleep_source" text,
+      "distance_m" real,
+      "distance_source" text,
+      "active_kcal" integer,
+      "active_kcal_source" text,
+      "updated_at" timestamp DEFAULT now() NOT NULL,
+      CONSTRAINT "daily_activity_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "users"("id")
+    )`);
+    await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "daily_activity_user_date_idx" ON "daily_activity" ("user_id", "date")`);
+    await db.execute(sql`CREATE TABLE IF NOT EXISTS "health_import_tokens" (
+      "user_id" integer PRIMARY KEY NOT NULL,
+      "token_hash" text NOT NULL,
+      "created_at" timestamp DEFAULT now() NOT NULL,
+      "last_used_at" timestamp,
+      CONSTRAINT "health_import_tokens_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "users"("id")
+    )`);
+    await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "health_import_tokens_hash_idx" ON "health_import_tokens" ("token_hash")`);
+  })().catch((err) => {
+    activityReady = null;
+    throw err;
+  });
+  return activityReady;
+}
+var ACTIVITY_GOALS_DATE = "2000-01-01";
+var DEFAULT_STEP_GOAL = 1e4;
+var DEFAULT_SLEEP_GOAL_MIN = 480;
+var sha256 = async (s2) => (await import("crypto")).createHash("sha256").update(s2).digest("hex");
 var FASTED_MEAL = "fasted";
 var storage = {
   // ── Users ──────────────────────────────────────────────────────────────────
@@ -247042,6 +247103,70 @@ var storage = {
     }));
   },
   // ── Active Routine ─────────────────────────────────────────────────────────
+  // ── Daily activity ──
+  async getActivity(userId, start, end) {
+    await ensureActivityTables();
+    return db.select().from(dailyActivity).where(and(eq(dailyActivity.userId, userId), gte(dailyActivity.date, start), lte(dailyActivity.date, end))).orderBy(dailyActivity.date);
+  },
+  /** Insert or update one day; only the fields given are changed (null clears a metric). */
+  async upsertActivity(userId, date2, values) {
+    await ensureActivityTables();
+    const [row] = await db.insert(dailyActivity).values({ userId, date: date2, ...values, updatedAt: /* @__PURE__ */ new Date() }).onConflictDoUpdate({ target: [dailyActivity.userId, dailyActivity.date], set: { ...values, updatedAt: /* @__PURE__ */ new Date() } }).returning();
+    return row;
+  },
+  async getActivityGoals(userId) {
+    await ensureActivityTables();
+    const [row] = await db.select().from(dailyActivity).where(and(eq(dailyActivity.userId, userId), eq(dailyActivity.date, ACTIVITY_GOALS_DATE)));
+    return { steps: row?.steps ?? DEFAULT_STEP_GOAL, sleepMinutes: row?.sleepMinutes ?? DEFAULT_SLEEP_GOAL_MIN };
+  },
+  async setActivityGoals(userId, goals2) {
+    const values = {};
+    if (goals2.steps !== void 0) values.steps = goals2.steps;
+    if (goals2.sleepMinutes !== void 0) values.sleepMinutes = goals2.sleepMinutes;
+    await this.upsertActivity(userId, ACTIVITY_GOALS_DATE, values);
+    return this.getActivityGoals(userId);
+  },
+  /** Total distance (meters) per user between two dates, for the leaderboard. */
+  async getDistanceTotals(userIds, start, end) {
+    await ensureActivityTables();
+    if (!userIds.length) return /* @__PURE__ */ new Map();
+    const rows = await db.select({ userId: dailyActivity.userId, total: sql`coalesce(sum(${dailyActivity.distanceM}), 0)` }).from(dailyActivity).where(and(inArray(dailyActivity.userId, userIds), gte(dailyActivity.date, start), lte(dailyActivity.date, end))).groupBy(dailyActivity.userId);
+    return new Map(rows.map((r2) => [r2.userId, Number(r2.total)]));
+  },
+  /** Per-workout duration, working-set count and volume (lbs) between two dates, for calorie estimates. */
+  async getWorkoutLoads(userId, start, end) {
+    const rows = await db.select({
+      date: workouts.date,
+      minutes: workouts.durationMinutes,
+      sets: sql`count(${workoutSets.id}) filter (where not coalesce(${workoutSets.isWarmup}, false))`,
+      volumeGrams: sql`coalesce(sum(${workoutSets.weightGrams} * ${workoutSets.reps}) filter (where not coalesce(${workoutSets.isWarmup}, false)), 0)`
+    }).from(workouts).leftJoin(workoutSets, eq(workoutSets.workoutId, workouts.id)).where(and(eq(workouts.userId, userId), gte(workouts.date, start), lte(workouts.date, end), sql`${workouts.completedAt} is not null`)).groupBy(workouts.id, workouts.date, workouts.durationMinutes);
+    return rows.map((r2) => ({ date: r2.date, minutes: r2.minutes, sets: Number(r2.sets), volumeLbs: Number(r2.volumeGrams) / 453.592 }));
+  },
+  // ── Apple Health (Shortcuts) sync tokens ──
+  /** Makes a new private sync token (replacing any old one) and returns it; only its hash is stored. */
+  async createHealthImportToken(userId) {
+    await ensureActivityTables();
+    const token = (await import("crypto")).randomBytes(24).toString("base64url");
+    const tokenHash = await sha256(token);
+    await db.insert(healthImportTokens).values({ userId, tokenHash }).onConflictDoUpdate({ target: healthImportTokens.userId, set: { tokenHash, createdAt: /* @__PURE__ */ new Date(), lastUsedAt: null } });
+    return token;
+  },
+  async deleteHealthImportToken(userId) {
+    await ensureActivityTables();
+    await db.delete(healthImportTokens).where(eq(healthImportTokens.userId, userId));
+  },
+  async getHealthImportStatus(userId) {
+    await ensureActivityTables();
+    const [row] = await db.select().from(healthImportTokens).where(eq(healthImportTokens.userId, userId));
+    return { connected: !!row, lastSyncAt: row?.lastUsedAt ?? null };
+  },
+  /** The user a sync token belongs to (and marks it used), or null. */
+  async userForHealthImportToken(token) {
+    await ensureActivityTables();
+    const [row] = await db.update(healthImportTokens).set({ lastUsedAt: /* @__PURE__ */ new Date() }).where(eq(healthImportTokens.tokenHash, await sha256(token))).returning({ userId: healthImportTokens.userId });
+    return row?.userId ?? null;
+  },
   // ── Tasks ──
   async getTasks(userId, start, end) {
     await ensureTasksTable();
@@ -259850,6 +259975,195 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const friends = await storage.getFriends(userId);
     const cards = await Promise.all(friends.map((f3) => buildFriendCard(f3.friend.id)));
     res.json(cards.filter(Boolean));
+  });
+  const ACT_DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const isoDay = (d2) => d2.toISOString().slice(0, 10);
+  const shiftDay = (iso, n2) => {
+    const d2 = /* @__PURE__ */ new Date(`${iso}T12:00:00Z`);
+    d2.setUTCDate(d2.getUTCDate() + n2);
+    return isoDay(d2);
+  };
+  function estimateActiveKcal(kg, loads, steps, distanceM) {
+    let workoutKcal = 0;
+    for (const w2 of loads) {
+      const minutes = w2.minutes && w2.minutes > 0 ? Math.min(w2.minutes, 240) : Math.max(15, w2.sets * 2.5);
+      const lbsPerMin = w2.volumeLbs / minutes;
+      const met = Math.max(3.5, Math.min(6, 3.5 + lbsPerMin / 250));
+      workoutKcal += (met - 1) * kg * (minutes / 60);
+    }
+    const moveKcal = steps != null && steps > 0 ? steps * 5e-4 * kg : distanceM != null && distanceM > 0 ? 0.6 * kg * (distanceM / 1e3) : 0;
+    return { total: Math.round(workoutKcal + moveKcal), workoutKcal: Math.round(workoutKcal), moveKcal: Math.round(moveKcal) };
+  }
+  async function bodyKg(userId) {
+    const m3 = await storage.getLatestMeasurement(userId);
+    return m3?.weightGrams ? m3.weightGrams / 1e3 : 75;
+  }
+  app2.get("/api/activity", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const start = String(req.query.start ?? ""), end = String(req.query.end ?? "");
+    if (!ACT_DATE.test(start) || !ACT_DATE.test(end) || end < start || (Date.parse(end) - Date.parse(start)) / 864e5 > 120) {
+      return res.status(400).json({ message: "Invalid date range" });
+    }
+    const userId = req.user.id;
+    try {
+      const [rows, goals2, loads, kg, apple] = await Promise.all([
+        storage.getActivity(userId, start, end),
+        storage.getActivityGoals(userId),
+        storage.getWorkoutLoads(userId, start, end),
+        bodyKg(userId),
+        storage.getHealthImportStatus(userId)
+      ]);
+      const byDate = new Map(rows.map((r2) => [r2.date, r2]));
+      const dates = /* @__PURE__ */ new Set([...rows.map((r2) => r2.date), ...loads.map((l2) => l2.date)]);
+      const days = [...dates].sort().map((date2) => {
+        const r2 = byDate.get(date2);
+        const est = estimateActiveKcal(kg, loads.filter((l2) => l2.date === date2), r2?.steps ?? null, r2?.distanceM ?? null);
+        return {
+          date: date2,
+          steps: r2?.steps ?? null,
+          stepsSource: r2?.stepsSource ?? null,
+          sleepMinutes: r2?.sleepMinutes ?? null,
+          sleepSource: r2?.sleepSource ?? null,
+          distanceM: r2?.distanceM ?? null,
+          distanceSource: r2?.distanceSource ?? null,
+          activeKcal: r2?.activeKcal ?? null,
+          activeKcalSource: r2?.activeKcalSource ?? null,
+          estimatedKcal: est.total,
+          estimatedWorkoutKcal: est.workoutKcal,
+          estimatedMoveKcal: est.moveKcal
+        };
+      });
+      res.json({ days, goals: goals2, appleHealth: apple });
+    } catch (err) {
+      console.error("activity error:", err.message);
+      res.status(500).json({ message: "Couldn't load activity" });
+    }
+  });
+  const actManual = external_exports.object({
+    steps: external_exports.number().int().min(0).max(2e5).nullable().optional(),
+    sleepMinutes: external_exports.number().int().min(0).max(1440).nullable().optional(),
+    distanceM: external_exports.number().min(0).max(5e5).nullable().optional(),
+    activeKcal: external_exports.number().int().min(0).max(15e3).nullable().optional()
+  }).strict();
+  app2.put("/api/activity/:date", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const date2 = req.params.date;
+    const parsed = actManual.safeParse(req.body);
+    if (!ACT_DATE.test(date2) || date2 < "2010-01-01" || date2 > shiftDay(isoDay(/* @__PURE__ */ new Date()), 1) || !parsed.success) {
+      return res.status(400).json({ message: "Invalid entry" });
+    }
+    const b2 = parsed.data, values = {};
+    if (b2.steps !== void 0) Object.assign(values, { steps: b2.steps, stepsSource: b2.steps == null ? null : "manual" });
+    if (b2.sleepMinutes !== void 0) Object.assign(values, { sleepMinutes: b2.sleepMinutes, sleepSource: b2.sleepMinutes == null ? null : "manual" });
+    if (b2.distanceM !== void 0) Object.assign(values, { distanceM: b2.distanceM, distanceSource: b2.distanceM == null ? null : "manual" });
+    if (b2.activeKcal !== void 0) Object.assign(values, { activeKcal: b2.activeKcal, activeKcalSource: b2.activeKcal == null ? null : "manual" });
+    if (!Object.keys(values).length) return res.status(400).json({ message: "Nothing to save" });
+    await storage.upsertActivity(req.user.id, date2, values);
+    res.json({ ok: true });
+  });
+  app2.patch("/api/activity/goals", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const parsed = external_exports.object({
+      steps: external_exports.number().int().min(500).max(1e5).optional(),
+      sleepMinutes: external_exports.number().int().min(180).max(840).optional()
+    }).strict().safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Steps 500\u2013100,000; sleep 3\u201314 hours" });
+    res.json(await storage.setActivityGoals(req.user.id, parsed.data));
+  });
+  app2.get("/api/activity/apple-health", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    res.json(await storage.getHealthImportStatus(req.user.id));
+  });
+  app2.post("/api/activity/apple-health/token", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const token = await storage.createHealthImportToken(req.user.id);
+    const proto = String(req.get("x-forwarded-proto") ?? req.protocol).split(",")[0].trim();
+    res.json({ token, endpoint: `${proto}://${req.get("host")}/api/activity/import` });
+  });
+  app2.delete("/api/activity/apple-health/token", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    await storage.deleteHealthImportToken(req.user.id);
+    res.sendStatus(204);
+  });
+  function looseNumber(v2) {
+    if (typeof v2 === "number") return Number.isFinite(v2) ? v2 : null;
+    if (Array.isArray(v2)) {
+      const ns = v2.map(looseNumber).filter((n2) => n2 != null);
+      return ns.length ? ns.reduce((a2, b2) => a2 + b2, 0) : null;
+    }
+    if (typeof v2 !== "string") return null;
+    let s2 = v2.trim().replace(/\s/g, "");
+    if (/^\d{1,3}(,\d{3})+(\.\d+)?/.test(s2)) s2 = s2.replace(/,/g, "");
+    else s2 = s2.replace(",", ".");
+    const m3 = s2.match(/-?\d+(\.\d+)?/);
+    return m3 ? Number(m3[0]) : null;
+  }
+  function sleepToMinutes(b2) {
+    if (b2.sleepMinutes != null) return looseNumber(b2.sleepMinutes);
+    if (b2.sleepHours != null) {
+      const h2 = looseNumber(b2.sleepHours);
+      return h2 == null ? null : h2 * 60;
+    }
+    const v2 = b2.sleep;
+    if (v2 == null) return null;
+    if (typeof v2 === "string") {
+      const hr2 = v2.match(/(\d+(?:[.,]\d+)?)\s*h/i), mi = v2.match(/(\d+)\s*m(?!s)/i);
+      if (hr2 || mi) return (hr2 ? Number(hr2[1].replace(",", ".")) * 60 : 0) + (mi ? Number(mi[1]) : 0);
+    }
+    const n2 = looseNumber(v2);
+    if (n2 == null) return null;
+    return n2 <= 24 ? n2 * 60 : n2 <= 1440 ? n2 : n2 / 60;
+  }
+  app2.post("/api/activity/import", async (req, res) => {
+    const token = String(req.headers["x-import-token"] ?? "").trim();
+    if (!token || token.length > 100) return res.status(401).json({ message: "Missing token" });
+    const userId = await storage.userForHealthImportToken(token);
+    if (!userId) return res.status(401).json({ message: "This sync link was turned off. Make a new one in the app." });
+    const b2 = req.body ?? {};
+    const today2 = isoDay(/* @__PURE__ */ new Date());
+    const date2 = typeof b2.date === "string" && ACT_DATE.test(b2.date.trim()) ? b2.date.trim() : today2;
+    if (date2 < shiftDay(today2, -60) || date2 > shiftDay(today2, 1)) return res.status(400).json({ message: "Date out of range" });
+    const values = {};
+    const steps = looseNumber(b2.steps);
+    if (steps != null && steps >= 0 && steps <= 2e5) Object.assign(values, { steps: Math.round(steps), stepsSource: "apple_health" });
+    const sleep2 = sleepToMinutes(b2);
+    if (sleep2 != null && sleep2 > 0 && sleep2 <= 1440) Object.assign(values, { sleepMinutes: Math.round(sleep2), sleepSource: "apple_health" });
+    const dist = looseNumber(b2.distance);
+    if (dist != null && dist >= 0) {
+      let unit = String(b2.distanceUnit ?? (typeof b2.distance === "string" ? b2.distance : "")).toLowerCase();
+      if (!/mi|km|m\b|meter/.test(unit)) {
+        const profile = await storage.getProfile(userId);
+        unit = profile?.weightUnitPref === "kg" ? "km" : "mi";
+      }
+      const meters = unit.includes("mi") ? dist * 1609.344 : unit.includes("km") ? dist * 1e3 : dist;
+      if (meters <= 5e5) Object.assign(values, { distanceM: Math.round(meters), distanceSource: "apple_health" });
+    }
+    const kcal = looseNumber(b2.activeCalories ?? b2.activeEnergy);
+    if (kcal != null && kcal >= 0 && kcal <= 15e3) Object.assign(values, { activeKcal: Math.round(kcal), activeKcalSource: "apple_health" });
+    if (!Object.keys(values).length) return res.status(400).json({ message: "No steps, sleep, distance or calories in the request" });
+    await storage.upsertActivity(userId, date2, values);
+    res.json({ ok: true, date: date2, saved: Object.keys(values).filter((k2) => !k2.endsWith("Source")) });
+  });
+  app2.get("/api/friends/distance-leaderboard", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = req.user.id;
+    const days = Math.max(1, Math.min(Number(req.query.days) || 7, 90));
+    const end = shiftDay(isoDay(/* @__PURE__ */ new Date()), 1), start = shiftDay(isoDay(/* @__PURE__ */ new Date()), -(days - 1));
+    const friends = await storage.getFriends(userId);
+    const ids = [userId, ...friends.map((f3) => f3.friend.id)];
+    const totals = await storage.getDistanceTotals(ids, start, end);
+    const cards = (await Promise.all(ids.map(buildFriendCard))).filter(Boolean);
+    const rows = cards.map((c3) => ({
+      id: c3.id,
+      name: c3.name,
+      username: c3.username,
+      avatarUrl: c3.avatarUrl,
+      initials: c3.initials,
+      color: c3.color,
+      distanceM: Math.round(totals.get(c3.id) ?? 0),
+      isMe: c3.id === userId
+    })).sort((a2, b2) => b2.distanceM - a2.distanceM);
+    res.json({ days, rows });
   });
   app2.get("/api/friends/leaderboard", async (req, res) => {
     if (!requireAuth(req, res)) return;
