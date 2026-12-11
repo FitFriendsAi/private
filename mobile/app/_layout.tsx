@@ -77,6 +77,7 @@ export default function RootLayout() {
             <Stack.Screen name="weather" options={{ headerShown: false, animation: "slide_from_right" }} />
             <Stack.Screen name="schedule" options={{ headerShown: false, animation: "slide_from_right" }} />
             <Stack.Screen name="health-sync" options={{ headerShown: false, animation: "slide_from_right" }} />
+            <Stack.Screen name="your-data" options={{ headerShown: false, animation: "slide_from_right" }} />
             <Stack.Screen name="edit-profile" options={{ headerShown: false, animation: "slide_from_right" }} />
             <Stack.Screen name="messages/index" options={{ headerShown: false, animation: "slide_from_right" }} />
             <Stack.Screen name="messages/[userId]" options={{ headerShown: false, animation: "slide_from_right" }} />

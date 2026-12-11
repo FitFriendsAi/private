@@ -4,6 +4,7 @@ import {
   ActivityIndicator, Platform, Modal, KeyboardAvoidingView,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
@@ -13,7 +14,7 @@ import { lbsToGrams, gramsToLbs, todayStr, shiftDateStr, formatDate, confirmActi
 import {
   User, Scale, Activity, Heart, Check, LogOut,
   ChevronDown, X, RefreshCw,
-  ChevronLeft, ChevronRight, Pencil, Trash2,
+  ChevronLeft, ChevronRight, Pencil, Trash2, Archive,
 } from "lucide-react-native";
 import { C, inkA } from "@/lib/theme";
 
@@ -167,6 +168,7 @@ function sexLabel(v: string) {
 // ── Main ──────────────────────────────────────────────────────────────────
 export default function SettingsScreen() {
   const { user, logout } = useAuth();
+  const router = useRouter();
   const { palette } = useTheme();
   const { card, cardBorder: border, text, muted, accent, accentText, bg } = palette;
   const qc = useQueryClient();
@@ -284,6 +286,7 @@ export default function SettingsScreen() {
       qc.invalidateQueries({ queryKey: ["/api/measurements"] });
       qc.invalidateQueries({ queryKey: ["/api/tdee"] });
       qc.invalidateQueries({ queryKey: ["/api/targets"] });
+      qc.invalidateQueries({ queryKey: ["/api/comeback"] });
       Alert.alert("Saved", measurementForDate ? "Weight updated!" : "Weight saved!");
     },
     onError: () => Alert.alert("Error", "Could not save weight."),
@@ -359,6 +362,17 @@ export default function SettingsScreen() {
               <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.danger }}>Sign Out</Text>
             </Pressable>
           </View>
+
+          {/* ── Your data: fresh start and archives ── */}
+          <Pressable onPress={() => router.push("/your-data" as any)}
+            style={({ pressed }) => ({ backgroundColor: card, borderRadius: 20, borderWidth: 1, borderColor: border, padding: 16, marginBottom: 14, flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.8 : 1 })}>
+            <Archive size={15} color={muted} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 16, color: text }}>Your data</Text>
+              <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, marginTop: 2 }}>Fresh start, archives and downloads</Text>
+            </View>
+            <ChevronRight size={18} color={muted} />
+          </Pressable>
 
           {/* ── Energy Expenditure (Adaptive TDEE) ── */}
           <View style={{ backgroundColor: card, borderRadius: 20, borderWidth: 1, borderColor: border, padding: 16, marginBottom: 14 }}>

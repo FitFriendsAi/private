@@ -1,3 +1,4 @@
+import { WelcomeBackCard } from "@/components/WelcomeBackCard";
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import { useRouter, useFocusEffect } from "expo-router";
 import { ScrollView, View, Text, Pressable, Modal, TextInput, Platform, Alert, Animated, Dimensions, StatusBar, Easing } from "react-native";
@@ -728,6 +729,9 @@ export default function DashboardScreen() {
             </Pressable>
           )}
         </View>
+
+        {/* ── Back after a break ── */}
+        <WelcomeBackCard />
 
         {/* ── Weekly coach check-in reminder ── */}
         {(() => {

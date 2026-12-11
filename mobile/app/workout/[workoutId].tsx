@@ -22,8 +22,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
 import { useTheme } from "@/hooks/use-theme";
 import { useHealth } from "@/hooks/use-health";
-import { gramsToLbs, lbsToGrams } from "@/lib/utils";
+import { gramsToLbs, lbsToGrams, todayStr } from "@/lib/utils";
 import { suggestNextWeight } from "@shared/training";
+import { BREAK_DAYS, daysBetween, easeBackLbs, gapLabel } from "@shared/comeback";
 import { CelebrationModal } from "@/components/CelebrationModal";
 import { ArrowLeft, Check, Plus, X, Search, Link2 } from "lucide-react-native";
 import { C } from "@/lib/theme";
@@ -160,18 +161,26 @@ export default function WorkoutSessionScreen() {
     initial.forEach(ae => loadHistory(ae.exercise.id));
   }, [template]);
 
+  // Days since each exercise was last done; BREAK_DAYS+ means ease back in at lighter weights
+  const daysSinceLast = useMemo(() => {
+    const today = todayStr();
+    return Object.fromEntries(Object.entries(prevPerf).map(([id, p]) => [id, daysBetween(p.date.slice(0, 10), today)])) as Record<number, number>;
+  }, [prevPerf]);
+
   // Pre-fill empty weight/reps fields with previous performance, once it loads
   useEffect(() => {
     setExercises(prev => prev.map(ae => {
       const p = prevPerf[ae.exercise.id];
       if (!p) return ae;
+      const stale = (daysSinceLast[ae.exercise.id] ?? 0) >= BREAK_DAYS;
       let changed = false;
       const sets = ae.sets.map((s, si) => {
         const pSet = p.sets[si];
         if (!pSet) return s;
         let next = s;
         if (s.weight === "" && s.weightSource !== "user") {
-          next = { ...next, weight: String(gramsToLbs(pSet.weightGrams)), weightSource: "prev" };
+          const lbs = gramsToLbs(pSet.weightGrams);
+          next = { ...next, weight: String(stale ? easeBackLbs(lbs) : lbs), weightSource: "prev" };
           changed = true;
         }
         if (s.reps === "" && s.repsSource !== "user") {
@@ -182,7 +191,7 @@ export default function WorkoutSessionScreen() {
       });
       return changed ? { ...ae, sets } : ae;
     }));
-  }, [prevPerf]);
+  }, [prevPerf, daysSinceLast]);
 
   // ── Progressive-overload suggestions ──
   const suggestions = useMemo(() => {
@@ -190,6 +199,19 @@ export default function WorkoutSessionScreen() {
     for (const ae of exercises) {
       const prev = prevPerf[ae.exercise.id];
       if (!prev?.sets?.length) continue;
+      const days = daysSinceLast[ae.exercise.id] ?? 0;
+      if (days >= BREAK_DAYS) {
+        // Back after a break: start lighter than last time
+        const top = Math.max(...prev.sets.map(x => gramsToLbs(x.weightGrams)));
+        if (top > 0) {
+          const when = new Date(prev.date.slice(0, 10) + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+          out[ae.exercise.id] = {
+            weightGrams: lbsToGrams(easeBackLbs(top)),
+            note: `Last time (${when}) you lifted ${top} lb. After ${gapLabel(days)} off, start lighter and build back up over a couple of weeks.`,
+          };
+        }
+        continue;
+      }
       const suggestion = suggestNextWeight(
         prev.sets,
         targetRepsByExerciseId[ae.exercise.id],
@@ -198,7 +220,7 @@ export default function WorkoutSessionScreen() {
       if (suggestion) out[ae.exercise.id] = suggestion;
     }
     return out;
-  }, [exercises, prevPerf, targetRepsByExerciseId]);
+  }, [exercises, prevPerf, targetRepsByExerciseId, daysSinceLast]);
 
   // ── Elapsed timer ──
   useEffect(() => {

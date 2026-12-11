@@ -22,6 +22,7 @@ import {
   type InsertWorkoutTemplate, type InsertTemplateExercise, type InsertWorkout, type InsertWorkoutSet,
   type Friendship, type ActiveRoutine, type RoutineDay, type UserBadge,
 } from "../shared/schema.js";
+import { archiveOps } from "./services/archive.js";
 import { weeklyStreak, weeklyTargetFromRoutine, type WeeklyStreak } from "../shared/streak.js";
 
 // For Supabase connections, parse the URL ourselves and pass explicit params to pg
@@ -135,6 +136,8 @@ const sha256 = async (s: string) => (await import("crypto")).createHash("sha256"
 
 /** Meal type of the entry that marks a day as "didn't eat anything". */
 export const FASTED_MEAL = "fasted";
+
+const archives = archiveOps(db);
 
 export const storage = {
   // ── Users ──────────────────────────────────────────────────────────────────
@@ -1128,6 +1131,12 @@ export const storage = {
    *  Uses name-based aliasing so CSV-imported exercises (different IDs, same name)
    *  are matched back to the canonical template exercise ID. */
   async getLastWeightsForExercises(userId: number, exerciseIds: number[]): Promise<Record<number, number>> {
+    const lifts = await storage.getLastLifts(userId, exerciseIds);
+    return Object.fromEntries(Object.entries(lifts).map(([id, l]) => [id, l.grams]));
+  },
+
+  /** Like getLastWeightsForExercises, plus the date of that workout. */
+  async getLastLifts(userId: number, exerciseIds: number[]): Promise<Record<number, { grams: number; date: string }>> {
     if (exerciseIds.length === 0) return {};
 
     // 1. Look up the names of the requested exercises
@@ -1163,7 +1172,7 @@ export const storage = {
       .limit(50);
     if (recentWorkouts.length === 0) return {};
 
-    const result: Record<number, number> = {};
+    const result: Record<number, { grams: number; date: string }> = {};
     const found = new Set<number>(); // canonical IDs already resolved
 
     for (const w of recentWorkouts) {
@@ -1176,7 +1185,7 @@ export const storage = {
         if (!s.weightGrams || s.weightGrams <= 0) continue;
         const canonicalId = aliasToCanonical[s.exerciseId];
         if (canonicalId !== undefined && !found.has(canonicalId)) {
-          result[canonicalId] = s.weightGrams;
+          result[canonicalId] = { grams: s.weightGrams, date: String(w.date) };
           found.add(canonicalId);
         }
       }
@@ -1751,6 +1760,30 @@ export const storage = {
   async clearActiveRoutine(userId: number): Promise<void> {
     await db.delete(activeRoutines).where(eq(activeRoutines.userId, userId));
   },
+
+  // ── Coming back after a break ──────────────────────────────────────────────
+  /** Distinct days since `since` with a finished workout, food logged or a weigh-in. */
+  async getRecentActivityDays(userId: number, since: string): Promise<string[]> {
+    const r = await db.execute(sql`SELECT DISTINCT d FROM (
+      SELECT "date"::text AS d FROM "workouts" WHERE "user_id" = ${userId} AND "completed_at" IS NOT NULL AND "date" >= ${since}
+      UNION SELECT "date"::text FROM "food_log" WHERE "user_id" = ${userId} AND "date" >= ${since}
+      UNION SELECT "date"::text FROM "body_measurements" WHERE "user_id" = ${userId} AND "date" >= ${since}
+    ) x`);
+    return (r.rows as any[]).map(row => String(row.d));
+  },
+
+  // ── Fresh start: archive history, restore it later (server/services/archive.ts) ──
+  listArchives: (userId: number) => archives.list(userId),
+  async createFreshStart(userId: number, today: string) {
+    await Promise.all([ensureTasksTable(), ensureActivityTables()]);
+    return archives.create(userId, today);
+  },
+  getArchiveExport: (userId: number, archiveId: number) => archives.exportData(userId, archiveId),
+  async restoreArchive(userId: number, archiveId: number) {
+    await Promise.all([ensureTasksTable(), ensureActivityTables()]);
+    return archives.restore(userId, archiveId);
+  },
+  deleteArchive: (userId: number, archiveId: number) => archives.remove(userId, archiveId),
 
   /**
    * Compute total points for a user:

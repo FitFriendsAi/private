@@ -27,6 +27,7 @@ import {
 } from "../shared/schema.js";
 import { getStrengthStandard, computeThresholds, getLevelIndex, LEVEL_NAMES } from "../shared/strength-standards.js";
 import { runCheckIn, askCoach, clearConversation, resolveSuggestion, markUndone, weekProgress, CoachError } from "./services/coach.js";
+import { clientToday, getUserBreak } from "./services/comeback.js";
 import { z } from "zod";
 
 /**
@@ -2179,6 +2180,73 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     }
   });
 
+  // ── Coming back after a break ──────────────────────────────────────────────
+  /** GET /api/comeback?today=YYYY-MM-DD — whether the user is back after a break, and what to review. */
+  app.get("/api/comeback", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = (req.user as any).id;
+    const today = clientToday(req.query.today);
+    const info = await getUserBreak(userId, today);
+    if (info.status === "none") return res.json(info);
+    const [goals, latest] = await Promise.all([storage.getGoals(userId), storage.getLatestMeasurement(userId)]);
+    const expiredGoals = goals.filter(g => g.isActive && g.deadline && String(g.deadline) < today).length;
+    const weighedIn = !!latest && !!info.returnedOn && String(latest.date) >= info.returnedOn;
+    res.json({ ...info, expiredGoals, weighedIn });
+  });
+
+  // ── Fresh start archives ───────────────────────────────────────────────────
+  const archiveId = (raw: string) => { const id = Number(raw); return Number.isInteger(id) && id > 0 ? id : null; };
+
+  app.get("/api/archives", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    res.json(await storage.listArchives((req.user as any).id));
+  });
+
+  /** POST /api/archives { confirm: true, today } — fresh start: moves the history into a new archive. */
+  app.post("/api/archives", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    if (req.body?.confirm !== true) return res.status(400).json({ message: "Please confirm the fresh start." });
+    try {
+      const archive = await storage.createFreshStart((req.user as any).id, clientToday(req.body?.today));
+      if (!archive) return res.status(400).json({ message: "There's nothing to archive yet." });
+      res.json(archive);
+    } catch (err: any) {
+      console.error("[fresh-start] failed:", err?.message ?? err);
+      res.status(500).json({ message: "Couldn't start fresh. Nothing was changed. Please try again." });
+    }
+  });
+
+  /** GET /api/archives/:id/download — everything in the archive as a JSON file. */
+  app.get("/api/archives/:id/download", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = archiveId(req.params.id);
+    const data = id ? await storage.getArchiveExport((req.user as any).id, id) : null;
+    if (!data) return res.sendStatus(404);
+    const day = data.archive.createdAt.slice(0, 10);
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="balunce-archive-${day}.json"`);
+    res.send(JSON.stringify({ app: "Balunce", archivedAt: data.archive.createdAt, summary: data.archive.summary, exerciseNames: data.exerciseNames, tables: data.tables }, null, 1));
+  });
+
+  app.post("/api/archives/:id/restore", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = archiveId(req.params.id);
+    try {
+      if (!id || !(await storage.restoreArchive((req.user as any).id, id))) return res.sendStatus(404);
+      res.json({ ok: true });
+    } catch (err: any) {
+      console.error("[restore-archive] failed:", err?.message ?? err);
+      res.status(500).json({ message: "Couldn't restore. Nothing was changed. Please try again." });
+    }
+  });
+
+  app.delete("/api/archives/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = archiveId(req.params.id);
+    if (!id || !(await storage.deleteArchive((req.user as any).id, id))) return res.sendStatus(404);
+    res.json({ ok: true });
+  });
+
   // ── Badges ─────────────────────────────────────────────────────────────────
   /** GET /api/badges — full catalog with earned status + timestamp for each. */
   app.get("/api/badges", async (req, res) => {
@@ -2264,17 +2332,17 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
 
       // Top lifts: last weight for up to 12 most-logged exercises
       const topExerciseIds = loggedExerciseIds.slice(0, 12);
-      const lastWeights = topExerciseIds.length > 0
-        ? await storage.getLastWeightsForExercises(userId, topExerciseIds)
+      const lastLifts = topExerciseIds.length > 0
+        ? await storage.getLastLifts(userId, topExerciseIds)
         : {};
       const exerciseNameMap: Record<number, string> = {};
       for (const ex of allExercises) exerciseNameMap[ex.id] = ex.name;
 
       const topLiftsLines = topExerciseIds
-        .filter(id => lastWeights[id] && lastWeights[id] > 0)
+        .filter(id => lastLifts[id]?.grams > 0)
         .map(id => {
-          const lbs = Math.round(lastWeights[id] / 453.592);
-          return `  - ${exerciseNameMap[id] ?? `Exercise #${id}`}: ${lbs} lbs most recent`;
+          const lbs = Math.round(lastLifts[id].grams / 453.592);
+          return `  - ${exerciseNameMap[id] ?? `Exercise #${id}`}: ${lbs} lbs most recent (${lastLifts[id].date})`;
         });
 
       // Recent workout frequency
@@ -2488,15 +2556,16 @@ Return ONLY valid JSON (no markdown, no explanation):
       const loggedExerciseIds = await storage.getLoggedExerciseIds(userId);
 
       const topExerciseIds = loggedExerciseIds.slice(0, 20);
-      const lastWeights = topExerciseIds.length > 0
-        ? await storage.getLastWeightsForExercises(userId, topExerciseIds)
+      const lastLifts = topExerciseIds.length > 0
+        ? await storage.getLastLifts(userId, topExerciseIds)
         : {};
       const exerciseNameMap: Record<number, string> = {};
       for (const ex of allExercises) exerciseNameMap[ex.id] = ex.name;
 
       const currentExercises = templateExs.map((te: any) => {
-        const lbs = lastWeights[te.exerciseId] ? Math.round(lastWeights[te.exerciseId] / 453.592) : null;
-        return `  - ${te.exerciseName ?? exerciseNameMap[te.exerciseId] ?? "?"}: ${te.targetSets}×${te.targetReps}${lbs ? ` (last used: ${lbs} lbs)` : ""}`;
+        const last = lastLifts[te.exerciseId];
+        const lbs = last?.grams ? Math.round(last.grams / 453.592) : null;
+        return `  - ${te.exerciseName ?? exerciseNameMap[te.exerciseId] ?? "?"}: ${te.targetSets}×${te.targetReps}${lbs ? ` (last used: ${lbs} lbs on ${last!.date})` : ""}`;
       }).join("\n");
 
       const goals = await storage.getGoals(userId);

@@ -8,6 +8,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { storage } from "../storage.js";
 import { getAgeFromBirthDate } from "./goal-engine.js";
+import { getUserBreak } from "./comeback.js";
+import { gapLabel } from "../../shared/comeback.js";
 
 export const COACH_MODEL = "claude-opus-4-8";
 
@@ -94,13 +96,24 @@ async function buildContext(userId: number, preferences: CoachPreferences | null
 
   // Top lifts
   const loggedIds = (await storage.getLoggedExerciseIds(userId)).slice(0, 10);
-  const [lastWeights, allExercises] = await Promise.all([
-    storage.getLastWeightsForExercises(userId, loggedIds),
+  const today = new Date().toISOString().slice(0, 10);
+  const [lastLifts, allExercises, brk] = await Promise.all([
+    storage.getLastLifts(userId, loggedIds),
     storage.getExercises(userId),
+    getUserBreak(userId, today),
   ]);
   const nameOf: Record<number, string> = {};
   for (const ex of allExercises) nameOf[ex.id] = ex.name;
-  const lifts = loggedIds.filter(id => lastWeights[id] > 0).map(id => `  - ${nameOf[id] ?? `Exercise #${id}`}: ${Math.round(lbs(lastWeights[id]))} lbs`);
+  const lifts = loggedIds.filter(id => lastLifts[id]?.grams > 0)
+    .map(id => `  - ${nameOf[id] ?? `Exercise #${id}`}: ${Math.round(lbs(lastLifts[id].grams))} lbs (${lastLifts[id].date})`);
+  // After a break, only weigh-ins since coming back describe them now
+  const trendWeighIns = brk.status === "none" ? measurements : measurements.filter(m => String(m.date) >= brk.returnedOn!);
+  const breakText = brk.status === "none" ? "" : `
+RETURNING AFTER A BREAK: no workouts, food or weigh-ins between ${brk.lastActive} and ${brk.returnedOn} (${gapLabel(brk.gapDays)})${brk.status === "away" ? "; they're just coming back now" : ""}.
+  - Treat the lifts dated before ${brk.returnedOn} as pre-break: start back at about 80-90% of them for the first 1-2 weeks with moderate volume, then build back up. Say so in weight notes.
+  - Don't treat the gap as failure or missed logging, and don't use pre-break weigh-ins for their current trend.
+  - Goals whose deadlines passed during the break: ask whether they still want them and suggest new deadlines instead of calling them failed.
+`;
 
   const activeGoals = goals.filter(g => g.isActive);
   const bestByExercise = new Map((await storage.getBestWeights(userId)).map(b => [b.exerciseId, b.bestGrams]));
@@ -111,8 +124,8 @@ async function buildContext(userId: number, preferences: CoachPreferences | null
 
   // Weight trend from the two weigh-ins furthest apart (7+ days)
   let trend = "Not enough weigh-ins for a trend (need two at least 7 days apart).";
-  if (measurements.length >= 2) {
-    const newest = measurements[0], oldest = measurements[measurements.length - 1];
+  if (trendWeighIns.length >= 2) {
+    const newest = trendWeighIns[0], oldest = trendWeighIns[trendWeighIns.length - 1];
     const days = (new Date(newest.date).getTime() - new Date(oldest.date).getTime()) / 86400000;
     if (days >= 7) {
       const rate = (lbs(newest.weightGrams - oldest.weightGrams) / days) * 7;
@@ -148,8 +161,8 @@ async function buildContext(userId: number, preferences: CoachPreferences | null
     full_gym: "Full gym", dumbbells_cables: "Dumbbells + cables (no barbell)", dumbbells_only: "Dumbbells only", bodyweight: "Bodyweight only",
   };
 
-  const text = `TODAY: ${new Date().toISOString().slice(0, 10)}
-
+  const text = `TODAY: ${today}
+${breakText}
 PROFILE: age ${age ?? "unknown"}, sex ${profile?.sex ?? "unspecified"}, height ${heightIn ? `${Math.floor(heightIn / 12)}'${heightIn % 12}"` : "unknown"}, weight ${weightLbs ? `${weightLbs} lbs` : "unknown"}, activity ${profile?.activityLevel ?? "moderate"}
 
 WEIGH-INS (newest first):
@@ -160,7 +173,7 @@ FOOD (last 30 days): ${diet}
 
 TRAINING: ${training}
 
-TOP LIFTS (latest working weight):
+TOP LIFTS (latest working weight, with the date it was lifted):
 ${lifts.join("\n") || "  No strength data yet."}
 
 ACTIVE GOALS:
