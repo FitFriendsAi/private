@@ -182,7 +182,6 @@ function MetricDetail({ metric, data, units, onClose }: { metric: Metric; data: 
                 : "Active calories only, not the calories your body burns at rest."}
             </Text>
           )}
-          {(metric === "steps" || metric === "sleep") && <GoalRow metric={metric} goals={data.goals} />}
           <Pressable onPress={() => { onClose(); router.push("/health-sync"); }}
             style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 18, paddingVertical: 14, borderTopWidth: 1, borderTopColor: inkA(0.1), opacity: pressed ? 0.6 : 1 })}>
             <View>
@@ -203,6 +202,8 @@ function MetricDetail({ metric, data, units, onClose }: { metric: Metric; data: 
         <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 64, color: C.text, lineHeight: 70 }}>{big}</Text>
         <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: inkA(0.5) }}>{sub}</Text>
         {!!src && <Text style={{ fontFamily: "Sora", fontSize: 12, color: inkA(0.45), marginTop: 6 }}>{sourceLabel(src)}</Text>}
+        {/* Same place as the Water and Creatine goals: right under the day's number */}
+        {(metric === "steps" || metric === "sleep") && <GoalRow metric={metric} goals={data.goals} />}
       </View>
     </ExpandCardModal>
   );
@@ -417,14 +418,14 @@ function GoalRow({ metric, goals }: { metric: "steps" | "sleep"; goals: Activity
 
   if (!editing) {
     return (
-      <Pressable onPress={() => setEditing(true)} style={{ marginTop: 14, alignSelf: "flex-start", borderRadius: 999, borderWidth: 1, borderColor: inkA(0.15), paddingHorizontal: 14, paddingVertical: 7, flexDirection: "row", gap: 6 }}>
+      <Pressable onPress={() => setEditing(true)} hitSlop={6} style={({ pressed }) => ({ marginTop: 14, alignSelf: "center", opacity: pressed ? 0.6 : 1, borderRadius: 999, borderWidth: 1, borderColor: inkA(0.15), paddingHorizontal: 14, paddingVertical: 7, flexDirection: "row", gap: 6 })}>
         <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: C.text }}>Daily goal: {current}</Text>
         <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.muted }}>· Edit</Text>
       </Pressable>
     );
   }
   return (
-    <View style={{ marginTop: 14 }}>
+    <View style={{ marginTop: 14, alignSelf: "stretch" }}>
       <View style={{ flexDirection: "row", gap: 8 }}>
         <TextInput value={text} onChangeText={setText} autoFocus onSubmitEditing={save}
           placeholder={metric === "steps" ? "Daily step goal, e.g. 10000" : "Sleep goal, e.g. 8h"} placeholderTextColor={inkA(0.4)}

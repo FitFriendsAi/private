@@ -12,6 +12,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { useHealth } from "@/hooks/use-health";
 import { ScanningOverlay } from "@/components/ScanningOverlay";
 import { startLiveScan } from "@/lib/live-scan";
+import { FoodWeekStrip } from "@/components/food/FoodWeekStrip";
 import { todayStr, nowTimeStr, timeStrToISO, fmtTime, shiftDateStr, formatDate, FOOD_UNITS, unitToServings, hasGramBasis, resolveServingGrams, confirmAction, type FoodUnit } from "@/lib/utils";
 import { Plus, Minus, Search, X, ChevronRight, UtensilsCrossed, Trash2, ScanLine, Camera, PenLine, ChevronDown, ChevronLeft, Sparkles, Upload } from "lucide-react-native";
 
@@ -248,10 +249,18 @@ export default function FoodScreen() {
   }, [selectedItem?.id, selectedItem?.name]);
 
   // ── Queries ──
-  const { data: foodLog = [] } = useQuery<FoodLogEntry[]>({
+  const { data: foodLog = [], dataUpdatedAt: foodLogUpdatedAt } = useQuery<FoodLogEntry[]>({
     queryKey: ["/api/food-log", selectedDate],
     queryFn:  () => apiRequest("GET", `/api/food-log?date=${selectedDate}`),
   });
+  // When a day's log changes (food added, edited or removed), refresh the week strip's calories
+  const lastLogUpdate = useRef(0);
+  useEffect(() => {
+    if (lastLogUpdate.current && foodLogUpdatedAt !== lastLogUpdate.current) {
+      qc.invalidateQueries({ queryKey: ["/api/food-log/history"] });
+    }
+    lastLogUpdate.current = foodLogUpdatedAt;
+  }, [foodLogUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const { data: targets } = useQuery<any>({
     queryKey: ["/api/targets"],
     queryFn:  () => apiRequest("GET", "/api/targets"),
@@ -1142,25 +1151,15 @@ export default function FoodScreen() {
         <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 20, paddingTop: 4 }}>
           <View>
             <Text style={{ fontSize: 28, fontFamily: "Sora-Bold", color: text, letterSpacing: -0.5 }}>Food Log</Text>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}>
-              <Pressable
-                onPress={() => setSelectedDate(d => shiftDateStr(d, -1))}
-                hitSlop={8}
-                style={({ pressed }) => ({ padding: 2, opacity: pressed ? 0.6 : 1 })}
-              >
-                <ChevronLeft size={16} color={muted} />
-              </Pressable>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 2 }}>
               <Text style={{ fontSize: 13, fontFamily: "Sora", color: muted }}>
                 {selectedDate === today ? "Today" : formatDate(selectedDate)}
               </Text>
-              <Pressable
-                onPress={() => setSelectedDate(d => shiftDateStr(d, 1))}
-                disabled={selectedDate >= today}
-                hitSlop={8}
-                style={({ pressed }) => ({ padding: 2, opacity: selectedDate >= today ? 0.25 : pressed ? 0.6 : 1 })}
-              >
-                <ChevronRight size={16} color={muted} />
-              </Pressable>
+              {selectedDate !== today && (
+                <Pressable onPress={() => setSelectedDate(today)} hitSlop={8}>
+                  <Text style={{ fontSize: 13, fontFamily: "Sora-SemiBold", color: text }}>Back to today</Text>
+                </Pressable>
+              )}
             </View>
           </View>
           <Pressable
@@ -1176,6 +1175,9 @@ export default function FoodScreen() {
             <Text style={{ fontSize: 13, fontFamily: "Sora-SemiBold", color: C.bg }}>Add Food</Text>
           </Pressable>
         </View>
+
+        {/* ── Week: tap a day to see its log ── */}
+        <FoodWeekStrip selected={selectedDate} today={today} onSelect={setSelectedDate} />
 
         {/* ── Summary card ── */}
         <View style={{ backgroundColor: C.card, borderRadius: 24, padding: 20, marginBottom: 16, flexDirection: "row", alignItems: "center", gap: 20 }}>
