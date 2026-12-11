@@ -27,6 +27,7 @@ import { challengeOps } from "./services/challenges.js";
 import { postOps, type AuthorRow } from "./services/posts.js";
 import { inboxOps } from "./services/inbox.js";
 import { recapOps } from "./services/recap.js";
+import { mealOps } from "./services/meals.js";
 import type { PostAuthor } from "../shared/posts.js";
 import { weeklyStreak, weeklyTargetFromRoutine, type WeeklyStreak } from "../shared/streak.js";
 
@@ -151,6 +152,7 @@ export const storage = {
   // ── Feed posts (see server/services/posts.ts); routes supply how authors are shown ──
   postsWith: (toAuthor: (u: AuthorRow) => PostAuthor) => postOps(db, toAuthor),
   recap: recapOps(db),
+  mealsWith: (toAuthor: (u: AuthorRow) => PostAuthor, ready: () => Promise<void>) => mealOps(db, toAuthor, ready),
   inboxWith: (toAuthor: (u: AuthorRow) => PostAuthor, ready: () => Promise<void>) => inboxOps(db, toAuthor, ready),
 
   // ── Users ──────────────────────────────────────────────────────────────────

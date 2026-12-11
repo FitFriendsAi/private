@@ -148,7 +148,7 @@ export async function shrink(dataUrl: string, max: number): Promise<string> {
 }
 
 /** Let the user choose a photo; returns a small JPEG data URL, or null if they cancelled. */
-export async function pickPhoto(kind: "avatar" | "cover"): Promise<string | null> {
+export async function pickPhoto(kind: "avatar" | "cover" | "meal"): Promise<string | null> {
   if (Platform.OS !== "web") {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
@@ -159,7 +159,7 @@ export async function pickPhoto(kind: "avatar" | "cover"): Promise<string | null
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ImagePicker.MediaTypeOptions.Images,
     allowsEditing: Platform.OS !== "web",
-    aspect: kind === "avatar" ? [1, 1] : [16, 9],
+    aspect: kind === "avatar" ? [1, 1] : kind === "meal" ? [4, 3] : [16, 9],
     quality: Platform.OS === "web" ? 1 : 0.5,
     base64: true,
   });
@@ -167,7 +167,7 @@ export async function pickPhoto(kind: "avatar" | "cover"): Promise<string | null
   if (!asset) return null;
   const raw = asset.uri.startsWith("data:") ? asset.uri : asset.base64 ? `data:${asset.mimeType ?? "image/jpeg"};base64,${asset.base64}` : null;
   if (!raw) return null;
-  return shrink(raw, kind === "avatar" ? 480 : 1400);
+  return shrink(raw, kind === "avatar" ? 480 : kind === "meal" ? 1100 : 1400);
 }
 
 /** "https://www.example.com/me" → "example.com/me" for display */

@@ -76,6 +76,13 @@ export default function RootLayout() {
             <Stack.Screen name="blocked" options={{ headerShown: false }} />
             <Stack.Screen name="notifications" options={{ headerShown: false, animation: "slide_from_right" }} />
             <Stack.Screen name="recap" options={{ headerShown: false, animation: "slide_from_right" }} />
+            <Stack.Screen name="meals/index" options={{ headerShown: false, animation: "slide_from_right" }} />
+            <Stack.Screen name="meals/browse" options={{ headerShown: false, animation: "slide_from_right" }} />
+            <Stack.Screen name="meals/generate" options={{ headerShown: false, animation: "slide_from_right" }} />
+            <Stack.Screen name="meals/new" options={{ headerShown: false, animation: "slide_from_right" }} />
+            <Stack.Screen name="meals/pantry" options={{ headerShown: false, animation: "slide_from_right" }} />
+            <Stack.Screen name="meals/prefs" options={{ headerShown: false, animation: "slide_from_right" }} />
+            <Stack.Screen name="meals/recipe/[id]" options={{ headerShown: false, animation: "slide_from_right" }} />
             <Stack.Screen name="user/[userId]" options={{ headerShown: false, animation: "slide_from_right" }} />
             <Stack.Screen name="moderation" options={{ headerShown: false }} />
             <Stack.Screen name="post/new" options={{ headerShown: false, animation: "slide_from_bottom" }} />

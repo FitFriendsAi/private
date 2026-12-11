@@ -1,0 +1,224 @@
+/**
+ * Meal planning: food preferences, pantry, recipes and the weekly plan.
+ * Shared by the server and the app; nothing here touches the database.
+ */
+
+export const SLOTS = ["breakfast", "lunch", "dinner", "snack"] as const;
+export type Slot = typeof SLOTS[number];
+export const SLOT_LABEL: Record<Slot, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" };
+
+export const DIETS = [
+  { key: "none", label: "None", emoji: "🚫" },
+  { key: "vegetarian", label: "Vegetarian", emoji: "🥕" },
+  { key: "vegan", label: "Vegan", emoji: "🌱" },
+  { key: "pescatarian", label: "Pescatarian", emoji: "🐟" },
+  { key: "low_carb", label: "Low-carb", emoji: "🥑" },
+  { key: "paleo", label: "Paleo", emoji: "🥚" },
+  { key: "keto", label: "Keto", emoji: "🧀" },
+  { key: "mediterranean", label: "Mediterranean", emoji: "🫒" },
+] as const;
+export type Diet = typeof DIETS[number]["key"];
+
+export const ALLERGENS = ["Gluten", "Dairy", "Egg", "Soy", "Peanut", "Tree nut", "Fish", "Shellfish", "Sesame"] as const;
+
+export const FOOD_GOALS = [
+  { key: "healthy", label: "Eat healthy", emoji: "❤️" },
+  { key: "plan", label: "Plan better", emoji: "📅" },
+  { key: "quick", label: "Quick & easy", emoji: "⏱️" },
+  { key: "budget", label: "Save money", emoji: "💰" },
+  { key: "muscle", label: "Build muscle", emoji: "💪" },
+  { key: "lean", label: "Lose fat", emoji: "🔥" },
+  { key: "waste", label: "Waste less", emoji: "♻️" },
+] as const;
+
+export interface FoodPrefs {
+  diet: Diet;
+  allergies: string[];
+  goals: string[];
+  dislikes: string;
+  /** False until the person has been through the setup screens */
+  done: boolean;
+}
+export const DEFAULT_PREFS: FoodPrefs = { diet: "none", allergies: [], goals: [], dislikes: "", done: false };
+
+export const PANTRY_CATEGORIES = [
+  { key: "produce", label: "Fruit & veg", emoji: "🥦" },
+  { key: "protein", label: "Meat & fish", emoji: "🍗" },
+  { key: "dairy", label: "Dairy & eggs", emoji: "🧀" },
+  { key: "grains", label: "Grains & bread", emoji: "🍞" },
+  { key: "canned", label: "Cans & jars", emoji: "🥫" },
+  { key: "spices", label: "Spices & sauces", emoji: "🧂" },
+  { key: "frozen", label: "Frozen", emoji: "🧊" },
+  { key: "other", label: "Other", emoji: "🛒" },
+] as const;
+export type PantryCategory = typeof PANTRY_CATEGORIES[number]["key"];
+
+export interface PantryItem {
+  id: number;
+  name: string;
+  category: PantryCategory;
+  qty: string | null;
+  /** YYYY-MM-DD, or null when it keeps */
+  expiresOn: string | null;
+}
+
+export interface Macros { calories: number; proteinG: number; carbsG: number; fatG: number }
+export const ZERO: Macros = { calories: 0, proteinG: 0, carbsG: 0, fatG: 0 };
+
+export interface Ingredient extends Macros {
+  /** What the person reads, e.g. "2 chicken breasts" */
+  text: string;
+  /** Short name used to match the pantry, e.g. "chicken breast" */
+  name: string;
+  grams: number;
+  /** Where the macros came from */
+  source: "usda" | "estimate";
+}
+
+import type { PostAuthor } from "./posts";
+export type RecipeAuthor = PostAuthor;
+
+/** List view; macros are per serving. */
+export interface RecipeCard extends Macros {
+  id: number;
+  title: string;
+  minutes: number | null;
+  servings: number;
+  tags: string[];
+  photoUrl: string | null;
+  emoji: string;
+  source: "user" | "ai";
+  shared: boolean;
+  saved: boolean;
+  saves: number;
+  author: RecipeAuthor;
+  mine: boolean;
+}
+
+export interface Recipe extends RecipeCard {
+  description: string | null;
+  ingredients: Ingredient[];
+  steps: string[];
+}
+
+/** A recipe the AI suggested that hasn't been saved yet. */
+export interface RecipeDraft extends Macros {
+  title: string;
+  description: string;
+  minutes: number;
+  servings: number;
+  emoji: string;
+  tags: string[];
+  ingredients: Ingredient[];
+  steps: string[];
+  /** Pantry items it uses */
+  uses: string[];
+}
+
+export interface PlanEntry extends Macros {
+  id: number;
+  day: string;
+  slot: Slot;
+  servings: number;
+  recipeId: number;
+  title: string;
+  emoji: string;
+  photoUrl: string | null;
+  loggedAt: string | null;
+}
+
+export interface PlanDay extends Macros { day: string; entries: PlanEntry[] }
+
+export interface WeekPlan {
+  start: string;
+  days: PlanDay[];
+  target: Macros | null;
+  tdee: number | null;
+  /** Projected change in lb if the counted days are eaten as planned, null without a TDEE or a mostly-planned day */
+  projectedLb: number | null;
+  /** Days with anything planned */
+  plannedDays: number;
+  /** Days planned enough to count toward the projection */
+  projectedDays: number;
+}
+
+export const MAX_TITLE = 80;
+export const MAX_INGREDIENTS = 30;
+export const MAX_STEPS = 20;
+export const KCAL_PER_LB = 3500;
+
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+export function addMacros(a: Macros, b: Macros, times = 1): Macros {
+  return {
+    calories: Math.round(a.calories + b.calories * times),
+    proteinG: r1(a.proteinG + b.proteinG * times),
+    carbsG: r1(a.carbsG + b.carbsG * times),
+    fatG: r1(a.fatG + b.fatG * times),
+  };
+}
+
+/** Per-serving macros from the whole recipe's ingredients. */
+export function perServing(ingredients: Macros[], servings: number): Macros {
+  const total = ingredients.reduce((s, i) => addMacros(s, i), ZERO);
+  const n = Math.max(1, servings);
+  return { calories: Math.round(total.calories / n), proteinG: r1(total.proteinG / n), carbsG: r1(total.carbsG / n), fatG: r1(total.fatG / n) };
+}
+
+/** A day counts toward the projection once it has at least this share of maintenance calories planned. */
+export const FULL_DAY_SHARE = 0.6;
+
+/**
+ * Days to include in the projection. Days with nothing planned, or only a
+ * snack or one meal, are left out: counting them would show a big loss for
+ * a day that just isn't planned yet.
+ */
+export function projectionDays<T extends Macros>(days: T[], tdee: number | null): T[] {
+  return tdee ? days.filter(d => d.calories >= tdee * FULL_DAY_SHARE) : [];
+}
+
+/** Pounds gained (+) or lost (−) if the counted days are eaten as planned, against maintenance calories. */
+export function projectLb(days: Macros[], tdee: number | null): number | null {
+  const counted = projectionDays(days, tdee);
+  if (!tdee || !counted.length) return null;
+  const diff = counted.reduce((s, d) => s + d.calories - tdee, 0);
+  return Math.round((diff / KCAL_PER_LB) * 100) / 100;
+}
+
+/** "4h", "2d", "1w", "3w", "2mo"; "Expired" once past. Dates are local YYYY-MM-DD. */
+export function expiresLabel(expiresOn: string | null, today: string): { label: string; soon: boolean; gone: boolean } | null {
+  if (!expiresOn) return null;
+  const days = Math.round((Date.parse(expiresOn + "T12:00:00Z") - Date.parse(today + "T12:00:00Z")) / 86_400_000);
+  if (days < 0) return { label: "Expired", soon: true, gone: true };
+  if (days === 0) return { label: "Today", soon: true, gone: false };
+  if (days < 7) return { label: `${days}d`, soon: days <= 2, gone: false };
+  if (days < 60) return { label: `${Math.floor(days / 7)}w`, soon: false, gone: false };
+  return { label: `${Math.floor(days / 30)}mo`, soon: false, gone: false };
+}
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim()
+  .split(" ").map(w => w.length > 3 && w.endsWith("es") && !w.endsWith("ses") ? w.slice(0, -2) : w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w).join(" ");
+
+/** Does the pantry item cover this ingredient? Word-level match so "egg" ≠ "eggplant". */
+export function pantryHas(pantryName: string, ingredientName: string): boolean {
+  const p = norm(pantryName), i = norm(ingredientName);
+  if (!p || !i) return false;
+  if (p === i) return true;
+  const pw = p.split(" "), iw = i.split(" ");
+  // Every word of the shorter name appears in the longer one
+  const [short, long] = pw.length <= iw.length ? [pw, iw] : [iw, pw];
+  return short.every(w => long.includes(w));
+}
+
+/** Monday of the week containing `day` (YYYY-MM-DD). */
+export function weekStart(day: string): string {
+  const d = new Date(day + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
+export function addDays(day: string, n: number): string {
+  const d = new Date(day + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}

@@ -14533,14 +14533,14 @@ var require_object_inspect = __commonJS({
     var gPO = (typeof Reflect === "function" ? Reflect.getPrototypeOf : Object.getPrototypeOf) || ([].__proto__ === Array.prototype ? function(O2) {
       return O2.__proto__;
     } : null);
-    function addNumericSeparator(num, str) {
-      if (num === Infinity || num === -Infinity || num !== num || num && num > -1e3 && num < 1e3 || $test.call(/e/, str)) {
+    function addNumericSeparator(num2, str) {
+      if (num2 === Infinity || num2 === -Infinity || num2 !== num2 || num2 && num2 > -1e3 && num2 < 1e3 || $test.call(/e/, str)) {
         return str;
       }
       var sepRegex = /[0-9](?=(?:[0-9]{3})+(?![0-9]))/g;
-      if (typeof num === "number") {
-        var int = num < 0 ? -$floor(-num) : $floor(num);
-        if (int !== num) {
+      if (typeof num2 === "number") {
+        var int = num2 < 0 ? -$floor(-num2) : $floor(num2);
+        if (int !== num2) {
           var intStr = String(int);
           var dec = $slice.call(str, intStr.length + 1);
           return $replace.call(intStr, sepRegex, "$&_") + "." + $replace.call($replace.call(dec, /([0-9]{3})/g, "$&_"), /_$/, "");
@@ -24416,9 +24416,9 @@ var require_random_bytes = __commonJS({
     "use strict";
     var crypto2 = __require("crypto");
     var generateAttempts = crypto2.randomBytes === crypto2.pseudoRandomBytes ? 1 : 3;
-    module.exports = randomBytes3;
+    module.exports = randomBytes4;
     module.exports.sync = randomBytesSync;
-    function randomBytes3(size, callback) {
+    function randomBytes4(size, callback) {
       if (callback !== void 0 && typeof callback !== "function") {
         throw new TypeError("argument callback must be a function");
       }
@@ -24460,7 +24460,7 @@ var require_random_bytes = __commonJS({
 var require_uid_safe = __commonJS({
   "node_modules/uid-safe/index.js"(exports, module) {
     "use strict";
-    var randomBytes3 = require_random_bytes();
+    var randomBytes4 = require_random_bytes();
     var EQUAL_END_REGEXP = /=+$/;
     var PLUS_GLOBAL_REGEXP = /\+/g;
     var SLASH_GLOBAL_REGEXP = /\//g;
@@ -24484,10 +24484,10 @@ var require_uid_safe = __commonJS({
       });
     }
     function uidSync(length) {
-      return toString(randomBytes3.sync(length));
+      return toString(randomBytes4.sync(length));
     }
     function generateUid(length, callback) {
-      randomBytes3(length, function(err, buf) {
+      randomBytes4(length, function(err, buf) {
         if (err) return callback(err);
         callback(null, toString(buf));
       });
@@ -25390,8 +25390,8 @@ var require_postgres_date = __commonJS({
     function bcYearToNegativeYear(year) {
       return -(year - 1);
     }
-    function is0To99(num) {
-      return num >= 0 && num < 100;
+    function is0To99(num2) {
+      return num2 >= 0 && num2 < 100;
     }
   }
 });
@@ -26352,7 +26352,7 @@ var require_utils4 = __commonJS({
     var nodeCrypto = __require("crypto");
     module.exports = {
       postgresMd5PasswordHash,
-      randomBytes: randomBytes3,
+      randomBytes: randomBytes4,
       deriveKey,
       sha256: sha2562,
       hashByName,
@@ -26362,7 +26362,7 @@ var require_utils4 = __commonJS({
     var webCrypto = nodeCrypto.webcrypto || globalThis.crypto;
     var subtleCrypto = webCrypto.subtle;
     var textEncoder2 = new TextEncoder();
-    function randomBytes3(length) {
+    function randomBytes4(length) {
       return webCrypto.getRandomValues(Buffer.alloc(length));
     }
     async function md5(string) {
@@ -27531,18 +27531,18 @@ var require_buffer_writer = __commonJS({
           oldBuffer.copy(this.buffer);
         }
       }
-      addInt32(num) {
+      addInt32(num2) {
         this.ensure(4);
-        this.buffer[this.offset++] = num >>> 24 & 255;
-        this.buffer[this.offset++] = num >>> 16 & 255;
-        this.buffer[this.offset++] = num >>> 8 & 255;
-        this.buffer[this.offset++] = num >>> 0 & 255;
+        this.buffer[this.offset++] = num2 >>> 24 & 255;
+        this.buffer[this.offset++] = num2 >>> 16 & 255;
+        this.buffer[this.offset++] = num2 >>> 8 & 255;
+        this.buffer[this.offset++] = num2 >>> 0 & 255;
         return this;
       }
-      addInt16(num) {
+      addInt16(num2) {
         this.ensure(2);
-        this.buffer[this.offset++] = num >>> 8 & 255;
-        this.buffer[this.offset++] = num >>> 0 & 255;
+        this.buffer[this.offset++] = num2 >>> 8 & 255;
+        this.buffer[this.offset++] = num2 >>> 0 & 255;
         return this;
       }
       addCString(string) {
@@ -38711,9 +38711,9 @@ var require_semver = __commonJS({
         } else {
           this.prerelease = m3[4].split(".").map((id) => {
             if (/^[0-9]+$/.test(id)) {
-              const num = +id;
-              if (num >= 0 && num < MAX_SAFE_INTEGER) {
-                return num;
+              const num2 = +id;
+              if (num2 >= 0 && num2 < MAX_SAFE_INTEGER) {
+                return num2;
               }
             }
             return id;
@@ -40140,10 +40140,10 @@ var require_intersects = __commonJS({
   "node_modules/jsonwebtoken/node_modules/semver/ranges/intersects.js"(exports, module) {
     "use strict";
     var Range = require_range2();
-    var intersects = (r1, r2, options) => {
-      r1 = new Range(r1, options);
+    var intersects = (r13, r2, options) => {
+      r13 = new Range(r13, options);
       r2 = new Range(r2, options);
-      return r1.intersects(r2, options);
+      return r13.intersects(r2, options);
     };
     module.exports = intersects;
   }
@@ -41996,12 +41996,12 @@ var require_sha256 = __commonJS({
       }
       exports2.hmac = hmac;
       function fillBuffer(buffer, hmac2, info, counter) {
-        var num = counter[0];
-        if (num === 0) {
+        var num2 = counter[0];
+        if (num2 === 0) {
           throw new Error("hkdf: cannot expand more");
         }
         hmac2.reset();
-        if (num > 1) {
+        if (num2 > 1) {
           hmac2.update(buffer);
         }
         if (info) {
@@ -77023,7 +77023,7 @@ var require_record = __commonJS({
         }
       });
       Object.defineProperty(instance, "today", {
-        get: function today2() {
+        get: function today3() {
           if (!instance._today) {
             instance._today = (0, today_1.TodayListInstance)(instance._version, instance._solution.accountSid);
           }
@@ -233831,7 +233831,7 @@ var esm_default = import_lib.default;
 // server/auth.ts
 var import_passport = __toESM(require_lib6(), 1);
 var import_passport_local = __toESM(require_lib7(), 1);
-import { scrypt, randomBytes as randomBytes2, timingSafeEqual } from "crypto";
+import { scrypt, randomBytes as randomBytes3, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 
 // node_modules/drizzle-orm/entity.js
@@ -237398,8 +237398,8 @@ var PgDialect = class {
   escapeName(name) {
     return `"${name.replace(/"/g, '""')}"`;
   }
-  escapeParam(num) {
-    return `$${num + 1}`;
+  escapeParam(num2) {
+    return `$${num2 + 1}`;
   }
   escapeString(str) {
     return `'${str.replace(/'/g, "''")}'`;
@@ -245932,7 +245932,7 @@ var ARCHIVE_SPECS = [
   { table: "daily_activity", where: (u2) => sql`t."user_id" = ${u2} AND t."date" > '2000-01-01'` },
   { table: "distance_entries", where: byUser },
   // Past to-dos only; upcoming ones stay on the schedule
-  { table: "tasks", where: (u2, today2) => sql`t."user_id" = ${u2} AND t."date" < ${today2}` }
+  { table: "tasks", where: (u2, today3) => sql`t."user_id" = ${u2} AND t."date" < ${today3}` }
 ];
 var rowsOf = (r2) => r2?.rows ?? [];
 var toIso = (v2) => new Date(v2).toISOString();
@@ -245968,13 +245968,13 @@ function archiveOps(db2) {
     const r2 = await db2.execute(sql`SELECT "id", "created_at", "summary" FROM "data_archives" WHERE "user_id" = ${userId} ORDER BY "created_at" DESC, "id" DESC`);
     return rowsOf(r2).map((row) => ({ id: Number(row.id), createdAt: toIso(row.created_at), summary: row.summary }));
   }
-  async function create(userId, today2) {
+  async function create(userId, today3) {
     await ensure();
     return db2.transaction(async (tx) => {
       const all = await specs(tx);
       const counts = {};
       for (const s2 of all) {
-        const r2 = await tx.execute(sql`SELECT count(*)::int AS n FROM ${sql.identifier(s2.table)} t WHERE ${s2.where(userId, today2)}`);
+        const r2 = await tx.execute(sql`SELECT count(*)::int AS n FROM ${sql.identifier(s2.table)} t WHERE ${s2.where(userId, today3)}`);
         counts[s2.table] = Number(rowsOf(r2)[0]?.n ?? 0);
       }
       if (!Object.values(counts).some((n2) => n2 > 0)) return null;
@@ -246015,11 +246015,11 @@ function archiveOps(db2) {
       for (const s2 of all) {
         if (!counts[s2.table]) continue;
         await tx.execute(sql`INSERT INTO "archived_rows" ("archive_id", "table_name", "row")
-          SELECT ${archiveId}, ${s2.table}, to_jsonb(t) FROM ${sql.identifier(s2.table)} t WHERE ${s2.where(userId, today2)}`);
+          SELECT ${archiveId}, ${s2.table}, to_jsonb(t) FROM ${sql.identifier(s2.table)} t WHERE ${s2.where(userId, today3)}`);
       }
       for (const s2 of [...all].reverse()) {
         if (!counts[s2.table]) continue;
-        await tx.execute(sql`DELETE FROM ${sql.identifier(s2.table)} t WHERE ${s2.where(userId, today2)}`);
+        await tx.execute(sql`DELETE FROM ${sql.identifier(s2.table)} t WHERE ${s2.where(userId, today3)}`);
       }
       return { id: archiveId, createdAt: toIso(created.created_at), summary };
     });
@@ -246115,23 +246115,23 @@ function fmtValue(m3, v2, units, compact = false) {
   }
   return r2.toLocaleString("en-US");
 }
-function shiftYmd(ymd2, n2) {
-  const d2 = /* @__PURE__ */ new Date(`${ymd2}T12:00:00Z`);
+function shiftYmd(ymd3, n2) {
+  const d2 = /* @__PURE__ */ new Date(`${ymd3}T12:00:00Z`);
   d2.setUTCDate(d2.getUTCDate() + n2);
   return d2.toISOString().slice(0, 10);
 }
 function daysBetween(a2, b2) {
   return Math.round(((/* @__PURE__ */ new Date(`${b2}T12:00:00Z`)).getTime() - (/* @__PURE__ */ new Date(`${a2}T12:00:00Z`)).getTime()) / 864e5);
 }
-function elapsedDays(c3, today2) {
-  const last = today2 < c3.endDate ? today2 : c3.endDate;
+function elapsedDays(c3, today3) {
+  const last = today3 < c3.endDate ? today3 : c3.endDate;
   const out = [];
   for (let d2 = c3.startDate; d2 <= last && out.length <= MAX_DAYS; d2 = shiftYmd(d2, 1)) out.push(d2);
   return out;
 }
-function challengeStatus(c3, today2) {
-  if (today2 < c3.startDate) return "upcoming";
-  if (today2 > c3.endDate) return "ended";
+function challengeStatus(c3, today3) {
+  if (today3 < c3.startDate) return "upcoming";
+  if (today3 > c3.endDate) return "ended";
   return "active";
 }
 var sum = (xs) => (xs ?? []).reduce((a2, b2) => a2 + b2, 0);
@@ -246192,7 +246192,7 @@ function summarize(d2) {
   };
 }
 var YMD = /^\d{4}-\d{2}-\d{2}$/;
-function validateChallenge(raw, today2) {
+function validateChallenge(raw, today3) {
   const name = String(raw?.name ?? "").trim().slice(0, 40);
   if (!name) return "Give the challenge a name.";
   const description = raw?.description ? String(raw.description).trim().slice(0, 200) || null : null;
@@ -246201,9 +246201,9 @@ function validateChallenge(raw, today2) {
   const { startDate, endDate } = raw ?? {};
   if (!YMD.test(startDate ?? "") || !YMD.test(endDate ?? "")) return "Pick start and end dates.";
   if (endDate < startDate) return "The end date is before the start date.";
-  if (endDate < today2) return "The end date has already passed.";
+  if (endDate < today3) return "The end date has already passed.";
   if (daysBetween(startDate, endDate) + 1 > MAX_DAYS) return "Challenges can run for up to a year.";
-  if (daysBetween(today2, startDate) > 90) return "Start within the next 90 days.";
+  if (daysBetween(today3, startDate) > 90) return "Start within the next 90 days.";
   if (!Array.isArray(raw?.metrics) || !raw.metrics.length) return "Pick what you're competing on.";
   if (raw.metrics.length > MAX_METRICS) return `Pick up to ${MAX_METRICS} things to track.`;
   const metrics = [];
@@ -246426,14 +246426,14 @@ function challengeOps(db2) {
     if (ok) tablesSeen.set(name, true);
     return ok;
   }
-  async function detail(challengeId, viewerId, today2, markSeen) {
+  async function detail(challengeId, viewerId, today3, markSeen) {
     await ensure();
     const c3 = await getChallenge(challengeId);
     if (!c3) return null;
     const memberRows = await members(challengeId);
     if (!memberRows.some((m3) => m3.id === viewerId)) return null;
     const duoRows = await duos(challengeId, memberRows);
-    const days = elapsedDays(c3, today2);
+    const days = elapsedDays(c3, today3);
     const ids = memberRows.map((m3) => m3.id);
     const values = {};
     await Promise.all(c3.metrics.map(async (m3, i2) => {
@@ -246441,7 +246441,7 @@ function challengeOps(db2) {
       values[i2] = {};
       for (const id of ids) values[i2][id] = days.map((d2) => byUser2.get(id)?.get(d2) ?? 0);
     }));
-    const base = { challenge: c3, duos: duoRows, days, values, me: viewerId, today: today2 };
+    const base = { challenge: c3, duos: duoRows, days, values, me: viewerId, today: today3 };
     const named = { ...base, members: memberRows.map((m3) => ({ ...m3, avatarUrl: null, initials: "", color: "" })) };
     const ahead = keysAhead(named);
     const seenRow = await one(sql`SELECT "last_ahead" FROM "challenge_members" WHERE "challenge_id" = ${challengeId} AND "user_id" = ${viewerId}`);
@@ -246470,13 +246470,13 @@ function challengeOps(db2) {
     const owner = await one(sql`SELECT "name" FROM "users" WHERE "id" = ${c3.ownerId}`);
     return { challenge: c3, memberRows, duos: duoRows, ownerName: owner?.name ?? null };
   }
-  async function join(code, userId, duo, today2) {
+  async function join(code, userId, duo, today3) {
     await ensure();
     return db2.transaction(async (tx) => {
       const r2 = await one(sql`SELECT "id" FROM "challenges" WHERE "code" = ${code.toUpperCase()} FOR UPDATE`, tx);
       if (!r2) throw new ChallengeError("No challenge has that code.", 404);
       const c3 = await getChallenge(Number(r2.id), tx);
-      if (c3.endDate < today2) throw new ChallengeError("That challenge has already ended.");
+      if (c3.endDate < today3) throw new ChallengeError("That challenge has already ended.");
       if (await one(sql`SELECT 1 AS x FROM "challenge_members" WHERE "challenge_id" = ${c3.id} AND "user_id" = ${userId}`, tx)) return c3;
       await addMember(tx, c3, userId, duo);
       return c3;
@@ -246538,14 +246538,14 @@ function challengeOps(db2) {
     await ensure();
     return rowsOf2(await db2.execute(sql`SELECT "user_id" FROM "challenge_members" WHERE "challenge_id" = ${challengeId}`)).map((x2) => Number(x2.user_id));
   }
-  async function activeIds(userId, today2) {
+  async function activeIds(userId, today3) {
     await ensure();
     const r2 = await db2.execute(sql`SELECT c."id" FROM "challenges" c JOIN "challenge_members" m ON m."challenge_id" = c."id"
-      WHERE m."user_id" = ${userId} AND c."start_date" <= ${today2}::date AND c."end_date" >= ${today2}::date`);
+      WHERE m."user_id" = ${userId} AND c."start_date" <= ${today3}::date AND c."end_date" >= ${today3}::date`);
     return rowsOf2(r2).map((x2) => Number(x2.id));
   }
-  async function newlyAhead(challengeId, userId, today2) {
-    const d2 = await detail(challengeId, userId, today2, false);
+  async function newlyAhead(challengeId, userId, today3) {
+    const d2 = await detail(challengeId, userId, today3, false);
     if (!d2 || !d2.detail.days.length) return null;
     const named = { ...d2.detail, members: d2.detail.memberRows.map((m3) => ({ ...m3, avatarUrl: null, initials: "", color: "" })) };
     const ahead = keysAhead(named);
@@ -247119,10 +247119,10 @@ function inboxOps(db2, toAuthor, ready) {
 }
 
 // shared/recap.ts
-function mondayOf(ymd2) {
-  const d2 = /* @__PURE__ */ new Date(`${ymd2}T12:00:00Z`);
+function mondayOf(ymd3) {
+  const d2 = /* @__PURE__ */ new Date(`${ymd3}T12:00:00Z`);
   const dow = (d2.getUTCDay() + 6) % 7;
-  return shiftYmd(ymd2, -dow);
+  return shiftYmd(ymd3, -dow);
 }
 var e1rm = (lbs2, reps) => reps === 1 ? lbs2 : lbs2 * (1 + reps / 30);
 function weekBests(sets, start, end) {
@@ -247208,6 +247208,487 @@ function recapOps(db2) {
   return { week };
 }
 
+// server/services/meals.ts
+import { randomBytes as randomBytes2 } from "crypto";
+
+// shared/meals.ts
+var SLOTS = ["breakfast", "lunch", "dinner", "snack"];
+var SLOT_LABEL = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" };
+var DIETS = [
+  { key: "none", label: "None", emoji: "\u{1F6AB}" },
+  { key: "vegetarian", label: "Vegetarian", emoji: "\u{1F955}" },
+  { key: "vegan", label: "Vegan", emoji: "\u{1F331}" },
+  { key: "pescatarian", label: "Pescatarian", emoji: "\u{1F41F}" },
+  { key: "low_carb", label: "Low-carb", emoji: "\u{1F951}" },
+  { key: "paleo", label: "Paleo", emoji: "\u{1F95A}" },
+  { key: "keto", label: "Keto", emoji: "\u{1F9C0}" },
+  { key: "mediterranean", label: "Mediterranean", emoji: "\u{1FAD2}" }
+];
+var ALLERGENS = ["Gluten", "Dairy", "Egg", "Soy", "Peanut", "Tree nut", "Fish", "Shellfish", "Sesame"];
+var FOOD_GOALS = [
+  { key: "healthy", label: "Eat healthy", emoji: "\u2764\uFE0F" },
+  { key: "plan", label: "Plan better", emoji: "\u{1F4C5}" },
+  { key: "quick", label: "Quick & easy", emoji: "\u23F1\uFE0F" },
+  { key: "budget", label: "Save money", emoji: "\u{1F4B0}" },
+  { key: "muscle", label: "Build muscle", emoji: "\u{1F4AA}" },
+  { key: "lean", label: "Lose fat", emoji: "\u{1F525}" },
+  { key: "waste", label: "Waste less", emoji: "\u267B\uFE0F" }
+];
+var DEFAULT_PREFS = { diet: "none", allergies: [], goals: [], dislikes: "", done: false };
+var PANTRY_CATEGORIES = [
+  { key: "produce", label: "Fruit & veg", emoji: "\u{1F966}" },
+  { key: "protein", label: "Meat & fish", emoji: "\u{1F357}" },
+  { key: "dairy", label: "Dairy & eggs", emoji: "\u{1F9C0}" },
+  { key: "grains", label: "Grains & bread", emoji: "\u{1F35E}" },
+  { key: "canned", label: "Cans & jars", emoji: "\u{1F96B}" },
+  { key: "spices", label: "Spices & sauces", emoji: "\u{1F9C2}" },
+  { key: "frozen", label: "Frozen", emoji: "\u{1F9CA}" },
+  { key: "other", label: "Other", emoji: "\u{1F6D2}" }
+];
+var ZERO = { calories: 0, proteinG: 0, carbsG: 0, fatG: 0 };
+var MAX_TITLE = 80;
+var MAX_INGREDIENTS = 30;
+var MAX_STEPS = 20;
+var KCAL_PER_LB = 3500;
+var r1 = (n2) => Math.round(n2 * 10) / 10;
+function addMacros(a2, b2, times = 1) {
+  return {
+    calories: Math.round(a2.calories + b2.calories * times),
+    proteinG: r1(a2.proteinG + b2.proteinG * times),
+    carbsG: r1(a2.carbsG + b2.carbsG * times),
+    fatG: r1(a2.fatG + b2.fatG * times)
+  };
+}
+function perServing(ingredients, servings) {
+  const total = ingredients.reduce((s2, i2) => addMacros(s2, i2), ZERO);
+  const n2 = Math.max(1, servings);
+  return { calories: Math.round(total.calories / n2), proteinG: r1(total.proteinG / n2), carbsG: r1(total.carbsG / n2), fatG: r1(total.fatG / n2) };
+}
+var FULL_DAY_SHARE = 0.6;
+function projectionDays(days, tdee) {
+  return tdee ? days.filter((d2) => d2.calories >= tdee * FULL_DAY_SHARE) : [];
+}
+function projectLb(days, tdee) {
+  const counted = projectionDays(days, tdee);
+  if (!tdee || !counted.length) return null;
+  const diff = counted.reduce((s2, d2) => s2 + d2.calories - tdee, 0);
+  return Math.round(diff / KCAL_PER_LB * 100) / 100;
+}
+function weekStart(day) {
+  const d2 = /* @__PURE__ */ new Date(day + "T12:00:00Z");
+  d2.setUTCDate(d2.getUTCDate() - (d2.getUTCDay() + 6) % 7);
+  return d2.toISOString().slice(0, 10);
+}
+function addDays(day, n2) {
+  const d2 = /* @__PURE__ */ new Date(day + "T12:00:00Z");
+  d2.setUTCDate(d2.getUTCDate() + n2);
+  return d2.toISOString().slice(0, 10);
+}
+
+// server/services/meals.ts
+var rowsOf6 = (r2) => r2?.rows ?? [];
+var PHOTO_RE2 = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+var MAX_PHOTO_CHARS2 = 3e6;
+var DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+var RECIPE_REPORT_HIDE_AT = 3;
+var ymd = (v2) => v2 == null ? null : v2 instanceof Date ? v2.toISOString().slice(0, 10) : String(v2).slice(0, 10);
+var MealError = class extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.status = status;
+  }
+};
+function mealOps(db2, toAuthor, ready = async () => {
+}) {
+  let made = null;
+  const ensure = () => {
+    made ??= (async () => {
+      await ready();
+      await db2.execute(sql`CREATE TABLE IF NOT EXISTS "food_prefs" (
+        "user_id" integer PRIMARY KEY NOT NULL REFERENCES "users"("id"),
+        "diet" text NOT NULL DEFAULT 'none',
+        "allergies" jsonb NOT NULL DEFAULT '[]'::jsonb,
+        "goals" jsonb NOT NULL DEFAULT '[]'::jsonb,
+        "dislikes" text NOT NULL DEFAULT '',
+        "updated_at" timestamp DEFAULT now() NOT NULL
+      )`);
+      await db2.execute(sql`CREATE TABLE IF NOT EXISTS "pantry_items" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "user_id" integer NOT NULL REFERENCES "users"("id"),
+        "name" text NOT NULL,
+        "category" text NOT NULL DEFAULT 'other',
+        "qty" text,
+        "expires_on" date,
+        "created_at" timestamp DEFAULT now() NOT NULL
+      )`);
+      await db2.execute(sql`CREATE INDEX IF NOT EXISTS "pantry_items_user_idx" ON "pantry_items" ("user_id")`);
+      await db2.execute(sql`CREATE TABLE IF NOT EXISTS "recipes" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "user_id" integer NOT NULL REFERENCES "users"("id"),
+        "title" text NOT NULL,
+        "description" text,
+        "emoji" text NOT NULL DEFAULT '🍽️',
+        "minutes" integer,
+        "servings" integer NOT NULL DEFAULT 1,
+        "tags" jsonb NOT NULL DEFAULT '[]'::jsonb,
+        "ingredients" jsonb NOT NULL DEFAULT '[]'::jsonb,
+        "steps" jsonb NOT NULL DEFAULT '[]'::jsonb,
+        "calories" real NOT NULL DEFAULT 0,
+        "protein_g" real NOT NULL DEFAULT 0,
+        "carbs_g" real NOT NULL DEFAULT 0,
+        "fat_g" real NOT NULL DEFAULT 0,
+        "source" text NOT NULL DEFAULT 'user',
+        "shared" boolean NOT NULL DEFAULT false,
+        "shared_at" timestamp,
+        "photo_key" text,
+        "photo" text,
+        "hidden_at" timestamp,
+        "deleted_at" timestamp,
+        "created_at" timestamp DEFAULT now() NOT NULL
+      )`);
+      await db2.execute(sql`CREATE INDEX IF NOT EXISTS "recipes_user_idx" ON "recipes" ("user_id", "id")`);
+      await db2.execute(sql`CREATE INDEX IF NOT EXISTS "recipes_shared_idx" ON "recipes" ("shared_at") WHERE "shared" AND "deleted_at" IS NULL`);
+      await db2.execute(sql`CREATE TABLE IF NOT EXISTS "recipe_saves" (
+        "user_id" integer NOT NULL REFERENCES "users"("id"),
+        "recipe_id" integer NOT NULL REFERENCES "recipes"("id") ON DELETE CASCADE,
+        "created_at" timestamp DEFAULT now() NOT NULL,
+        PRIMARY KEY ("user_id", "recipe_id")
+      )`);
+      await db2.execute(sql`CREATE INDEX IF NOT EXISTS "recipe_saves_recipe_idx" ON "recipe_saves" ("recipe_id")`);
+      await db2.execute(sql`CREATE TABLE IF NOT EXISTS "recipe_reports" (
+        "recipe_id" integer NOT NULL REFERENCES "recipes"("id") ON DELETE CASCADE,
+        "reporter_id" integer NOT NULL REFERENCES "users"("id"),
+        "reason" text NOT NULL,
+        "created_at" timestamp DEFAULT now() NOT NULL,
+        PRIMARY KEY ("recipe_id", "reporter_id")
+      )`);
+      await db2.execute(sql`CREATE TABLE IF NOT EXISTS "meal_plan" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "user_id" integer NOT NULL REFERENCES "users"("id"),
+        "day" date NOT NULL,
+        "slot" text NOT NULL,
+        "recipe_id" integer NOT NULL REFERENCES "recipes"("id") ON DELETE CASCADE,
+        "servings" real NOT NULL DEFAULT 1,
+        "logged_at" timestamp,
+        "created_at" timestamp DEFAULT now() NOT NULL
+      )`);
+      await db2.execute(sql`CREATE INDEX IF NOT EXISTS "meal_plan_user_day_idx" ON "meal_plan" ("user_id", "day")`);
+    })().catch((e2) => {
+      made = null;
+      throw e2;
+    });
+    return made;
+  };
+  const one = async (q2) => rowsOf6(await db2.execute(q2))[0];
+  const blockedWith = (viewerId, col) => sql`EXISTS (SELECT 1 FROM "user_blocks" b
+    WHERE (b."blocker_id" = ${viewerId} AND b."blocked_id" = ${col}) OR (b."blocker_id" = ${col} AND b."blocked_id" = ${viewerId}))`;
+  const openTo = (viewerId) => sql`(r."shared" AND r."deleted_at" IS NULL AND r."hidden_at" IS NULL
+    AND NOT ${blockedWith(viewerId, sql`r."user_id"`)}
+    AND NOT EXISTS (SELECT 1 FROM "recipe_reports" x WHERE x."recipe_id" = r."id" AND x."reporter_id" = ${viewerId}))`;
+  const canSee = (viewerId) => sql`((r."user_id" = ${viewerId} AND r."deleted_at" IS NULL) OR ${openTo(viewerId)}
+    OR EXISTS (SELECT 1 FROM "meal_plan" m WHERE m."recipe_id" = r."id" AND m."user_id" = ${viewerId}))`;
+  const photoUrl = (id, key) => key ? `/api/recipe-photos/${id}?k=${key}` : null;
+  const cardCols = sql`r."id", r."user_id", r."title", r."emoji", r."minutes", r."servings", r."tags", r."calories", r."protein_g", r."carbs_g", r."fat_g",
+    r."source", r."shared", r."photo_key", u."name" AS "author_name", u."username" AS "author_username", u."avatar_updated_at" AS "author_avatar",
+    (SELECT count(*)::int FROM "recipe_saves" s WHERE s."recipe_id" = r."id") AS "saves"`;
+  const toCard = (r2, viewerId, savedIds) => ({
+    id: Number(r2.id),
+    title: r2.title,
+    emoji: r2.emoji,
+    minutes: r2.minutes == null ? null : Number(r2.minutes),
+    servings: Number(r2.servings),
+    tags: r2.tags ?? [],
+    calories: Math.round(Number(r2.calories)),
+    proteinG: Number(r2.protein_g),
+    carbsG: Number(r2.carbs_g),
+    fatG: Number(r2.fat_g),
+    photoUrl: photoUrl(Number(r2.id), r2.photo_key),
+    source: r2.source,
+    shared: !!r2.shared,
+    saved: savedIds.has(Number(r2.id)),
+    saves: Number(r2.saves ?? 0),
+    author: toAuthor({ id: Number(r2.user_id), name: r2.author_name, username: r2.author_username, avatarUpdatedAt: r2.author_avatar }),
+    mine: Number(r2.user_id) === viewerId
+  });
+  async function savedSet(userId, ids) {
+    if (!ids.length) return /* @__PURE__ */ new Set();
+    const r2 = await db2.execute(sql`SELECT "recipe_id" FROM "recipe_saves" WHERE "user_id" = ${userId} AND "recipe_id" IN (${sql.join(ids.map((i2) => sql`${i2}`), sql`, `)})`);
+    return new Set(rowsOf6(r2).map((x2) => Number(x2.recipe_id)));
+  }
+  async function prefs(userId) {
+    await ensure();
+    const r2 = await one(sql`SELECT * FROM "food_prefs" WHERE "user_id" = ${userId}`);
+    if (!r2) return { ...DEFAULT_PREFS };
+    return { diet: r2.diet, allergies: r2.allergies ?? [], goals: r2.goals ?? [], dislikes: r2.dislikes ?? "", done: true };
+  }
+  async function setPrefs(userId, p3) {
+    await ensure();
+    const cur = await prefs(userId);
+    const diet = DIETS.some((d2) => d2.key === p3.diet) ? p3.diet : cur.diet;
+    const allergies = Array.isArray(p3.allergies) ? ALLERGENS.filter((a2) => p3.allergies.includes(a2)) : cur.allergies;
+    const goals2 = Array.isArray(p3.goals) ? FOOD_GOALS.map((g2) => g2.key).filter((k2) => p3.goals.includes(k2)) : cur.goals;
+    const dislikes = typeof p3.dislikes === "string" ? p3.dislikes.trim().slice(0, 200) : cur.dislikes;
+    await db2.execute(sql`INSERT INTO "food_prefs" ("user_id", "diet", "allergies", "goals", "dislikes")
+      VALUES (${userId}, ${diet}, ${JSON.stringify(allergies)}::jsonb, ${JSON.stringify(goals2)}::jsonb, ${dislikes})
+      ON CONFLICT ("user_id") DO UPDATE SET "diet" = EXCLUDED."diet", "allergies" = EXCLUDED."allergies",
+        "goals" = EXCLUDED."goals", "dislikes" = EXCLUDED."dislikes", "updated_at" = now()`);
+    return prefs(userId);
+  }
+  const toPantry = (r2) => ({ id: Number(r2.id), name: r2.name, category: r2.category, qty: r2.qty ?? null, expiresOn: ymd(r2.expires_on) });
+  const cleanPantry = (p3) => {
+    const name = String(p3.name ?? "").trim().slice(0, 60);
+    if (!name) throw new MealError("Give the item a name.");
+    const category = PANTRY_CATEGORIES.some((c3) => c3.key === p3.category) ? p3.category : "other";
+    const qty = p3.qty ? String(p3.qty).trim().slice(0, 30) || null : null;
+    const expiresOn = p3.expiresOn && DAY_RE.test(p3.expiresOn) ? p3.expiresOn : null;
+    return { name, category, qty, expiresOn };
+  };
+  async function pantry(userId) {
+    await ensure();
+    const r2 = await db2.execute(sql`SELECT * FROM "pantry_items" WHERE "user_id" = ${userId}
+      ORDER BY "expires_on" ASC NULLS LAST, lower("name")`);
+    return rowsOf6(r2).map(toPantry);
+  }
+  async function addPantry(userId, items) {
+    await ensure();
+    const clean2 = items.slice(0, 50).map(cleanPantry);
+    const count = await one(sql`SELECT count(*)::int AS n FROM "pantry_items" WHERE "user_id" = ${userId}`);
+    if (Number(count?.n ?? 0) + clean2.length > 300) throw new MealError("Your pantry is full (300 items). Remove a few first.");
+    for (const c3 of clean2) {
+      await db2.execute(sql`INSERT INTO "pantry_items" ("user_id", "name", "category", "qty", "expires_on")
+        VALUES (${userId}, ${c3.name}, ${c3.category}, ${c3.qty}, ${c3.expiresOn})`);
+    }
+    return pantry(userId);
+  }
+  async function updatePantry(userId, id, p3) {
+    await ensure();
+    const cur = await one(sql`SELECT * FROM "pantry_items" WHERE "id" = ${id} AND "user_id" = ${userId}`);
+    if (!cur) throw new MealError("Not found", 404);
+    const c3 = cleanPantry({ ...toPantry(cur), ...p3 });
+    const r2 = await one(sql`UPDATE "pantry_items" SET "name" = ${c3.name}, "category" = ${c3.category}, "qty" = ${c3.qty}, "expires_on" = ${c3.expiresOn}
+      WHERE "id" = ${id} AND "user_id" = ${userId} RETURNING *`);
+    return toPantry(r2);
+  }
+  async function removePantry(userId, ids) {
+    await ensure();
+    if (!ids.length) return;
+    await db2.execute(sql`DELETE FROM "pantry_items" WHERE "user_id" = ${userId} AND "id" IN (${sql.join(ids.map((i2) => sql`${i2}`), sql`, `)})`);
+  }
+  function cleanRecipe(input) {
+    const title = String(input.title ?? "").trim().slice(0, MAX_TITLE);
+    if (!title) throw new MealError("Give the recipe a name.");
+    const ingredients = (Array.isArray(input.ingredients) ? input.ingredients : []).slice(0, MAX_INGREDIENTS).map((i2) => ({
+      text: String(i2.text ?? "").slice(0, 120),
+      name: String(i2.name ?? "").slice(0, 60),
+      grams: Math.max(0, Math.round(Number(i2.grams) || 0)),
+      calories: Math.max(0, Math.round(Number(i2.calories) || 0)),
+      proteinG: Math.max(0, Number(i2.proteinG) || 0),
+      carbsG: Math.max(0, Number(i2.carbsG) || 0),
+      fatG: Math.max(0, Number(i2.fatG) || 0),
+      source: i2.source === "usda" ? "usda" : "estimate"
+    })).filter((i2) => i2.text || i2.name);
+    if (!ingredients.length) throw new MealError("Add at least one ingredient.");
+    const steps = (Array.isArray(input.steps) ? input.steps : []).map((s2) => String(s2).trim().slice(0, 400)).filter(Boolean).slice(0, MAX_STEPS);
+    const servings = Math.min(24, Math.max(1, Math.round(Number(input.servings) || 1)));
+    const minutes = input.minutes == null ? null : Math.min(1440, Math.max(1, Math.round(Number(input.minutes) || 0))) || null;
+    const tags = (Array.isArray(input.tags) ? input.tags : []).map((t2) => String(t2).toLowerCase().trim().slice(0, 24)).filter(Boolean).slice(0, 6);
+    const emoji = String(input.emoji ?? "\u{1F37D}\uFE0F").slice(0, 4) || "\u{1F37D}\uFE0F";
+    const description = input.description ? String(input.description).trim().slice(0, 300) || null : null;
+    if (input.photo && (!PHOTO_RE2.test(input.photo) || input.photo.length > MAX_PHOTO_CHARS2)) throw new MealError("That photo couldn't be used. Try a smaller image.");
+    return { title, description, emoji, minutes, servings, tags, ingredients, steps, macros: perServing(ingredients, servings) };
+  }
+  async function createRecipe(userId, input) {
+    await ensure();
+    const c3 = cleanRecipe(input);
+    const count = await one(sql`SELECT count(*)::int AS n FROM "recipes" WHERE "user_id" = ${userId} AND "created_at" > now() - interval '1 day'`);
+    if (Number(count?.n ?? 0) >= 50) throw new MealError("That's a lot of recipes today. Try again tomorrow.", 429);
+    const key = input.photo ? randomBytes2(12).toString("hex") : null;
+    const shared = !!input.shared;
+    const r2 = await one(sql`INSERT INTO "recipes" ("user_id", "title", "description", "emoji", "minutes", "servings", "tags", "ingredients", "steps",
+        "calories", "protein_g", "carbs_g", "fat_g", "source", "shared", "shared_at", "photo_key", "photo")
+      VALUES (${userId}, ${c3.title}, ${c3.description}, ${c3.emoji}, ${c3.minutes}, ${c3.servings}, ${JSON.stringify(c3.tags)}::jsonb,
+        ${JSON.stringify(c3.ingredients)}::jsonb, ${JSON.stringify(c3.steps)}::jsonb,
+        ${c3.macros.calories}, ${c3.macros.proteinG}, ${c3.macros.carbsG}, ${c3.macros.fatG},
+        ${input.source === "ai" ? "ai" : "user"}, ${shared}, ${shared ? sql`now()` : null}, ${key}, ${input.photo ?? null})
+      RETURNING "id"`);
+    return Number(r2.id);
+  }
+  async function updateRecipe(userId, id, input) {
+    await ensure();
+    const cur = await one(sql`SELECT * FROM "recipes" WHERE "id" = ${id} AND "user_id" = ${userId} AND "deleted_at" IS NULL`);
+    if (!cur) throw new MealError("Not found", 404);
+    const c3 = cleanRecipe({
+      title: input.title ?? cur.title,
+      description: input.description !== void 0 ? input.description : cur.description,
+      emoji: input.emoji ?? cur.emoji,
+      minutes: input.minutes !== void 0 ? input.minutes : cur.minutes,
+      servings: input.servings ?? cur.servings,
+      tags: input.tags ?? cur.tags,
+      ingredients: input.ingredients ?? cur.ingredients,
+      steps: input.steps ?? cur.steps,
+      photo: input.photo
+    });
+    const shared = input.shared === void 0 ? !!cur.shared : !!input.shared;
+    const photo2 = input.photo === void 0 ? sql`"photo"` : sql`${input.photo}`;
+    const key = input.photo === void 0 ? sql`"photo_key"` : sql`${input.photo ? randomBytes2(12).toString("hex") : null}`;
+    await db2.execute(sql`UPDATE "recipes" SET "title" = ${c3.title}, "description" = ${c3.description}, "emoji" = ${c3.emoji}, "minutes" = ${c3.minutes},
+      "servings" = ${c3.servings}, "tags" = ${JSON.stringify(c3.tags)}::jsonb, "ingredients" = ${JSON.stringify(c3.ingredients)}::jsonb,
+      "steps" = ${JSON.stringify(c3.steps)}::jsonb, "calories" = ${c3.macros.calories}, "protein_g" = ${c3.macros.proteinG},
+      "carbs_g" = ${c3.macros.carbsG}, "fat_g" = ${c3.macros.fatG}, "shared" = ${shared},
+      "shared_at" = CASE WHEN ${shared} AND NOT "shared" THEN now() WHEN ${shared} THEN "shared_at" ELSE NULL END,
+      "photo" = ${photo2}, "photo_key" = ${key}
+      WHERE "id" = ${id} AND "user_id" = ${userId}`);
+  }
+  async function deleteRecipe(userId, id) {
+    await ensure();
+    const r2 = await one(sql`UPDATE "recipes" SET "deleted_at" = now(), "shared" = false WHERE "id" = ${id} AND "user_id" = ${userId} AND "deleted_at" IS NULL RETURNING "id"`);
+    if (!r2) throw new MealError("Not found", 404);
+    await db2.execute(sql`DELETE FROM "recipe_saves" WHERE "recipe_id" = ${id}`);
+  }
+  async function recipe(viewerId, id) {
+    await ensure();
+    const r2 = await one(sql`SELECT ${cardCols}, r."description", r."ingredients", r."steps" FROM "recipes" r JOIN "users" u ON u."id" = r."user_id"
+      WHERE r."id" = ${id} AND ${canSee(viewerId)}`);
+    if (!r2) return null;
+    const saved = await savedSet(viewerId, [id]);
+    return { ...toCard(r2, viewerId, saved), description: r2.description ?? null, ingredients: r2.ingredients ?? [], steps: r2.steps ?? [] };
+  }
+  async function recipes(viewerId, o2) {
+    await ensure();
+    const limit = Math.min(60, Math.max(1, o2.limit ?? 30));
+    const conds = [];
+    if (o2.scope === "mine") conds.push(sql`r."user_id" = ${viewerId} AND r."deleted_at" IS NULL`);
+    else if (o2.scope === "saved") conds.push(sql`EXISTS (SELECT 1 FROM "recipe_saves" s WHERE s."recipe_id" = r."id" AND s."user_id" = ${viewerId}) AND (r."user_id" = ${viewerId} OR ${openTo(viewerId)})`);
+    else conds.push(openTo(viewerId));
+    const q2 = o2.q?.trim().slice(0, 60);
+    if (q2) conds.push(sql`(r."title" ILIKE ${"%" + q2.replace(/[%_\\]/g, (m3) => "\\" + m3) + "%"} OR r."tags" @> ${JSON.stringify([q2.toLowerCase()])}::jsonb)`);
+    if (o2.tag === "quick") conds.push(sql`r."minutes" <= 20`);
+    else if (o2.tag === "high protein") conds.push(sql`r."protein_g" >= 30`);
+    else if (o2.tag) conds.push(sql`r."tags" @> ${JSON.stringify([o2.tag.toLowerCase().slice(0, 24)])}::jsonb`);
+    if (o2.before) conds.push(sql`r."id" < ${o2.before}`);
+    const order = o2.scope === "community" && o2.sort === "popular" ? sql`"saves" DESC, r."id" DESC` : sql`r."id" DESC`;
+    const r2 = await db2.execute(sql`SELECT ${cardCols} FROM "recipes" r JOIN "users" u ON u."id" = r."user_id"
+      WHERE ${sql.join(conds, sql` AND `)} ORDER BY ${order} LIMIT ${limit}`);
+    const rows = rowsOf6(r2);
+    const saved = await savedSet(viewerId, rows.map((x2) => Number(x2.id)));
+    return rows.map((x2) => toCard(x2, viewerId, saved));
+  }
+  async function setSaved(viewerId, id, on) {
+    await ensure();
+    if (!on) {
+      await db2.execute(sql`DELETE FROM "recipe_saves" WHERE "user_id" = ${viewerId} AND "recipe_id" = ${id}`);
+      return;
+    }
+    const ok = await one(sql`SELECT 1 AS ok FROM "recipes" r WHERE r."id" = ${id} AND ((r."user_id" = ${viewerId} AND r."deleted_at" IS NULL) OR ${openTo(viewerId)})`);
+    if (!ok) throw new MealError("Not found", 404);
+    await db2.execute(sql`INSERT INTO "recipe_saves" ("user_id", "recipe_id") VALUES (${viewerId}, ${id}) ON CONFLICT DO NOTHING`);
+  }
+  async function report(viewerId, id, reason) {
+    await ensure();
+    const ok = await one(sql`SELECT 1 AS ok FROM "recipes" r WHERE r."id" = ${id} AND r."user_id" <> ${viewerId} AND ${openTo(viewerId)}`);
+    if (!ok) throw new MealError("Not found", 404);
+    await db2.execute(sql`INSERT INTO "recipe_reports" ("recipe_id", "reporter_id", "reason") VALUES (${id}, ${viewerId}, ${reason.slice(0, 40)}) ON CONFLICT DO NOTHING`);
+    await db2.execute(sql`UPDATE "recipes" SET "hidden_at" = now() WHERE "id" = ${id} AND "hidden_at" IS NULL
+      AND (SELECT count(*) FROM "recipe_reports" WHERE "recipe_id" = ${id}) >= ${RECIPE_REPORT_HIDE_AT}`);
+    await db2.execute(sql`DELETE FROM "recipe_saves" WHERE "user_id" = ${viewerId} AND "recipe_id" = ${id}`);
+  }
+  async function photo(id, key) {
+    await ensure();
+    const r2 = await one(sql`SELECT "photo" FROM "recipes" WHERE "id" = ${id} AND "photo_key" = ${key}`);
+    return r2?.photo ?? null;
+  }
+  async function addToPlan(userId, e2) {
+    await ensure();
+    if (!DAY_RE.test(e2.day)) throw new MealError("Pick a day.");
+    if (!SLOTS.includes(e2.slot)) throw new MealError("Pick a meal.");
+    const ok = await one(sql`SELECT 1 AS ok FROM "recipes" r WHERE r."id" = ${e2.recipeId} AND ${canSee(userId)}`);
+    if (!ok) throw new MealError("Recipe not found", 404);
+    const n2 = await one(sql`SELECT count(*)::int AS n FROM "meal_plan" WHERE "user_id" = ${userId} AND "day" = ${e2.day}`);
+    if (Number(n2?.n ?? 0) >= 12) throw new MealError("That day is full (12 items).");
+    const servings = Math.min(10, Math.max(0.25, Number(e2.servings) || 1));
+    await db2.execute(sql`INSERT INTO "meal_plan" ("user_id", "day", "slot", "recipe_id", "servings") VALUES (${userId}, ${e2.day}, ${e2.slot}, ${e2.recipeId}, ${servings})`);
+  }
+  async function updatePlan(userId, id, p3) {
+    await ensure();
+    if (p3.day !== void 0 && !DAY_RE.test(p3.day)) throw new MealError("Pick a day.");
+    if (p3.slot !== void 0 && !SLOTS.includes(p3.slot)) throw new MealError("Pick a meal.");
+    const servings = p3.servings === void 0 ? null : Math.min(10, Math.max(0.25, Number(p3.servings) || 1));
+    const r2 = await one(sql`UPDATE "meal_plan" SET "servings" = COALESCE(${servings}, "servings"), "day" = COALESCE(${p3.day ?? null}::date, "day"),
+      "slot" = COALESCE(${p3.slot ?? null}, "slot") WHERE "id" = ${id} AND "user_id" = ${userId} RETURNING "id"`);
+    if (!r2) throw new MealError("Not found", 404);
+  }
+  async function removeFromPlan(userId, id) {
+    await ensure();
+    await db2.execute(sql`DELETE FROM "meal_plan" WHERE "id" = ${id} AND "user_id" = ${userId}`);
+  }
+  async function takeForLog(userId, id) {
+    await ensure();
+    const r2 = await one(sql`UPDATE "meal_plan" SET "logged_at" = now() WHERE "id" = ${id} AND "user_id" = ${userId} AND "logged_at" IS NULL RETURNING "id"`);
+    if (!r2) return null;
+    const e2 = (await entries(userId, sql`m."id" = ${id}`))[0];
+    return e2 ? { ...e2, recipeTitle: e2.title } : null;
+  }
+  async function unmarkLogged(userId, id) {
+    await db2.execute(sql`UPDATE "meal_plan" SET "logged_at" = NULL WHERE "id" = ${id} AND "user_id" = ${userId}`);
+  }
+  async function entries(userId, where) {
+    const r2 = await db2.execute(sql`SELECT m."id", m."day", m."slot", m."servings", m."logged_at", r."id" AS "recipe_id", r."title", r."emoji", r."photo_key",
+        r."calories", r."protein_g", r."carbs_g", r."fat_g"
+      FROM "meal_plan" m JOIN "recipes" r ON r."id" = m."recipe_id"
+      WHERE m."user_id" = ${userId} AND ${where} ORDER BY m."day", m."id"`);
+    return rowsOf6(r2).map((x2) => {
+      const s2 = Number(x2.servings);
+      return {
+        id: Number(x2.id),
+        day: ymd(x2.day),
+        slot: x2.slot,
+        servings: s2,
+        recipeId: Number(x2.recipe_id),
+        title: x2.title,
+        emoji: x2.emoji,
+        photoUrl: photoUrl(Number(x2.recipe_id), x2.photo_key),
+        loggedAt: x2.logged_at ? new Date(x2.logged_at).toISOString() : null,
+        ...addMacros(ZERO, { calories: Number(x2.calories), proteinG: Number(x2.protein_g), carbsG: Number(x2.carbs_g), fatG: Number(x2.fat_g) }, s2)
+      };
+    });
+  }
+  async function week(userId, start, target, tdee) {
+    await ensure();
+    if (!DAY_RE.test(start)) throw new MealError("Bad date");
+    const end = addDays(start, 6);
+    const list = await entries(userId, sql`m."day" BETWEEN ${start}::date AND ${end}::date`);
+    const days = Array.from({ length: 7 }, (_2, i2) => {
+      const day = addDays(start, i2);
+      const es = list.filter((e2) => e2.day === day);
+      return { day, entries: es, ...es.reduce((s2, e2) => addMacros(s2, e2), ZERO) };
+    });
+    return { start, days, target, tdee, projectedLb: projectLb(days, tdee), plannedDays: days.filter((d2) => d2.calories > 0).length, projectedDays: projectionDays(days, tdee).length };
+  }
+  return {
+    ensure,
+    prefs,
+    setPrefs,
+    pantry,
+    addPantry,
+    updatePantry,
+    removePantry,
+    createRecipe,
+    updateRecipe,
+    deleteRecipe,
+    recipe,
+    recipes,
+    setSaved,
+    report,
+    photo,
+    addToPlan,
+    updatePlan,
+    removeFromPlan,
+    takeForLog,
+    unmarkLogged,
+    week
+  };
+}
+
 // shared/streak.ts
 var DEFAULT_WEEKLY_TARGET = 3;
 var MAX_ROUTINE_TARGET = 5;
@@ -247224,17 +247705,17 @@ function weeklyTargetFromRoutine(days) {
   if (!train) return DEFAULT_WEEKLY_TARGET;
   return Math.min(MAX_ROUTINE_TARGET, Math.max(1, Math.round(train * 7 / days.length)));
 }
-function weeklyStreak(dates, target, today2) {
+function weeklyStreak(dates, target, today3) {
   const perWeek = /* @__PURE__ */ new Map();
   for (const raw of dates) {
     const d2 = String(raw).slice(0, 10);
-    if (d2 > today2) continue;
+    if (d2 > today3) continue;
     const wk2 = weekStartOf(d2);
     if (!perWeek.has(wk2)) perWeek.set(wk2, /* @__PURE__ */ new Set());
     perWeek.get(wk2).add(d2);
   }
   const t2 = Math.min(7, Math.max(1, Math.round(target) || DEFAULT_WEEKLY_TARGET));
-  const cur = weekStartOf(today2);
+  const cur = weekStartOf(today3);
   const thisWeekSet = perWeek.get(cur) ?? /* @__PURE__ */ new Set();
   let weeks = thisWeekSet.size >= t2 ? 1 : 0;
   let wk = parse(cur);
@@ -247353,6 +247834,7 @@ var storage = {
   // ── Feed posts (see server/services/posts.ts); routes supply how authors are shown ──
   postsWith: (toAuthor) => postOps(db, toAuthor),
   recap: recapOps(db),
+  mealsWith: (toAuthor, ready) => mealOps(db, toAuthor, ready),
   inboxWith: (toAuthor, ready) => inboxOps(db, toAuthor, ready),
   // ── Users ──────────────────────────────────────────────────────────────────
   async createUser(data) {
@@ -247566,7 +248048,7 @@ var storage = {
     });
   },
   async getFoodLogSummary(userId, period) {
-    const today2 = /* @__PURE__ */ new Date();
+    const today3 = /* @__PURE__ */ new Date();
     const ds = (d2) => d2.toISOString().slice(0, 10);
     const addDay2 = (d2, n2) => {
       const r2 = new Date(d2);
@@ -247580,28 +248062,28 @@ var storage = {
     if (period === "1W") {
       groupBy = "day";
       buckets = Array.from({ length: 7 }, (_2, i2) => {
-        const d2 = addDay2(today2, i2 - 6);
+        const d2 = addDay2(today3, i2 - 6);
         return { key: ds(d2), label: DAY_ABBR[d2.getDay()] };
       });
     } else if (period === "1M") {
       groupBy = "day";
       buckets = Array.from({ length: 30 }, (_2, i2) => {
-        const d2 = addDay2(today2, i2 - 29);
+        const d2 = addDay2(today3, i2 - 29);
         return { key: ds(d2), label: String(d2.getDate()) };
       });
     } else if (period === "3M") {
       groupBy = "week";
-      const start = addDay2(today2, -90);
+      const start = addDay2(today3, -90);
       const dow = start.getDay();
       start.setDate(start.getDate() - ((dow === 0 ? 7 : dow) - 1));
       buckets = [];
-      for (let d2 = new Date(start); d2 <= today2; d2 = addDay2(d2, 7)) {
+      for (let d2 = new Date(start); d2 <= today3; d2 = addDay2(d2, 7)) {
         buckets.push({ key: ds(d2), label: `${d2.getMonth() + 1}/${d2.getDate()}` });
       }
     } else if (period === "1Y") {
       groupBy = "month";
       buckets = Array.from({ length: 12 }, (_2, i2) => {
-        const d2 = new Date(today2.getFullYear(), today2.getMonth() - 11 + i2, 1);
+        const d2 = new Date(today3.getFullYear(), today3.getMonth() - 11 + i2, 1);
         return {
           key: `${d2.getFullYear()}-${String(d2.getMonth() + 1).padStart(2, "0")}`,
           label: MONTH_ABBR[d2.getMonth()]
@@ -247610,14 +248092,14 @@ var storage = {
     } else {
       groupBy = "month";
       buckets = [];
-      for (let d2 = new Date(2020, 0, 1); d2 <= today2; d2 = new Date(d2.getFullYear(), d2.getMonth() + 1, 1)) {
+      for (let d2 = new Date(2020, 0, 1); d2 <= today3; d2 = new Date(d2.getFullYear(), d2.getMonth() + 1, 1)) {
         const key = `${d2.getFullYear()}-${String(d2.getMonth() + 1).padStart(2, "0")}`;
-        const label = d2.getFullYear() === today2.getFullYear() ? MONTH_ABBR[d2.getMonth()] : `${MONTH_ABBR[d2.getMonth()]} '${String(d2.getFullYear()).slice(2)}`;
+        const label = d2.getFullYear() === today3.getFullYear() ? MONTH_ABBR[d2.getMonth()] : `${MONTH_ABBR[d2.getMonth()]} '${String(d2.getFullYear()).slice(2)}`;
         buckets.push({ key, label });
       }
     }
     const fromDate = groupBy === "month" ? `${buckets[0].key}-01` : buckets[0].key;
-    const toDate = ds(today2);
+    const toDate = ds(today3);
     const rows = await db.select({
       date: foodLog.date,
       calories: sql`coalesce(sum(${foodLog.caloriesActual}), 0)`,
@@ -247705,11 +248187,11 @@ var storage = {
     return db.select().from(nutritionTargets).where(eq(nutritionTargets.userId, userId)).orderBy(desc(nutritionTargets.effectiveDate), desc(nutritionTargets.id)).limit(limit);
   },
   async getNutritionAdherence(userId, days = 14) {
-    const today2 = /* @__PURE__ */ new Date();
-    const startDate = new Date(today2);
+    const today3 = /* @__PURE__ */ new Date();
+    const startDate = new Date(today3);
     startDate.setDate(startDate.getDate() - days + 1);
     const startStr = startDate.toISOString().slice(0, 10);
-    const todayStr = today2.toISOString().slice(0, 10);
+    const todayStr = today3.toISOString().slice(0, 10);
     const targets = await db.select().from(nutritionTargets).where(eq(nutritionTargets.userId, userId)).orderBy(nutritionTargets.effectiveDate);
     const dailyTotals = await db.select({
       date: foodLog.date,
@@ -248679,9 +249161,9 @@ var storage = {
   },
   // ── Fresh start: archive history, restore it later (server/services/archive.ts) ──
   listArchives: (userId) => archives.list(userId),
-  async createFreshStart(userId, today2) {
+  async createFreshStart(userId, today3) {
     await Promise.all([ensureTasksTable(), ensureActivityTables()]);
-    return archives.create(userId, today2);
+    return archives.create(userId, today3);
   },
   getArchiveExport: (userId, archiveId) => archives.exportData(userId, archiveId),
   async restoreArchive(userId, archiveId) {
@@ -248707,7 +249189,7 @@ var storage = {
 // server/auth.ts
 var scryptAsync = promisify(scrypt);
 async function hashPassword(password) {
-  const salt = randomBytes2(16).toString("hex");
+  const salt = randomBytes3(16).toString("hex");
   const buf = await scryptAsync(password, salt, 64);
   return `${buf.toString("hex")}.${salt}`;
 }
@@ -251987,9 +252469,9 @@ async function lookupBarcode(barcode) {
     if (data.status !== 1 || !data.product) return null;
     const p3 = data.product;
     const n2 = p3.nutriments || {};
-    const perServing = p3.serving_size ? true : false;
+    const perServing2 = p3.serving_size ? true : false;
     const servingG = parseServingSize(p3.serving_size) || 100;
-    const scale = perServing ? 1 : servingG / 100;
+    const scale = perServing2 ? 1 : servingG / 100;
     const calories = extractNutrient(n2, "energy-kcal", "energy-kcal_serving", scale) ?? (extractNutrient(n2, "energy", "energy_serving", scale) ?? 0) / 4.184;
     return {
       name: p3.product_name || p3.product_name_en || "Unknown Product",
@@ -252559,19 +253041,19 @@ function parseMealResponse(text2) {
     return items.map((it2) => {
       const calories = Math.round(Number(it2.calories) || 0);
       if (!it2.name || calories <= 0) return null;
-      const num = (v2) => Math.max(0, Math.round((Number(v2) || 0) * 10) / 10);
+      const num2 = (v2) => Math.max(0, Math.round((Number(v2) || 0) * 10) / 10);
       return {
         name: String(it2.name),
         brand: it2.brand || void 0,
         quantity: it2.quantity ? String(it2.quantity) : "1 serving",
         servingSizeG: Math.max(1, Math.round(Number(it2.servingSizeG) || 100)),
         calories,
-        proteinG: num(it2.proteinG),
-        carbsG: num(it2.carbsG),
-        fatG: num(it2.fatG),
-        fiberG: it2.fiberG != null ? num(it2.fiberG) : void 0,
+        proteinG: num2(it2.proteinG),
+        carbsG: num2(it2.carbsG),
+        fatG: num2(it2.fatG),
+        fiberG: it2.fiberG != null ? num2(it2.fiberG) : void 0,
         sodiumMg: it2.sodiumMg != null ? Math.round(Number(it2.sodiumMg) || 0) : void 0,
-        sugarG: it2.sugarG != null ? num(it2.sugarG) : void 0
+        sugarG: it2.sugarG != null ? num2(it2.sugarG) : void 0
       };
     }).filter((x2) => x2 !== null);
   } catch (err) {
@@ -252719,10 +253201,10 @@ function calculateMacroTargets(params) {
 }
 function getAgeFromBirthDate(birthDate) {
   const birth = new Date(birthDate);
-  const today2 = /* @__PURE__ */ new Date();
-  let age = today2.getFullYear() - birth.getFullYear();
-  const m3 = today2.getMonth() - birth.getMonth();
-  if (m3 < 0 || m3 === 0 && today2.getDate() < birth.getDate()) age--;
+  const today3 = /* @__PURE__ */ new Date();
+  let age = today3.getFullYear() - birth.getFullYear();
+  const m3 = today3.getMonth() - birth.getMonth();
+  if (m3 < 0 || m3 === 0 && today3.getDate() < birth.getDate()) age--;
   return age;
 }
 var KCAL_PER_KG = 7700;
@@ -258171,11 +258653,11 @@ function addDay(dateStr) {
   d2.setUTCDate(d2.getUTCDate() + 1);
   return d2.toISOString().slice(0, 10);
 }
-function rollForward(state, today2) {
+function rollForward(state, today3) {
   const { days } = state;
-  if (days.length === 0) return { ...state, lastCheckedDate: today2 };
+  if (days.length === 0) return { ...state, lastCheckedDate: today3 };
   let { currentIndex, lastCheckedDate } = state;
-  while (lastCheckedDate < today2) {
+  while (lastCheckedDate < today3) {
     lastCheckedDate = addDay(lastCheckedDate);
     if (isRestDay(days[currentIndex])) {
       currentIndex = (currentIndex + 1) % days.length;
@@ -258183,11 +258665,11 @@ function rollForward(state, today2) {
   }
   return { days, currentIndex, lastCheckedDate };
 }
-function completeCurrentDay(state, today2) {
+function completeCurrentDay(state, today3) {
   const { days } = state;
-  if (days.length === 0) return { ...state, lastCheckedDate: today2 };
+  if (days.length === 0) return { ...state, lastCheckedDate: today3 };
   const currentIndex = (state.currentIndex + 1) % days.length;
-  return { days, currentIndex, lastCheckedDate: today2 };
+  return { days, currentIndex, lastCheckedDate: today3 };
 }
 function buildDaysFromSchedule(schedule) {
   return (schedule ?? []).map((d2) => ({
@@ -258916,16 +259398,16 @@ function computeThresholds(multipliers, bodyweightGrams) {
 // shared/comeback.ts
 var BREAK_DAYS = 28;
 var RETURN_WINDOW_DAYS = 21;
-var dayNum = (ymd2) => Date.UTC(+ymd2.slice(0, 4), +ymd2.slice(5, 7) - 1, +ymd2.slice(8, 10)) / 864e5;
+var dayNum = (ymd3) => Date.UTC(+ymd3.slice(0, 4), +ymd3.slice(5, 7) - 1, +ymd3.slice(8, 10)) / 864e5;
 var daysBetween2 = (a2, b2) => Math.round(dayNum(b2) - dayNum(a2));
-function detectBreak(dates, today2) {
+function detectBreak(dates, today3) {
   const none = { status: "none", lastActive: null, returnedOn: null, gapDays: 0 };
-  const days = [...new Set(dates)].filter((d2) => d2 <= today2).sort().reverse();
+  const days = [...new Set(dates)].filter((d2) => d2 <= today3).sort().reverse();
   if (days.length === 0) return none;
-  const sinceLast = daysBetween2(days[0], today2);
-  if (sinceLast >= BREAK_DAYS) return { status: "away", lastActive: days[0], returnedOn: today2, gapDays: sinceLast };
+  const sinceLast = daysBetween2(days[0], today3);
+  if (sinceLast >= BREAK_DAYS) return { status: "away", lastActive: days[0], returnedOn: today3, gapDays: sinceLast };
   for (let i2 = 0; i2 < days.length - 1; i2++) {
-    if (daysBetween2(days[i2], today2) > RETURN_WINDOW_DAYS) break;
+    if (daysBetween2(days[i2], today3) > RETURN_WINDOW_DAYS) break;
     const gap = daysBetween2(days[i2 + 1], days[i2]);
     if (gap >= BREAK_DAYS) return { status: "returning", lastActive: days[i2 + 1], returnedOn: days[i2], gapDays: gap };
   }
@@ -258945,19 +259427,19 @@ function gapLabel(days) {
 }
 
 // server/services/comeback.ts
-var ymd = (d2) => d2.toISOString().slice(0, 10);
+var ymd2 = (d2) => d2.toISOString().slice(0, 10);
 function clientToday(raw) {
   const server = /* @__PURE__ */ new Date();
   if (typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw)) {
     const diff = Math.abs((/* @__PURE__ */ new Date(raw + "T12:00:00Z")).getTime() - server.getTime());
     if (diff < 2 * 864e5) return raw;
   }
-  return ymd(server);
+  return ymd2(server);
 }
-async function getUserBreak(userId, today2) {
-  const since = /* @__PURE__ */ new Date(today2 + "T12:00:00Z");
+async function getUserBreak(userId, today3) {
+  const since = /* @__PURE__ */ new Date(today3 + "T12:00:00Z");
   since.setUTCDate(since.getUTCDate() - 400);
-  return detectBreak(await storage.getRecentActivityDays(userId, ymd(since)), today2);
+  return detectBreak(await storage.getRecentActivityDays(userId, ymd2(since)), today3);
 }
 
 // server/services/coach.ts
@@ -259025,11 +259507,11 @@ async function buildContext(userId, preferences) {
     storage.getTrainingSessions(userId)
   ]);
   const loggedIds = (await storage.getLoggedExerciseIds(userId)).slice(0, 10);
-  const today2 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const today3 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
   const [lastLifts, allExercises, brk] = await Promise.all([
     storage.getLastLifts(userId, loggedIds),
     storage.getExercises(userId),
-    getUserBreak(userId, today2)
+    getUserBreak(userId, today3)
   ]);
   const nameOf = {};
   for (const ex of allExercises) nameOf[ex.id] = ex.name;
@@ -259077,7 +259559,7 @@ RETURNING AFTER A BREAK: no workouts, food or weigh-ins between ${brk.lastActive
     dumbbells_only: "Dumbbells only",
     bodyweight: "Bodyweight only"
   };
-  const text2 = `TODAY: ${today2}
+  const text2 = `TODAY: ${today3}
 ${breakText}
 PROFILE: age ${age ?? "unknown"}, sex ${profile?.sex ?? "unspecified"}, height ${heightIn ? `${Math.floor(heightIn / 12)}'${heightIn % 12}"` : "unknown"}, weight ${weightLbs ? `${weightLbs} lbs` : "unknown"}, activity ${profile?.activityLevel ?? "moderate"}
 
@@ -259276,13 +259758,13 @@ var actionText = (a2) => typeof a2 === "string" ? a2 : a2?.text ?? "";
 var STATUS_LABEL = { on_track: "On track", ahead: "Ahead of plan", behind: "Behind plan", getting_started: "Getting started" };
 function summarizeChanges(prev, next) {
   const out = [];
-  const num = (n2) => Math.round(n2).toLocaleString("en-US");
+  const num2 = (n2) => Math.round(n2).toLocaleString("en-US");
   const a2 = prev.nutrition, b2 = next.nutrition;
   if (a2 && b2) {
-    if (Math.abs(a2.calories - b2.calories) >= 25) out.push(`Calories ${num(a2.calories)} \u2192 ${num(b2.calories)}`);
-    if (Math.abs(a2.proteinG - b2.proteinG) >= 5) out.push(`Protein ${num(a2.proteinG)} g \u2192 ${num(b2.proteinG)} g`);
-    if (Math.abs(a2.carbsG - b2.carbsG) >= 10) out.push(`Carbs ${num(a2.carbsG)} g \u2192 ${num(b2.carbsG)} g`);
-    if (Math.abs(a2.fatG - b2.fatG) >= 5) out.push(`Fat ${num(a2.fatG)} g \u2192 ${num(b2.fatG)} g`);
+    if (Math.abs(a2.calories - b2.calories) >= 25) out.push(`Calories ${num2(a2.calories)} \u2192 ${num2(b2.calories)}`);
+    if (Math.abs(a2.proteinG - b2.proteinG) >= 5) out.push(`Protein ${num2(a2.proteinG)} g \u2192 ${num2(b2.proteinG)} g`);
+    if (Math.abs(a2.carbsG - b2.carbsG) >= 10) out.push(`Carbs ${num2(a2.carbsG)} g \u2192 ${num2(b2.carbsG)} g`);
+    if (Math.abs(a2.fatG - b2.fatG) >= 5) out.push(`Fat ${num2(a2.fatG)} g \u2192 ${num2(b2.fatG)} g`);
   }
   const ta = prev.training, tb = next.training;
   if (ta && tb) {
@@ -259416,13 +259898,13 @@ async function markUndone(userId, id) {
   }));
   return { history: saved.history };
 }
-var addDays = (d2, n2) => {
+var addDays2 = (d2, n2) => {
   const x2 = /* @__PURE__ */ new Date(d2 + "T12:00:00Z");
   x2.setUTCDate(x2.getUTCDate() + n2);
   return x2.toISOString().slice(0, 10);
 };
 async function weekProgress(userId, since) {
-  const until = addDays(since, 6);
+  const until = addDays2(since, 6);
   const inWeek = (d2) => d2 >= since && d2 <= until;
   const [target, sessions, food, measurements, water] = await Promise.all([
     storage.getNutritionTarget(userId),
@@ -259445,6 +259927,202 @@ async function weekProgress(userId, since) {
       water_days: water.filter((w2) => inWeek(dateStr(w2.date)) && Number(w2.totalMl) >= (target?.waterMl ?? 2500) * 0.95).length
     }
   };
+}
+
+// server/services/recipe-ai.ts
+var RecipeAiError = class extends Error {
+  constructor(message, status = 500) {
+    super(message);
+    this.status = status;
+  }
+};
+var RECIPE_LIMITS = { generate: 10, analyze: 25 };
+var usage2 = /* @__PURE__ */ new Map();
+var today2 = () => (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+function quota2(userId, kind2) {
+  const key = `${userId}:${kind2}:${today2()}`;
+  if ((usage2.get(key) ?? 0) >= RECIPE_LIMITS[kind2]) {
+    throw new RecipeAiError(kind2 === "generate" ? `That's ${RECIPE_LIMITS.generate} recipe requests today, the daily limit. Try again tomorrow.` : `That's ${RECIPE_LIMITS.analyze} ingredient checks today, the daily limit. Try again tomorrow.`, 429);
+  }
+  return () => {
+    if (usage2.size > 1e4) {
+      for (const k2 of usage2.keys()) if (!k2.endsWith(today2())) usage2.delete(k2);
+    }
+    usage2.set(key, (usage2.get(key) ?? 0) + 1);
+  };
+}
+async function callTool2(prompt, tool, maxTokens) {
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) throw new RecipeAiError("AI service is not configured. Contact support.");
+  try {
+    const msg = await new sdk_default({ apiKey }).messages.create({
+      model: COACH_MODEL,
+      max_tokens: maxTokens,
+      tools: [tool],
+      tool_choice: { type: "tool", name: tool.name },
+      messages: [{ role: "user", content: prompt }]
+    });
+    if (msg.stop_reason === "max_tokens") throw new RecipeAiError("The reply was cut short. Please try again.");
+    const block = msg.content.find((b2) => b2.type === "tool_use");
+    if (!block) throw new RecipeAiError("Unexpected reply. Please try again.");
+    return block.input;
+  } catch (err) {
+    if (err instanceof RecipeAiError) throw err;
+    if (err?.status === 429 || err?.status === 529) throw new RecipeAiError("The AI is busy right now. Try again in a minute.", 503);
+    console.error("[recipe-ai]", err?.status, err?.message);
+    throw new RecipeAiError("Couldn't reach the AI. Please try again.", 502);
+  }
+}
+var INGREDIENT_SCHEMA = {
+  type: "object",
+  properties: {
+    text: { type: "string", description: "How it reads in the recipe, e.g. '2 chicken breasts (about 340 g)'" },
+    name: { type: "string", description: "Short plain name, e.g. 'chicken breast', 'olive oil', 'rolled oats'" },
+    grams: { type: "number", description: "Total weight for the whole recipe, in grams (ml for liquids)" },
+    usda_query: { type: "string", description: "Search words for a generic USDA food, raw/uncooked form, e.g. 'chicken breast raw', 'rice white long-grain raw', 'oil olive'" },
+    calories: { type: "number", description: "Your estimate for this amount" },
+    protein_g: { type: "number" },
+    carbs_g: { type: "number" },
+    fat_g: { type: "number" }
+  },
+  required: ["text", "name", "grams", "usda_query", "calories", "protein_g", "carbs_g", "fat_g"]
+};
+var usdaCache = /* @__PURE__ */ new Map();
+async function usdaPer100g(query) {
+  const q2 = query.trim().toLowerCase();
+  if (!q2) return null;
+  if (usdaCache.has(q2)) return usdaCache.get(q2);
+  const key = process.env.USDA_API_KEY?.trim() || "DEMO_KEY";
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 6e3);
+  try {
+    const url = `https://api.nal.usda.gov/fdc/v1/foods/search?query=${encodeURIComponent(q2)}&pageSize=3&dataType=Foundation,SR%20Legacy&api_key=${key}`;
+    const res = await fetch(url, { signal: ctrl.signal, headers: { Accept: "application/json" } });
+    if (!res.ok) return null;
+    const data = await res.json();
+    let out = null;
+    for (const f3 of data.foods ?? []) {
+      const n2 = {};
+      for (const x2 of f3.foodNutrients ?? []) n2[x2.nutrientId] = x2.value ?? 0;
+      const kcal = n2[1008] ?? n2[2047] ?? n2[2048];
+      if (kcal == null) continue;
+      out = { calories: kcal, proteinG: n2[1003] ?? 0, carbsG: n2[1005] ?? 0, fatG: n2[1004] ?? 0 };
+      break;
+    }
+    if (usdaCache.size > 5e3) usdaCache.clear();
+    usdaCache.set(q2, out);
+    return out;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+var r12 = (n2) => Math.round(n2 * 10) / 10;
+var num = (v2, max = 1e5) => Math.min(max, Math.max(0, Number(v2) || 0));
+async function withUsda(raw) {
+  return Promise.all(raw.slice(0, MAX_INGREDIENTS).map(async (r2) => {
+    const grams = num(r2.grams, 5e3);
+    const est = {
+      text: String(r2.text ?? "").slice(0, 120),
+      name: String(r2.name ?? "").slice(0, 60).toLowerCase(),
+      grams: Math.round(grams),
+      calories: Math.round(num(r2.calories)),
+      proteinG: r12(num(r2.protein_g)),
+      carbsG: r12(num(r2.carbs_g)),
+      fatG: r12(num(r2.fat_g)),
+      source: "estimate"
+    };
+    if (!grams) return est;
+    const per = await usdaPer100g(String(r2.usda_query ?? r2.name ?? ""));
+    if (!per) return est;
+    const f3 = grams / 100;
+    const usda = { calories: Math.round(per.calories * f3), proteinG: r12(per.proteinG * f3), carbsG: r12(per.carbsG * f3), fatG: r12(per.fatG * f3) };
+    const close = est.calories < 25 || usda.calories >= est.calories * 0.5 && usda.calories <= est.calories * 2;
+    return close ? { ...est, ...usda, source: "usda" } : est;
+  }));
+}
+function prefsLine(p3) {
+  const parts = [];
+  if (p3.diet !== "none") parts.push(`Diet: ${p3.diet.replace("_", "-")}.`);
+  if (p3.allergies.length) parts.push(`ALLERGIES (must never appear, including hidden sources like sauces, stocks, breads): ${p3.allergies.join(", ")}.`);
+  if (p3.goals.length) parts.push(`Goals: ${p3.goals.join(", ")}.`);
+  if (p3.dislikes.trim()) parts.push(`Won't eat: ${p3.dislikes.trim().slice(0, 200)}.`);
+  return parts.join(" ") || "No dietary restrictions.";
+}
+async function generateRecipes(userId, o2) {
+  const record = quota2(userId, "generate");
+  const pantry = o2.usePantry ? o2.pantry.filter((p3) => !p3.expiresOn || p3.expiresOn >= o2.today).sort((a2, b2) => (a2.expiresOn ?? "9999").localeCompare(b2.expiresOn ?? "9999")).slice(0, 60).map((p3) => `- ${p3.name}${p3.qty ? ` (${p3.qty})` : ""}${p3.expiresOn ? `, use by ${p3.expiresOn}` : ""}`).join("\n") : "";
+  const prompt = [
+    `Suggest 3 different original recipes${o2.slot ? ` for ${SLOT_LABEL[o2.slot].toLowerCase()}` : ""}. Write them yourself: well-known home-cooking dishes are fine, but don't copy any published recipe's wording.`,
+    prefsLine(o2.prefs),
+    o2.goal ? `Aim for about ${o2.goal.calories} kcal and ${Math.round(o2.goal.proteinG)} g protein per serving (within ~15%).` : "",
+    pantry ? `They have these at home. Build the recipes mainly around them, using items that expire soonest first; a few common extras (oil, salt, spices) are fine:
+${pantry}` : "",
+    o2.request.trim() ? `They asked for: "${o2.request.trim().slice(0, 300)}"` : "",
+    `Today is ${o2.today}. Keep steps short and practical. Use US kitchen amounts in the ingredient text but always give grams. Ingredient macros are for the full amount in the recipe.`
+  ].filter(Boolean).join("\n\n");
+  const out = await callTool2(prompt, {
+    name: "suggest_recipes",
+    description: "Return recipe suggestions",
+    input_schema: {
+      type: "object",
+      properties: {
+        recipes: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              title: { type: "string" },
+              description: { type: "string", description: "One sentence" },
+              emoji: { type: "string", description: "One food emoji" },
+              minutes: { type: "integer", description: "Total time" },
+              servings: { type: "integer" },
+              tags: { type: "array", items: { type: "string" }, description: "Up to 4, lowercase, e.g. 'high protein', 'vegetarian', 'gluten-free', 'meal prep'" },
+              ingredients: { type: "array", items: INGREDIENT_SCHEMA },
+              steps: { type: "array", items: { type: "string" } },
+              uses: { type: "array", items: { type: "string" }, description: "Names of the pantry items this uses, exactly as listed" }
+            },
+            required: ["title", "description", "emoji", "minutes", "servings", "tags", "ingredients", "steps", "uses"]
+          }
+        }
+      },
+      required: ["recipes"]
+    }
+  }, 8e3);
+  const drafts = await Promise.all((out.recipes ?? []).slice(0, 3).map(async (r2) => {
+    const ingredients = await withUsda(Array.isArray(r2.ingredients) ? r2.ingredients : []);
+    const servings = Math.min(12, Math.max(1, Math.round(Number(r2.servings) || 1)));
+    return {
+      title: String(r2.title ?? "Recipe").slice(0, 80),
+      description: String(r2.description ?? "").slice(0, 240),
+      emoji: String(r2.emoji ?? "\u{1F37D}\uFE0F").slice(0, 4),
+      minutes: Math.min(600, Math.max(1, Math.round(Number(r2.minutes) || 20))),
+      servings,
+      tags: (Array.isArray(r2.tags) ? r2.tags : []).slice(0, 4).map((t2) => String(t2).toLowerCase().slice(0, 24)),
+      ingredients,
+      steps: (Array.isArray(r2.steps) ? r2.steps : []).slice(0, MAX_STEPS).map((s2) => String(s2).slice(0, 400)),
+      uses: (Array.isArray(r2.uses) ? r2.uses : []).slice(0, 20).map((s2) => String(s2).slice(0, 60)),
+      ...perServing(ingredients, servings)
+    };
+  }));
+  record();
+  return drafts;
+}
+async function analyzeIngredients(userId, lines) {
+  const clean2 = lines.map((l2) => l2.trim().slice(0, 120)).filter(Boolean).slice(0, MAX_INGREDIENTS);
+  if (!clean2.length) return [];
+  const record = quota2(userId, "analyze");
+  const out = await callTool2(
+    `Read these recipe ingredient lines. For each, give the weight in grams and nutrition for that amount. Keep "text" as the person wrote it. If an amount is missing, assume a typical amount for one recipe.
+
+${clean2.map((l2, i2) => `${i2 + 1}. ${l2}`).join("\n")}`,
+    { name: "ingredients", description: "Return one entry per line, in order", input_schema: { type: "object", properties: { ingredients: { type: "array", items: INGREDIENT_SCHEMA } }, required: ["ingredients"] } },
+    4e3
+  );
+  const result = await withUsda(out.ingredients ?? []);
+  record();
+  return result;
 }
 
 // shared/notifications.ts
@@ -259996,7 +260674,7 @@ function registerRoutes(app2) {
         storage.getNutritionAdherence(userId, 14)
       ]);
       const activeGoals = goals2.filter((g2) => g2.isActive);
-      const today2 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+      const today3 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
       let trendText = "Insufficient data for trend.";
       if (measurements.length >= 2) {
         const newest = measurements[0];
@@ -260023,7 +260701,7 @@ function registerRoutes(app2) {
         (p3) => `  ${p3.startDate} to ${p3.endDate} (target: ${Math.round(p3.calories)} kcal): logged ${p3.daysLogged} days, hit target (\xB110%) ${p3.daysHit}/${p3.daysLogged} days, avg intake ${p3.avgCalories} kcal, ${p3.avgProtein}g P / ${p3.avgCarbs}g C / ${p3.avgFat}g F`
       ).join("\n") : "No adherence data available.";
       const hasWeightGoal = activeGoals.some((g2) => g2.type === "weight_loss" || g2.type === "weight_gain");
-      const checkinPrompt = `You are a fitness coach giving a brief weekly check-in. Today is ${today2}.
+      const checkinPrompt = `You are a fitness coach giving a brief weekly check-in. Today is ${today3}.
 
 ACTIVE GOALS:
 ${goalsText}
@@ -260514,19 +261192,19 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       for (const it2 of items) {
         const calories = Math.round(Number(it2.calories) || 0);
         if (!it2.name || calories <= 0) continue;
-        const num = (v2) => Math.max(0, Math.round((Number(v2) || 0) * 10) / 10);
+        const num2 = (v2) => Math.max(0, Math.round((Number(v2) || 0) * 10) / 10);
         const foodItem = await storage.createFoodItem({
           name: String(it2.name),
           brand: it2.brand || void 0,
           servingSizeG: Math.max(1, Math.round(Number(it2.servingSizeG) || 100)),
           servingUnit: it2.quantity ? String(it2.quantity) : "1 serving",
           calories,
-          proteinG: num(it2.proteinG),
-          carbsG: num(it2.carbsG),
-          fatG: num(it2.fatG),
-          fiberG: it2.fiberG != null ? num(it2.fiberG) : void 0,
+          proteinG: num2(it2.proteinG),
+          carbsG: num2(it2.carbsG),
+          fatG: num2(it2.fatG),
+          fiberG: it2.fiberG != null ? num2(it2.fiberG) : void 0,
           sodiumMg: it2.sodiumMg != null ? Math.round(Number(it2.sodiumMg) || 0) : void 0,
-          sugarG: it2.sugarG != null ? num(it2.sugarG) : void 0,
+          sugarG: it2.sugarG != null ? num2(it2.sugarG) : void 0,
           source: "ai"
         });
         const entry = await storage.createFoodLogEntry({
@@ -260537,10 +261215,10 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
           foodName: foodItem.name,
           servings: 1,
           caloriesActual: calories,
-          proteinActual: num(it2.proteinG),
-          carbsActual: num(it2.carbsG),
-          fatActual: num(it2.fatG),
-          fiberActual: it2.fiberG != null ? num(it2.fiberG) : void 0
+          proteinActual: num2(it2.proteinG),
+          carbsActual: num2(it2.carbsG),
+          fatActual: num2(it2.fatG),
+          fiberActual: it2.fiberG != null ? num2(it2.fiberG) : void 0
         });
         created.push(entry);
       }
@@ -260654,9 +261332,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       res.status(500).json({ message: err.message });
     }
   });
-  app2.get("/api/tdee", async (req, res) => {
-    if (!requireAuth(req, res)) return;
-    const userId = req.user.id;
+  async function computeTdee(userId) {
     const [profile, latest, intake, weightRows] = await Promise.all([
       storage.getProfile(userId),
       storage.getLatestMeasurement(userId),
@@ -260693,7 +261369,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       tdee = adaptive.tdee;
       method = "adaptive";
     }
-    res.json({
+    return {
       method,
       tdee,
       formulaTdee,
@@ -260703,7 +261379,11 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       adaptive,
       blendWeight,
       updatedAt: profile?.tdeeUpdatedAt ?? null
-    });
+    };
+  }
+  app2.get("/api/tdee", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    res.json(await computeTdee(req.user.id));
   });
   app2.get("/api/water/history", async (req, res) => {
     if (!requireAuth(req, res)) return;
@@ -261193,11 +261873,11 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       if (req.body?.completedAt && w2.templateId != null) {
         const routine = await storage.getActiveRoutine(userId);
         if (routine) {
-          const today2 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+          const today3 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
           const state = { days: routine.days, currentIndex: routine.currentIndex, lastCheckedDate: routine.lastCheckedDate };
-          const rolled = rollForward(state, today2);
+          const rolled = rollForward(state, today3);
           if (rolled.days[rolled.currentIndex]?.templateId === w2.templateId) {
-            const advanced = completeCurrentDay(rolled, today2);
+            const advanced = completeCurrentDay(rolled, today3);
             await storage.updateActiveRoutineState(routine.id, advanced.currentIndex, advanced.lastCheckedDate);
           } else if (rolled.currentIndex !== state.currentIndex || rolled.lastCheckedDate !== state.lastCheckedDate) {
             await storage.updateActiveRoutineState(routine.id, rolled.currentIndex, rolled.lastCheckedDate);
@@ -261372,11 +262052,11 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
   app2.get("/api/comeback", async (req, res) => {
     if (!requireAuth(req, res)) return;
     const userId = req.user.id;
-    const today2 = clientToday(req.query.today);
-    const info = await getUserBreak(userId, today2);
+    const today3 = clientToday(req.query.today);
+    const info = await getUserBreak(userId, today3);
     if (info.status === "none") return res.json(info);
     const [goals2, latest] = await Promise.all([storage.getGoals(userId), storage.getLatestMeasurement(userId)]);
-    const expiredGoals = goals2.filter((g2) => g2.isActive && g2.deadline && String(g2.deadline) < today2).length;
+    const expiredGoals = goals2.filter((g2) => g2.isActive && g2.deadline && String(g2.deadline) < today3).length;
     const weighedIn = !!latest && !!info.returnedOn && String(latest.date) >= info.returnedOn;
     res.json({ ...info, expiredGoals, weighedIn });
   });
@@ -261898,8 +262578,8 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
         }
         day.templateId = template.id;
       }
-      const today2 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-      const routine = await storage.setActiveRoutine(userId, days, today2);
+      const today3 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+      const routine = await storage.setActiveRoutine(userId, days, today3);
       res.json(routine);
     } catch (err) {
       console.error("Apply routine error:", err);
@@ -261972,9 +262652,9 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const userId = req.user.id;
     const routine = await storage.getActiveRoutine(userId);
     if (!routine) return res.json(null);
-    const today2 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+    const today3 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
     const state = { days: routine.days, currentIndex: routine.currentIndex, lastCheckedDate: routine.lastCheckedDate };
-    const rolled = rollForward(state, today2);
+    const rolled = rollForward(state, today3);
     if (rolled.currentIndex !== state.currentIndex || rolled.lastCheckedDate !== state.lastCheckedDate) {
       await storage.updateActiveRoutineState(routine.id, rolled.currentIndex, rolled.lastCheckedDate);
     }
@@ -262045,8 +262725,8 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     console.error(fallback, err);
     res.status(500).json({ message: fallback });
   };
-  async function challengeDetail(id, userId, today2, markSeen) {
-    const r2 = await storage.challenges.detail(id, userId, today2, markSeen);
+  async function challengeDetail(id, userId, today3, markSeen) {
+    const r2 = await storage.challenges.detail(id, userId, today3, markSeen);
     if (!r2) return null;
     const { memberRows, ...rest } = r2.detail;
     return { ...rest, members: memberRows.map(toChallengeMember) };
@@ -262054,10 +262734,10 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
   app2.get("/api/challenges", async (req, res) => {
     if (!requireAuth(req, res)) return;
     const userId = req.user.id;
-    const today2 = clientToday(req.query.today);
+    const today3 = clientToday(req.query.today);
     try {
       const ids = await storage.challenges.listIds(userId);
-      const details = (await Promise.all(ids.map((id) => challengeDetail(id, userId, today2, false)))).filter(Boolean);
+      const details = (await Promise.all(ids.map((id) => challengeDetail(id, userId, today3, false)))).filter(Boolean);
       postChallengeWins(userId, details);
       res.json(details.map((d2) => summarize(d2)));
     } catch (err) {
@@ -262066,8 +262746,8 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
   });
   app2.post("/api/challenges", async (req, res) => {
     if (!requireAuth(req, res)) return;
-    const today2 = clientToday(req.body?.today);
-    const input = validateChallenge(req.body, today2);
+    const today3 = clientToday(req.body?.today);
+    const input = validateChallenge(req.body, today3);
     if (typeof input === "string") return res.status(400).json({ message: input });
     try {
       res.json(await storage.challenges.create(req.user.id, input));
@@ -262232,11 +262912,11 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       notify(u2.id, actorId, "mention", { postId, text: text2.slice(0, 200) });
     }
   };
-  const notifyPassed = async (userId, today2) => {
-    for (const cid of await storage.challenges.activeIds(userId, today2)) {
+  const notifyPassed = async (userId, today3) => {
+    for (const cid of await storage.challenges.activeIds(userId, today3)) {
       for (const other of await storage.challenges.memberIds(cid)) {
         if (other === userId) continue;
-        const r2 = await storage.challenges.newlyAhead(cid, other, today2);
+        const r2 = await storage.challenges.newlyAhead(cid, other, today3);
         if (r2?.who.length) notify(other, userId, "challenge_passed", { challengeId: cid, data: { challenge: r2.challenge.name, who: r2.who } });
       }
     }
@@ -262267,6 +262947,289 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     } catch (err) {
       console.error(err);
       res.status(500).json({ message: "Couldn't update notifications." });
+    }
+  });
+  const meals = storage.mealsWith(postAuthor, () => posts.ensure());
+  const mealFail = (res, err, fallback) => {
+    if (err instanceof MealError || err instanceof RecipeAiError) return res.status(err.status).json({ message: err.message });
+    console.error(fallback, err);
+    res.status(500).json({ message: fallback });
+  };
+  const idOf = (raw) => {
+    const id = Number(raw);
+    return Number.isInteger(id) && id > 0 ? id : null;
+  };
+  const slotOf = (v2) => SLOTS.includes(v2) ? v2 : null;
+  const SLOT_SHARE = { breakfast: 0.25, lunch: 0.3, dinner: 0.35, snack: 0.1, any: 0.3 };
+  app2.get("/api/meal-prefs", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try {
+      res.json(await meals.prefs(req.user.id));
+    } catch (err) {
+      mealFail(res, err, "Couldn't load your food preferences.");
+    }
+  });
+  app2.put("/api/meal-prefs", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try {
+      res.json(await meals.setPrefs(req.user.id, req.body ?? {}));
+    } catch (err) {
+      mealFail(res, err, "Couldn't save your food preferences.");
+    }
+  });
+  app2.get("/api/pantry", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try {
+      res.json(await meals.pantry(req.user.id));
+    } catch (err) {
+      mealFail(res, err, "Couldn't load your pantry.");
+    }
+  });
+  app2.post("/api/pantry", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try {
+      const items = Array.isArray(req.body?.items) ? req.body.items : [];
+      res.status(201).json(await meals.addPantry(req.user.id, items));
+    } catch (err) {
+      mealFail(res, err, "Couldn't add to your pantry.");
+    }
+  });
+  app2.patch("/api/pantry/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = idOf(req.params.id);
+    if (!id) return res.sendStatus(404);
+    try {
+      res.json(await meals.updatePantry(req.user.id, id, req.body ?? {}));
+    } catch (err) {
+      mealFail(res, err, "Couldn't update that item.");
+    }
+  });
+  app2.post("/api/pantry/remove", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try {
+      const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter((n2) => Number.isInteger(n2) && n2 > 0).slice(0, 100);
+      await meals.removePantry(req.user.id, ids);
+      res.json(await meals.pantry(req.user.id));
+    } catch (err) {
+      mealFail(res, err, "Couldn't remove those items.");
+    }
+  });
+  app2.get("/api/recipes", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const scope = req.query.scope === "saved" ? "saved" : req.query.scope === "community" ? "community" : "mine";
+    try {
+      res.json(await meals.recipes(req.user.id, {
+        scope,
+        q: typeof req.query.q === "string" ? req.query.q : void 0,
+        tag: typeof req.query.tag === "string" ? req.query.tag : void 0,
+        sort: req.query.sort === "popular" ? "popular" : "new",
+        before: Number(req.query.before) || void 0
+      }));
+    } catch (err) {
+      mealFail(res, err, "Couldn't load recipes.");
+    }
+  });
+  app2.post("/api/recipes/generate", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const me2 = req.user.id;
+    try {
+      const slot = slotOf(req.body?.slot);
+      const usePantry = req.body?.usePantry !== false;
+      const [prefs, pantry, target] = await Promise.all([meals.prefs(me2), usePantry ? meals.pantry(me2) : Promise.resolve([]), storage.getNutritionTarget(me2)]);
+      const share = SLOT_SHARE[slot ?? "any"];
+      const goal = target ? { calories: Math.round(target.calories * share), proteinG: Math.round(target.proteinG * share), carbsG: Math.round(target.carbsG * share), fatG: Math.round(target.fatG * share) } : null;
+      const drafts = await generateRecipes(me2, {
+        prefs,
+        pantry,
+        today: clientToday(req.body?.today),
+        slot,
+        request: typeof req.body?.request === "string" ? req.body.request : "",
+        usePantry,
+        goal
+      });
+      res.json({ recipes: drafts, goal });
+    } catch (err) {
+      mealFail(res, err, "Couldn't come up with recipes. Please try again.");
+    }
+  });
+  app2.post("/api/recipes/analyze", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try {
+      const lines = (Array.isArray(req.body?.lines) ? req.body.lines : []).filter((l2) => typeof l2 === "string");
+      res.json({ ingredients: await analyzeIngredients(req.user.id, lines) });
+    } catch (err) {
+      mealFail(res, err, "Couldn't read those ingredients. Please try again.");
+    }
+  });
+  app2.get("/api/recipes/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = idOf(req.params.id);
+    if (!id) return res.sendStatus(404);
+    try {
+      const r2 = await meals.recipe(req.user.id, id);
+      if (!r2) return res.status(404).json({ message: "Recipe not found" });
+      res.json(r2);
+    } catch (err) {
+      mealFail(res, err, "Couldn't load that recipe.");
+    }
+  });
+  app2.post("/api/recipes", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const me2 = req.user.id;
+    try {
+      const id = await meals.createRecipe(me2, req.body ?? {});
+      res.status(201).json(await meals.recipe(me2, id));
+    } catch (err) {
+      mealFail(res, err, "Couldn't save that recipe.");
+    }
+  });
+  app2.patch("/api/recipes/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const me2 = req.user.id;
+    const id = idOf(req.params.id);
+    if (!id) return res.sendStatus(404);
+    try {
+      await meals.updateRecipe(me2, id, req.body ?? {});
+      res.json(await meals.recipe(me2, id));
+    } catch (err) {
+      mealFail(res, err, "Couldn't update that recipe.");
+    }
+  });
+  app2.delete("/api/recipes/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = idOf(req.params.id);
+    if (!id) return res.sendStatus(404);
+    try {
+      await meals.deleteRecipe(req.user.id, id);
+      res.json({ ok: true });
+    } catch (err) {
+      mealFail(res, err, "Couldn't delete that recipe.");
+    }
+  });
+  app2.post("/api/recipes/:id/save", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = idOf(req.params.id);
+    if (!id) return res.sendStatus(404);
+    try {
+      await meals.setSaved(req.user.id, id, true);
+      res.json({ ok: true });
+    } catch (err) {
+      mealFail(res, err, "Couldn't save that recipe.");
+    }
+  });
+  app2.delete("/api/recipes/:id/save", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = idOf(req.params.id);
+    if (!id) return res.sendStatus(404);
+    try {
+      await meals.setSaved(req.user.id, id, false);
+      res.json({ ok: true });
+    } catch (err) {
+      mealFail(res, err, "Couldn't remove that recipe.");
+    }
+  });
+  app2.post("/api/recipes/:id/report", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = idOf(req.params.id);
+    if (!id) return res.sendStatus(404);
+    try {
+      const reason = typeof req.body?.reason === "string" ? req.body.reason : "other";
+      await meals.report(req.user.id, id, reason);
+      res.json({ ok: true });
+    } catch (err) {
+      mealFail(res, err, "Couldn't send that report.");
+    }
+  });
+  app2.get("/api/recipe-photos/:id", async (req, res) => {
+    const id = idOf(req.params.id);
+    const key = String(req.query.k ?? "");
+    if (!id || !/^[a-f0-9]{24}$/.test(key)) return res.sendStatus(404);
+    try {
+      const m3 = (await meals.photo(id, key))?.match(/^data:(image\/[a-z]+);base64,(.+)$/);
+      if (!m3) return res.sendStatus(404);
+      res.set("Content-Type", m3[1]);
+      res.set("Cache-Control", "private, max-age=31536000, immutable");
+      res.send(Buffer.from(m3[2], "base64"));
+    } catch {
+      res.sendStatus(500);
+    }
+  });
+  app2.get("/api/meal-plan", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const me2 = req.user.id;
+    try {
+      const start = weekStart(ymdOrNull(req.query.start) ?? clientToday(req.query.today));
+      const [target, tdee] = await Promise.all([storage.getNutritionTarget(me2), computeTdee(me2).catch(() => null)]);
+      res.json(await meals.week(
+        me2,
+        start,
+        target ? { calories: target.calories, proteinG: target.proteinG, carbsG: target.carbsG, fatG: target.fatG } : null,
+        tdee?.tdee ?? null
+      ));
+    } catch (err) {
+      mealFail(res, err, "Couldn't load your meal plan.");
+    }
+  });
+  app2.post("/api/meal-plan", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try {
+      await meals.addToPlan(req.user.id, { day: String(req.body?.day ?? ""), slot: req.body?.slot, recipeId: Number(req.body?.recipeId), servings: req.body?.servings });
+      res.status(201).json({ ok: true });
+    } catch (err) {
+      mealFail(res, err, "Couldn't add that to your plan.");
+    }
+  });
+  app2.patch("/api/meal-plan/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = idOf(req.params.id);
+    if (!id) return res.sendStatus(404);
+    try {
+      await meals.updatePlan(req.user.id, id, req.body ?? {});
+      res.json({ ok: true });
+    } catch (err) {
+      mealFail(res, err, "Couldn't change that meal.");
+    }
+  });
+  app2.delete("/api/meal-plan/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = idOf(req.params.id);
+    if (!id) return res.sendStatus(404);
+    try {
+      await meals.removeFromPlan(req.user.id, id);
+      res.json({ ok: true });
+    } catch (err) {
+      mealFail(res, err, "Couldn't remove that meal.");
+    }
+  });
+  app2.post("/api/meal-plan/:id/log", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const me2 = req.user.id;
+    const id = idOf(req.params.id);
+    if (!id) return res.sendStatus(404);
+    try {
+      const e2 = await meals.takeForLog(me2, id);
+      if (!e2) return res.status(409).json({ message: "That meal is already in your food log." });
+      try {
+        const entry = await storage.createFoodLogEntry({
+          userId: me2,
+          date: e2.day,
+          mealType: e2.slot,
+          foodName: e2.title,
+          servings: e2.servings,
+          caloriesActual: e2.calories,
+          proteinActual: e2.proteinG,
+          carbsActual: e2.carbsG,
+          fatActual: e2.fatG,
+          notes: "From your meal plan"
+        });
+        res.json(entry);
+      } catch (err) {
+        await meals.unmarkLogged(me2, id).catch(() => {
+        });
+        throw err;
+      }
+    } catch (err) {
+      mealFail(res, err, "Couldn't log that meal.");
     }
   });
   const recaps = storage.recap;
@@ -262901,9 +263864,9 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const userId = await storage.userForHealthImportToken(token);
     if (!userId) return res.status(401).json({ message: "This sync link was turned off. Make a new one in the app." });
     const b2 = req.body ?? {};
-    const today2 = isoDay(/* @__PURE__ */ new Date());
-    const date2 = typeof b2.date === "string" && ACT_DATE.test(b2.date.trim()) ? b2.date.trim() : today2;
-    if (date2 < shiftDay(today2, -60) || date2 > shiftDay(today2, 1)) return res.status(400).json({ message: "Date out of range" });
+    const today3 = isoDay(/* @__PURE__ */ new Date());
+    const date2 = typeof b2.date === "string" && ACT_DATE.test(b2.date.trim()) ? b2.date.trim() : today3;
+    if (date2 < shiftDay(today3, -60) || date2 > shiftDay(today3, 1)) return res.status(400).json({ message: "Date out of range" });
     const values = {};
     const steps = looseNumber(b2.steps);
     if (steps != null && steps >= 0 && steps <= 2e5) Object.assign(values, { steps: Math.round(steps), stepsSource: "apple_health" });

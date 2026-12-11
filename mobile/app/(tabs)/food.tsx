@@ -1220,6 +1220,17 @@ export default function FoodScreen() {
           </View>
         </View>
 
+        {/* ── Meal planner ── */}
+        <Pressable onPress={() => addRouter.push("/meals" as any)} accessibilityLabel="Meal plan"
+          style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: card, borderRadius: 18, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: border, opacity: pressed ? 0.7 : 1 })}>
+          <Text style={{ fontSize: 28 }}>🍽️</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.text }}>Meal plan</Text>
+            <Text style={{ fontFamily: "Sora", fontSize: 12.5, color: muted, marginTop: 2 }}>Plan your week, use your pantry, find recipes</Text>
+          </View>
+          <ChevronRight size={20} color={muted} />
+        </Pressable>
+
         {/* ── Tab toggle: Log / Meals ── */}
         <View style={{ flexDirection: "row", backgroundColor: card, borderRadius: 16, padding: 4, borderWidth: 1, borderColor: border, marginBottom: 16 }}>
           {(["log", "meals"] as const).map(t => (

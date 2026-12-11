@@ -30,6 +30,9 @@ import { runCheckIn, askCoach, clearConversation, resolveSuggestion, markUndone,
 import { clientToday, getUserBreak } from "./services/comeback.js";
 import { ChallengeError, type MemberRow } from "./services/challenges.js";
 import { PostError } from "./services/posts.js";
+import { MealError } from "./services/meals.js";
+import { generateRecipes, analyzeIngredients, RecipeAiError } from "./services/recipe-ai.js";
+import { SLOTS, weekStart as mealWeekStart, type Slot } from "../shared/meals.js";
 import { isAudience, REPORT_REASONS, REPORT_HIDE_AT, reasonLabel } from "../shared/posts.js";
 import { mentionsIn, NUDGE_EVERY_HOURS, MAX_NUDGE_TEXT, type NoticeKind } from "../shared/notifications.js";
 import type { BadgeDef } from "../shared/badges.js";
@@ -1354,10 +1357,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
   // Live energy-expenditure breakdown for the dashboard: the measured TDEE
   // (back-solved from intake + weight trend) alongside the formula estimate,
   // plus which one is currently driving the user's calorie target.
-  app.get("/api/tdee", async (req, res) => {
-    if (!requireAuth(req, res)) return;
-    const userId = (req.user as any).id;
-
+  async function computeTdee(userId: number) {
     const [profile, latest, intake, weightRows] = await Promise.all([
       storage.getProfile(userId),
       storage.getLatestMeasurement(userId),
@@ -1402,7 +1402,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       method = "adaptive";
     }
 
-    res.json({
+    return {
       method,
       tdee,
       formulaTdee,
@@ -1412,7 +1412,11 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       adaptive,
       blendWeight,
       updatedAt: profile?.tdeeUpdatedAt ?? null,
-    });
+    };
+  }
+  app.get("/api/tdee", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    res.json(await computeTdee((req.user as any).id));
   });
 
   // ── Water ───────────────────────────────────────────────────────────────────
@@ -3223,6 +3227,200 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     if (!requireAuth(req, res)) return;
     try { await inbox.markRead((req.user as any).id); res.json({ ok: true }); }
     catch (err) { console.error(err); res.status(500).json({ message: "Couldn't update notifications." }); }
+  });
+
+  // ── Meal planner: preferences, pantry, recipes, plan ───────────────────────
+  const meals = storage.mealsWith(postAuthor, () => posts.ensure());
+  const mealFail = (res: Response, err: unknown, fallback: string) => {
+    if (err instanceof MealError || err instanceof RecipeAiError) return res.status(err.status).json({ message: err.message });
+    console.error(fallback, err);
+    res.status(500).json({ message: fallback });
+  };
+  const idOf = (raw: string) => { const id = Number(raw); return Number.isInteger(id) && id > 0 ? id : null; };
+  const slotOf = (v: unknown): Slot | null => (SLOTS as readonly string[]).includes(v as string) ? v as Slot : null;
+  /** Share of the day's calories and protein a meal of this kind should carry. */
+  const SLOT_SHARE: Record<Slot | "any", number> = { breakfast: 0.25, lunch: 0.3, dinner: 0.35, snack: 0.1, any: 0.3 };
+
+  app.get("/api/meal-prefs", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try { res.json(await meals.prefs((req.user as any).id)); } catch (err) { mealFail(res, err, "Couldn't load your food preferences."); }
+  });
+  app.put("/api/meal-prefs", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try { res.json(await meals.setPrefs((req.user as any).id, req.body ?? {})); } catch (err) { mealFail(res, err, "Couldn't save your food preferences."); }
+  });
+
+  app.get("/api/pantry", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try { res.json(await meals.pantry((req.user as any).id)); } catch (err) { mealFail(res, err, "Couldn't load your pantry."); }
+  });
+  /** POST /api/pantry { items: [{ name, category?, qty?, expiresOn? }] } */
+  app.post("/api/pantry", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try {
+      const items = Array.isArray(req.body?.items) ? req.body.items : [];
+      res.status(201).json(await meals.addPantry((req.user as any).id, items));
+    } catch (err) { mealFail(res, err, "Couldn't add to your pantry."); }
+  });
+  app.patch("/api/pantry/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = idOf(req.params.id); if (!id) return res.sendStatus(404);
+    try { res.json(await meals.updatePantry((req.user as any).id, id, req.body ?? {})); } catch (err) { mealFail(res, err, "Couldn't update that item."); }
+  });
+  /** POST /api/pantry/remove { ids } (several at once, e.g. after cooking) */
+  app.post("/api/pantry/remove", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try {
+      const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter((n: number) => Number.isInteger(n) && n > 0).slice(0, 100);
+      await meals.removePantry((req.user as any).id, ids);
+      res.json(await meals.pantry((req.user as any).id));
+    } catch (err) { mealFail(res, err, "Couldn't remove those items."); }
+  });
+
+  /** GET /api/recipes?scope=mine|saved|community&q=&tag=&sort=new|popular&before= */
+  app.get("/api/recipes", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const scope = req.query.scope === "saved" ? "saved" : req.query.scope === "community" ? "community" : "mine";
+    try {
+      res.json(await meals.recipes((req.user as any).id, {
+        scope, q: typeof req.query.q === "string" ? req.query.q : undefined, tag: typeof req.query.tag === "string" ? req.query.tag : undefined,
+        sort: req.query.sort === "popular" ? "popular" : "new", before: Number(req.query.before) || undefined,
+      }));
+    } catch (err) { mealFail(res, err, "Couldn't load recipes."); }
+  });
+  /** POST /api/recipes/generate { slot?, request?, usePantry?, today? } → drafts, nothing saved */
+  app.post("/api/recipes/generate", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const me = (req.user as any).id;
+    try {
+      const slot = slotOf(req.body?.slot);
+      const usePantry = req.body?.usePantry !== false;
+      const [prefs, pantry, target] = await Promise.all([meals.prefs(me), usePantry ? meals.pantry(me) : Promise.resolve([]), storage.getNutritionTarget(me)]);
+      const share = SLOT_SHARE[slot ?? "any"];
+      const goal = target ? { calories: Math.round(target.calories * share), proteinG: Math.round(target.proteinG * share), carbsG: Math.round(target.carbsG * share), fatG: Math.round(target.fatG * share) } : null;
+      const drafts = await generateRecipes(me, {
+        prefs, pantry, today: clientToday(req.body?.today), slot, request: typeof req.body?.request === "string" ? req.body.request : "", usePantry, goal,
+      });
+      res.json({ recipes: drafts, goal });
+    } catch (err) { mealFail(res, err, "Couldn't come up with recipes. Please try again."); }
+  });
+  /** POST /api/recipes/analyze { lines: ["1 cup rice", …] } → ingredients with grams and macros */
+  app.post("/api/recipes/analyze", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try {
+      const lines = (Array.isArray(req.body?.lines) ? req.body.lines : []).filter((l: unknown) => typeof l === "string");
+      res.json({ ingredients: await analyzeIngredients((req.user as any).id, lines) });
+    } catch (err) { mealFail(res, err, "Couldn't read those ingredients. Please try again."); }
+  });
+  app.get("/api/recipes/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = idOf(req.params.id); if (!id) return res.sendStatus(404);
+    try {
+      const r = await meals.recipe((req.user as any).id, id);
+      if (!r) return res.status(404).json({ message: "Recipe not found" });
+      res.json(r);
+    } catch (err) { mealFail(res, err, "Couldn't load that recipe."); }
+  });
+  app.post("/api/recipes", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const me = (req.user as any).id;
+    try {
+      const id = await meals.createRecipe(me, req.body ?? {});
+      res.status(201).json(await meals.recipe(me, id));
+    } catch (err) { mealFail(res, err, "Couldn't save that recipe."); }
+  });
+  app.patch("/api/recipes/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const me = (req.user as any).id;
+    const id = idOf(req.params.id); if (!id) return res.sendStatus(404);
+    try {
+      await meals.updateRecipe(me, id, req.body ?? {});
+      res.json(await meals.recipe(me, id));
+    } catch (err) { mealFail(res, err, "Couldn't update that recipe."); }
+  });
+  app.delete("/api/recipes/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = idOf(req.params.id); if (!id) return res.sendStatus(404);
+    try { await meals.deleteRecipe((req.user as any).id, id); res.json({ ok: true }); } catch (err) { mealFail(res, err, "Couldn't delete that recipe."); }
+  });
+  app.post("/api/recipes/:id/save", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = idOf(req.params.id); if (!id) return res.sendStatus(404);
+    try { await meals.setSaved((req.user as any).id, id, true); res.json({ ok: true }); } catch (err) { mealFail(res, err, "Couldn't save that recipe."); }
+  });
+  app.delete("/api/recipes/:id/save", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = idOf(req.params.id); if (!id) return res.sendStatus(404);
+    try { await meals.setSaved((req.user as any).id, id, false); res.json({ ok: true }); } catch (err) { mealFail(res, err, "Couldn't remove that recipe."); }
+  });
+  app.post("/api/recipes/:id/report", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = idOf(req.params.id); if (!id) return res.sendStatus(404);
+    try {
+      const reason = typeof req.body?.reason === "string" ? req.body.reason : "other";
+      await meals.report((req.user as any).id, id, reason);
+      res.json({ ok: true });
+    } catch (err) { mealFail(res, err, "Couldn't send that report."); }
+  });
+  app.get("/api/recipe-photos/:id", async (req, res) => {
+    const id = idOf(req.params.id);
+    const key = String(req.query.k ?? "");
+    if (!id || !/^[a-f0-9]{24}$/.test(key)) return res.sendStatus(404);
+    try {
+      const m = (await meals.photo(id, key))?.match(/^data:(image\/[a-z]+);base64,(.+)$/);
+      if (!m) return res.sendStatus(404);
+      res.set("Content-Type", m[1]);
+      res.set("Cache-Control", "private, max-age=31536000, immutable");
+      res.send(Buffer.from(m[2], "base64"));
+    } catch { res.sendStatus(500); }
+  });
+
+  /** GET /api/meal-plan?start=YYYY-MM-DD (any day; the week starts Monday) — with targets and a weight projection */
+  app.get("/api/meal-plan", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const me = (req.user as any).id;
+    try {
+      const start = mealWeekStart(ymdOrNull(req.query.start) ?? clientToday(req.query.today));
+      const [target, tdee] = await Promise.all([storage.getNutritionTarget(me), computeTdee(me).catch(() => null)]);
+      res.json(await meals.week(me, start,
+        target ? { calories: target.calories, proteinG: target.proteinG, carbsG: target.carbsG, fatG: target.fatG } : null,
+        tdee?.tdee ?? null));
+    } catch (err) { mealFail(res, err, "Couldn't load your meal plan."); }
+  });
+  /** POST /api/meal-plan { day, slot, recipeId, servings? } */
+  app.post("/api/meal-plan", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try {
+      await meals.addToPlan((req.user as any).id, { day: String(req.body?.day ?? ""), slot: req.body?.slot, recipeId: Number(req.body?.recipeId), servings: req.body?.servings });
+      res.status(201).json({ ok: true });
+    } catch (err) { mealFail(res, err, "Couldn't add that to your plan."); }
+  });
+  app.patch("/api/meal-plan/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = idOf(req.params.id); if (!id) return res.sendStatus(404);
+    try { await meals.updatePlan((req.user as any).id, id, req.body ?? {}); res.json({ ok: true }); } catch (err) { mealFail(res, err, "Couldn't change that meal."); }
+  });
+  app.delete("/api/meal-plan/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = idOf(req.params.id); if (!id) return res.sendStatus(404);
+    try { await meals.removeFromPlan((req.user as any).id, id); res.json({ ok: true }); } catch (err) { mealFail(res, err, "Couldn't remove that meal."); }
+  });
+  /** POST /api/meal-plan/:id/log — adds the planned meal to the food log for its day */
+  app.post("/api/meal-plan/:id/log", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const me = (req.user as any).id;
+    const id = idOf(req.params.id); if (!id) return res.sendStatus(404);
+    try {
+      const e = await meals.takeForLog(me, id);
+      if (!e) return res.status(409).json({ message: "That meal is already in your food log." });
+      try {
+        const entry = await storage.createFoodLogEntry({
+          userId: me, date: e.day, mealType: e.slot, foodName: e.title, servings: e.servings,
+          caloriesActual: e.calories, proteinActual: e.proteinG, carbsActual: e.carbsG, fatActual: e.fatG, notes: "From your meal plan",
+        } as any);
+        res.json(entry);
+      } catch (err) { await meals.unmarkLogged(me, id).catch(() => {}); throw err; }
+    } catch (err) { mealFail(res, err, "Couldn't log that meal."); }
   });
 
   // ── Weekly recap ────────────────────────────────────────────────────────────
