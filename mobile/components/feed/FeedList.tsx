@@ -1,0 +1,118 @@
+/** Posts on the Friends → Feed tab. Tapping one opens it full screen. */
+import { useState } from "react";
+import { View, Text, Pressable, Image, ActivityIndicator } from "react-native";
+import { useRouter } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { Heart, MessageCircle, PenSquare, Images } from "lucide-react-native";
+import { C } from "@/lib/theme";
+import { loadMore, useFeed, useLike } from "@/lib/posts";
+import { PersonAvatar, photoUri } from "@/components/social";
+import { SlideView, slidesFor } from "@/components/feed/PostSlides";
+import { postHeadline, timeAgo, type FeedPost } from "@shared/posts";
+
+const LIKE_RED = "#FF3B5C";
+const KIND_LABEL: Record<string, string> = { workout: "Workout", badges: "Badge", challenge: "Challenge" };
+
+export function NewPostButton() {
+  const router = useRouter();
+  return (
+    <Pressable onPress={() => router.push("/post/new" as any)}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, paddingVertical: 14, opacity: pressed ? 0.8 : 1 })}>
+      <PenSquare size={18} color={C.text} />
+      <Text style={{ flex: 1, fontFamily: "Sora-Medium", fontSize: 14, color: C.muted }}>Share a workout, a meal, a win…</Text>
+      <Images size={18} color={C.muted} />
+    </Pressable>
+  );
+}
+
+/** `emptyHint` null: show nothing when there are no posts (the screen has its own empty state). */
+export function FeedList({ emptyHint }: { emptyHint: string | null }) {
+  const qc = useQueryClient();
+  const { data, isLoading, isError } = useFeed();
+  const [more, setMore] = useState<"idle" | "loading" | "done">("idle");
+  const posts = data ?? [];
+
+  if (isLoading) return <ActivityIndicator color={C.text} style={{ paddingVertical: 30 }} />;
+  if (isError) return <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: C.muted, textAlign: "center", paddingVertical: 24 }}>Couldn't load the feed.</Text>;
+  if (!posts.length) {
+    if (emptyHint === null) return null;
+    return (
+      <View style={{ backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line, padding: 26, alignItems: "center", gap: 6 }}>
+        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.text }}>No posts yet</Text>
+        <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.muted, textAlign: "center", lineHeight: 19 }}>{emptyHint}</Text>
+      </View>
+    );
+  }
+  return (
+    <View style={{ gap: 12 }}>
+      {posts.map(p => <FeedCard key={p.id} post={p} />)}
+      {posts.length >= 30 && more !== "done" && (
+        <Pressable onPress={async () => { setMore("loading"); const n = await loadMore(qc, posts).catch(() => 0); setMore(n ? "idle" : "done"); }}
+          style={{ paddingVertical: 14, alignItems: "center" }}>
+          {more === "loading" ? <ActivityIndicator color={C.text} /> : <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text2 }}>Show older posts</Text>}
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+function FeedCard({ post }: { post: FeedPost }) {
+  const router = useRouter();
+  const like = useLike();
+  const open = () => router.push(`/post/${post.id}` as any);
+  const slides = slidesFor(post);
+  const text = post.kind === "manual" ? post.body : postHeadline(post);
+  const showMedia = post.photos.length > 0 || post.kind !== "manual";
+
+  return (
+    <Pressable onPress={open} style={({ pressed }) => ({ backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line, overflow: "hidden", opacity: pressed ? 0.92 : 1 })}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 14, paddingBottom: 10 }}>
+        <PersonAvatar person={post.author} size={38} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text }} numberOfLines={1}>{post.mine ? `${post.author.name} (you)` : post.author.name}</Text>
+          <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted }}>
+            {timeAgo(post.createdAt)}{KIND_LABEL[post.kind] ? ` · ${KIND_LABEL[post.kind]}` : ""}
+          </Text>
+        </View>
+      </View>
+
+      {text ? (
+        <Text style={{ fontFamily: post.kind === "manual" ? "Sora" : "Sora-SemiBold", fontSize: 14, color: C.text, lineHeight: 20, paddingHorizontal: 14, paddingBottom: showMedia ? 12 : 4 }} numberOfLines={5}>
+          {text}
+        </Text>
+      ) : null}
+
+      {post.photos.length > 0 ? (
+        <View style={{ aspectRatio: 4 / 5, backgroundColor: "#000" }}>
+          <Image source={{ uri: photoUri(post.photos[0].url)! }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+          {post.photos.length > 1 && <Badge label={`1/${post.photos.length}`} />}
+        </View>
+      ) : post.kind !== "manual" ? (
+        <View style={{ height: 300, backgroundColor: "#000" }}>
+          <SlideView slide={slides[0]} post={post} compact />
+          {slides.length > 1 && <Badge label={`1/${slides.length}`} />}
+        </View>
+      ) : null}
+
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 18, paddingHorizontal: 14, paddingVertical: 12 }}>
+        <Pressable onPress={() => like.mutate(post)} hitSlop={8} style={{ flexDirection: "row", alignItems: "center", gap: 6 }} accessibilityLabel={post.liked ? "Unlike" : "Like"}>
+          <Heart size={19} color={post.liked ? LIKE_RED : C.text2} fill={post.liked ? LIKE_RED : "transparent"} strokeWidth={post.liked ? 0 : 2} />
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text2 }}>{post.likes}</Text>
+        </Pressable>
+        <Pressable onPress={open} hitSlop={8} style={{ flexDirection: "row", alignItems: "center", gap: 6 }} accessibilityLabel="Comments">
+          <MessageCircle size={19} color={C.text2} />
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text2 }}>{post.comments}</Text>
+        </Pressable>
+      </View>
+    </Pressable>
+  );
+}
+
+function Badge({ label }: { label: string }) {
+  return (
+    <View style={{ position: "absolute", top: 10, right: 10, backgroundColor: "rgba(0,0,0,0.6)", borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 }}>
+      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: "#fff" }}>{label}</Text>
+    </View>
+  );
+}
+

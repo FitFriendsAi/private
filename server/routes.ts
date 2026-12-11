@@ -29,7 +29,9 @@ import { getStrengthStandard, computeThresholds, getLevelIndex, levelsForSex, LE
 import { runCheckIn, askCoach, clearConversation, resolveSuggestion, markUndone, weekProgress, CoachError } from "./services/coach.js";
 import { clientToday, getUserBreak } from "./services/comeback.js";
 import { ChallengeError, type MemberRow } from "./services/challenges.js";
-import { validateChallenge, summarize as summarizeChallenge, MAX_DAYS as MAX_CHALLENGE_DAYS, shiftYmd, type ChallengeDetail, type ChallengeMember } from "../shared/challenges.js";
+import { PostError } from "./services/posts.js";
+import type { BadgeDef } from "../shared/badges.js";
+import { validateChallenge, summarize as summarizeChallenge, MAX_DAYS as MAX_CHALLENGE_DAYS, shiftYmd, challengeStatus, daysBetween, standings as challengeStandings, metricLabel, fmtValue as fmtChallengeValue, metricUnit as challengeMetricUnit, type ChallengeDetail, type ChallengeMember } from "../shared/challenges.js";
 import { z } from "zod";
 
 /**
@@ -1949,6 +1951,9 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
 
       const w = await storage.updateWorkout(Number(req.params.id), userId, data);
       if (!w) return res.sendStatus(404);
+      // Share the finished workout to the feed (once; in the background)
+      // (not old workouts edited from history)
+      if (req.body?.completedAt && String(w.date) >= shiftYmd(new Date().toISOString().slice(0, 10), -2)) void posts.postWorkout(userId, w.id).catch(err => console.warn("[posts] workout post failed:", err?.message ?? err));
 
       // If this workout was just completed and matches the active routine's
       // "next up" day, advance the routine to the following day.
@@ -2272,6 +2277,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     if (!requireAuth(req, res)) return;
     const userId = (req.user as any).id;
     const newlyAwarded = await checkAndAwardBadges(userId);
+    postBadges(userId, newlyAwarded);
     res.json(newlyAwarded);
   });
 
@@ -2983,8 +2989,9 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const today = clientToday(req.query.today);
     try {
       const ids = await storage.challenges.listIds(userId);
-      const details = await Promise.all(ids.map(id => challengeDetail(id, userId, today, false)));
-      res.json(details.filter(Boolean).map(d => summarizeChallenge(d!)));
+      const details = (await Promise.all(ids.map(id => challengeDetail(id, userId, today, false)))).filter(Boolean) as ChallengeDetail[];
+      postChallengeWins(userId, details);
+      res.json(details.map(d => summarizeChallenge(d)));
     } catch (err) { challengeFail(res, err, "Couldn't load your challenges."); }
   });
 
@@ -3110,6 +3117,162 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       await storage.challenges.renameDuo(id, (req.user as any).id, name);
       res.json({ ok: true });
     } catch (err) { challengeFail(res, err, "Couldn't rename your pair."); }
+  });
+
+  // ── Feed posts ─────────────────────────────────────────────────────────────
+  // Text + photos, plus automatic posts for finished workouts, new badges and
+  // challenge wins (see shared/posts.ts). Seen by the author and their followers.
+  const posts = storage.postsWith((u) => ({
+    id: u.id, name: u.name, username: u.username, avatarUrl: avatarUrl(u),
+    initials: (u.name[0] ?? "?").toUpperCase(), color: friendColor(u.id),
+  }));
+  const postIdOf = (raw: string) => { const id = Number(raw); return Number.isInteger(id) && id > 0 ? id : null; };
+  const postFail = (res: Response, err: unknown, fallback: string) => {
+    if (err instanceof PostError) return res.status(err.status).json({ message: err.message });
+    console.error(fallback, err);
+    res.status(500).json({ message: fallback });
+  };
+  /** Shares newly earned badges to the feed (in the background). */
+  const postBadges = (userId: number, badges: BadgeDef[]) => {
+    if (!badges.length) return;
+    const ids = badges.map(b => b.id).sort();
+    void posts.autoPost(userId, "badges", `badges:${userId}:${ids.join(",")}`, {
+      badges: badges.map(b => ({ id: b.id, label: b.label, description: b.description, tier: b.tier, emoji: b.emoji })),
+    }).catch(err => console.warn("[posts] badge post failed:", err?.message ?? err));
+  };
+  /** Shares challenges the user just won (or whose team goal they hit), once each, within two weeks of the end. */
+  const postChallengeWins = (userId: number, details: ChallengeDetail[]) => {
+    for (const d of details) {
+      const c = d.challenge;
+      if (challengeStatus(c, d.today) !== "ended" || daysBetween(c.endDate, d.today) > 14) continue;
+      const m = c.metrics[0];
+      const rows = challengeStandings(d, 0);
+      const mine = rows.find(r => r.isMine);
+      let result: "won" | "team" | null = null;
+      let total = mine?.total ?? 0;
+      if (c.format === "team") {
+        total = rows.reduce((a, r) => a + r.total, 0);
+        if (m.goal?.per === "challenge" && total >= m.goal.target) result = "team";
+      } else if (mine && mine.rank === 1 && mine.total > 0 && rows.length >= 2) {
+        result = "won";
+      }
+      if (!result) continue;
+      const partnerId = c.format === "duos" ? mine?.memberIds.find(id => id !== userId) : undefined;
+      void posts.autoPost(userId, "challenge", `challenge:${c.id}:${userId}`, {
+        challengeId: c.id, name: c.name, format: c.format, result,
+        metric: metricLabel(m), total: `${fmtChallengeValue(m, total, "imperial")} ${challengeMetricUnit(m, "imperial", total)}`,
+        members: d.members.length, partner: partnerId ? d.members.find(x => x.id === partnerId)?.name ?? null : null,
+      }).catch(err => console.warn("[posts] challenge post failed:", err?.message ?? err));
+    }
+  };
+
+  /** GET /api/feed?before=&limit= — my posts and those of people I follow, newest first. */
+  app.get("/api/feed", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const before = postIdOf(String(req.query.before ?? ""));
+    const limit = Math.max(1, Math.min(Number(req.query.limit) || 20, 50));
+    const author = postIdOf(String(req.query.author ?? "")) ?? undefined;
+    try { res.json(await posts.feed((req.user as any).id, before, limit, author)); }
+    catch (err) { postFail(res, err, "Couldn't load the feed."); }
+  });
+
+  app.get("/api/post-prefs", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try { res.json(await posts.prefs((req.user as any).id)); }
+    catch (err) { postFail(res, err, "Couldn't load your sharing settings."); }
+  });
+  app.patch("/api/post-prefs", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const body = z.object({ workouts: z.boolean().optional(), badges: z.boolean().optional(), challenges: z.boolean().optional() }).safeParse(req.body);
+    if (!body.success) return res.status(400).json({ message: "Invalid settings" });
+    try { res.json(await posts.setPrefs((req.user as any).id, body.data)); }
+    catch (err) { postFail(res, err, "Couldn't save your sharing settings."); }
+  });
+
+  /** POST /api/posts { body, photos: data URLs } */
+  app.post("/api/posts", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const photos = Array.isArray(req.body?.photos) ? req.body.photos : [];
+    try {
+      const id = await posts.create((req.user as any).id, typeof req.body?.body === "string" ? req.body.body : null, photos);
+      res.json(await posts.get((req.user as any).id, id));
+    } catch (err) { postFail(res, err, "Couldn't share your post."); }
+  });
+
+  app.get("/api/posts/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = postIdOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid post" });
+    try {
+      const p = await posts.get((req.user as any).id, id);
+      if (!p) return res.status(404).json({ message: "Post not found" });
+      res.json(p);
+    } catch (err) { postFail(res, err, "Couldn't load the post."); }
+  });
+
+  app.delete("/api/posts/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = postIdOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid post" });
+    try {
+      if (!(await posts.remove((req.user as any).id, id))) return res.status(404).json({ message: "Post not found" });
+      res.json({ ok: true });
+    } catch (err) { postFail(res, err, "Couldn't delete the post."); }
+  });
+
+  /** POST /api/posts/:id/like { liked } */
+  app.post("/api/posts/:id/like", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = postIdOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid post" });
+    try { res.json(await posts.setLike((req.user as any).id, id, req.body?.liked !== false)); }
+    catch (err) { postFail(res, err, "Couldn't update the like."); }
+  });
+
+  app.get("/api/posts/:id/comments", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = postIdOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid post" });
+    try {
+      const list = await posts.comments((req.user as any).id, id);
+      if (!list) return res.status(404).json({ message: "Post not found" });
+      res.json(list);
+    } catch (err) { postFail(res, err, "Couldn't load comments."); }
+  });
+
+  app.post("/api/posts/:id/comments", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = postIdOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid post" });
+    try {
+      await posts.addComment((req.user as any).id, id, String(req.body?.body ?? ""));
+      res.json(await posts.comments((req.user as any).id, id));
+    } catch (err) { postFail(res, err, "Couldn't post your comment."); }
+  });
+
+  app.delete("/api/post-comments/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = postIdOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid comment" });
+    try {
+      if (!(await posts.deleteComment((req.user as any).id, id))) return res.status(404).json({ message: "Comment not found" });
+      res.json({ ok: true });
+    } catch (err) { postFail(res, err, "Couldn't delete the comment."); }
+  });
+
+  /** Post photos load by an address with a random key, handed out only with the post. */
+  app.get("/api/post-photos/:id", async (req, res) => {
+    const id = postIdOf(req.params.id);
+    const key = String(req.query.k ?? "");
+    if (!id || !/^[a-f0-9]{24}$/.test(key)) return res.sendStatus(404);
+    try {
+      const data = await posts.photo(id, key);
+      const m = data?.match(/^data:(image\/[a-z]+);base64,(.+)$/);
+      if (!m) return res.sendStatus(404);
+      res.set("Content-Type", m[1]);
+      res.set("Cache-Control", "private, max-age=31536000, immutable");
+      res.send(Buffer.from(m[2], "base64"));
+    } catch { res.sendStatus(500); }
   });
 
   // ── Social / Friends ───────────────────────────────────────────────────────
@@ -3343,7 +3506,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
 
   /** Step and distance badges, checked in the background after activity is saved. */
   const awardActivityBadges = (userId: number) => {
-    void checkAndAwardBadges(userId).catch(err => console.warn("[activity] badge check failed:", err?.message ?? err));
+    void checkAndAwardBadges(userId).then(b => postBadges(userId, b)).catch(err => console.warn("[activity] badge check failed:", err?.message ?? err));
   };
 
   // ── Logged runs/walks: several a day, each with an optional time ──

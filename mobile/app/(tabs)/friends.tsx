@@ -16,6 +16,7 @@ import {
 import { C, inkA, paperA } from "@/lib/theme";
 import { DistanceLeaderboard } from "@/components/activity/DistanceLeaderboard";
 import { ChallengesTab } from "@/components/challenges/ChallengesTab";
+import { FeedList, NewPostButton } from "@/components/feed/FeedList";
 import { Image } from "react-native";
 import {
   PersonAvatar, FollowButton, confirmUnfollow, photoUri, useFollowActions, useUnreadCount,
@@ -23,31 +24,6 @@ import {
 
 const LIME  = C.text;
 const DOT: object = { fontFamily: "Sora-SemiBold" };
-
-// ── Mock feed posts (kept until real social posts are built) ────────
-const FEED_POSTS = [
-  {
-    id: 1, timeAgo: "2h ago",
-    title: "Push Day PR! 🔥",
-    body: "Finally hit 225 on bench. Months of work paying off!",
-    stat: { label: "BENCH PRESS", value: "225", unit: "lbs", bg: C.text, labelColor: C.faint, valueColor: C.bg },
-    likes: 12, comments: 3, reactions: ["🔥", "💪", "🤩"],
-  },
-  {
-    id: 2, timeAgo: "5h ago",
-    title: "Meal prepped for the week",
-    body: "Hit 185g protein every single day this week. Clean eating is a superpower.",
-    stat: { label: "WEEKLY PROTEIN", value: "185", unit: "g avg", bg: LIME, labelColor: paperA(0.55), valueColor: C.bg },
-    likes: 8, comments: 1, reactions: ["💚", "🥗"],
-  },
-  {
-    id: 3, timeAgo: "1d ago",
-    title: "Rest day but still hitting steps 🚶",
-    body: "12,000 steps, mobility work, and actually got 8 hours of sleep. Recovery is training.",
-    stat: null,
-    likes: 5, comments: 0, reactions: ["😴", "👣"],
-  },
-];
 
 const HOW_POINTS = [
   { icon: Dumbbell, label: "Log a workout",        pts: "+100" },
@@ -365,6 +341,7 @@ export default function FriendsScreen() {
 
             {/* Posts */}
             <View style={{ paddingHorizontal: 16, gap: 12 }}>
+              <NewPostButton />
               {friends.length === 0 && !loadingFriends ? (
                 <View style={{ backgroundColor: card, borderRadius: 20, borderWidth: 1, borderColor: border, padding: 28 }}>
                   {/* Icon + message */}
@@ -413,68 +390,9 @@ export default function FriendsScreen() {
                   </View>
                 </View>
               ) : (
-                FEED_POSTS.map((post, idx) => {
-                  const friend = friends[idx % Math.max(friends.length, 1)];
-                  if (!friend) return null;
-                  return (
-                    <Pressable key={post.id} onPress={() => goToProfile(friend.id)} style={{ backgroundColor: card, borderRadius: 20, borderWidth: 1, borderColor: border, padding: 16 }}>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 }}>
-                        <PersonAvatar person={friend} size={40} />
-                        <View>
-                          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: text }}>{friend.name}</Text>
-                          <Text style={{ fontFamily: "Sora", fontSize: 11, color: muted }}>{post.timeAgo}</Text>
-                        </View>
-                      </View>
-
-                      <Text style={{ fontFamily: "Sora-Bold", fontSize: 15, color: text, marginBottom: 4 }}>
-                        {post.title}
-                      </Text>
-                      <Text style={{ fontFamily: "Sora", fontSize: 13, color: muted, lineHeight: 19, marginBottom: 12 }}>
-                        {post.body}
-                      </Text>
-
-                      {post.stat && (
-                        <View style={{
-                          backgroundColor: post.stat.bg, borderRadius: 14,
-                          paddingHorizontal: 16, paddingVertical: 14,
-                          flexDirection: "row", alignItems: "center",
-                          justifyContent: "space-between", marginBottom: 14,
-                        }}>
-                          <Text style={{ fontFamily: "Sora-Bold", fontSize: 10, color: post.stat.labelColor, letterSpacing: 0.8 }}>
-                            {post.stat.label}
-                          </Text>
-                          <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
-                            <Text style={{ ...(DOT as any), fontSize: 28, color: post.stat.valueColor }}>
-                              {post.stat.value}
-                            </Text>
-                            <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: post.stat.labelColor }}>
-                              {post.stat.unit}
-                            </Text>
-                          </View>
-                        </View>
-                      )}
-
-                      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                        <View style={{ flexDirection: "row", gap: 16 }}>
-                          <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-                            <Heart size={16} color={muted} />
-                            <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: muted }}>{post.likes}</Text>
-                          </View>
-                          <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-                            <MessageCircle size={16} color={muted} />
-                            <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: muted }}>{post.comments}</Text>
-                          </View>
-                        </View>
-                        <View style={{ flexDirection: "row", gap: 4 }}>
-                          {post.reactions.map((r, i) => (
-                            <Text key={i} style={{ fontSize: 18 }}>{r}</Text>
-                          ))}
-                        </View>
-                      </View>
-                    </Pressable>
-                  );
-                })
+                null
               )}
+              <FeedList emptyHint={friends.length === 0 ? null : "Posts from you and the people you follow show up here. Finished workouts, new badges and challenge wins post on their own."} />
             </View>
           </View>
         )}

@@ -131,7 +131,7 @@ export function confirmUnfollow(name: string, onYes: () => void) {
 }
 
 /** Scale an image (data URL) so its longest side is at most `max` px. Web only; elsewhere returns it unchanged. */
-async function shrink(dataUrl: string, max: number): Promise<string> {
+export async function shrink(dataUrl: string, max: number): Promise<string> {
   if (Platform.OS !== "web" || typeof document === "undefined") return dataUrl;
   const img = new (window as any).Image() as HTMLImageElement;
   await new Promise<void>((ok, bad) => { img.onload = () => ok(); img.onerror = () => bad(new Error("Couldn't read that image")); img.src = dataUrl; });

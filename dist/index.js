@@ -24416,9 +24416,9 @@ var require_random_bytes = __commonJS({
     "use strict";
     var crypto2 = __require("crypto");
     var generateAttempts = crypto2.randomBytes === crypto2.pseudoRandomBytes ? 1 : 3;
-    module.exports = randomBytes2;
+    module.exports = randomBytes3;
     module.exports.sync = randomBytesSync;
-    function randomBytes2(size, callback) {
+    function randomBytes3(size, callback) {
       if (callback !== void 0 && typeof callback !== "function") {
         throw new TypeError("argument callback must be a function");
       }
@@ -24460,7 +24460,7 @@ var require_random_bytes = __commonJS({
 var require_uid_safe = __commonJS({
   "node_modules/uid-safe/index.js"(exports, module) {
     "use strict";
-    var randomBytes2 = require_random_bytes();
+    var randomBytes3 = require_random_bytes();
     var EQUAL_END_REGEXP = /=+$/;
     var PLUS_GLOBAL_REGEXP = /\+/g;
     var SLASH_GLOBAL_REGEXP = /\//g;
@@ -24484,10 +24484,10 @@ var require_uid_safe = __commonJS({
       });
     }
     function uidSync(length) {
-      return toString(randomBytes2.sync(length));
+      return toString(randomBytes3.sync(length));
     }
     function generateUid(length, callback) {
-      randomBytes2(length, function(err, buf) {
+      randomBytes3(length, function(err, buf) {
         if (err) return callback(err);
         callback(null, toString(buf));
       });
@@ -26352,7 +26352,7 @@ var require_utils4 = __commonJS({
     var nodeCrypto = __require("crypto");
     module.exports = {
       postgresMd5PasswordHash,
-      randomBytes: randomBytes2,
+      randomBytes: randomBytes3,
       deriveKey,
       sha256: sha2562,
       hashByName,
@@ -26362,7 +26362,7 @@ var require_utils4 = __commonJS({
     var webCrypto = nodeCrypto.webcrypto || globalThis.crypto;
     var subtleCrypto = webCrypto.subtle;
     var textEncoder2 = new TextEncoder();
-    function randomBytes2(length) {
+    function randomBytes3(length) {
       return webCrypto.getRandomValues(Buffer.alloc(length));
     }
     async function md5(string) {
@@ -233831,7 +233831,7 @@ var esm_default = import_lib.default;
 // server/auth.ts
 var import_passport = __toESM(require_lib6(), 1);
 var import_passport_local = __toESM(require_lib7(), 1);
-import { scrypt, randomBytes, timingSafeEqual } from "crypto";
+import { scrypt, randomBytes as randomBytes2, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 
 // node_modules/drizzle-orm/entity.js
@@ -246084,6 +246084,37 @@ function metricLabel(m3) {
   if (m3.kind === "reps") return m3.exerciseName ? `${m3.exerciseName} reps` : "Reps";
   return KIND_LABELS[m3.kind];
 }
+var METERS_PER_MILE = 1609.344;
+var KG_PER_LB = 0.45359237;
+function metricUnit(m3, units, n2 = 2) {
+  switch (m3.kind) {
+    case "workouts":
+      return n2 === 1 ? "workout" : "workouts";
+    case "reps":
+      return n2 === 1 ? "rep" : "reps";
+    case "volume":
+      return units === "metric" ? "kg" : "lb";
+    case "steps":
+      return n2 === 1 ? "step" : "steps";
+    case "distance":
+      return units === "metric" ? "km" : "mi";
+  }
+}
+function toDisplay(m3, v2, units) {
+  if (m3.kind === "distance") return units === "metric" ? v2 / 1e3 : v2 / METERS_PER_MILE;
+  if (m3.kind === "volume") return units === "metric" ? v2 * KG_PER_LB : v2;
+  return v2;
+}
+function fmtValue(m3, v2, units, compact = false) {
+  const d2 = toDisplay(m3, v2, units);
+  if (m3.kind === "distance") return d2.toFixed(d2 >= 100 ? 0 : 1);
+  const r2 = Math.round(d2);
+  if (compact && r2 >= 1e4) {
+    if (r2 >= 1e6) return `${(r2 / 1e6).toFixed(r2 >= 1e7 ? 0 : 1)}M`;
+    return `${Math.round(r2 / 1e3)}K`;
+  }
+  return r2.toLocaleString("en-US");
+}
 function shiftYmd(ymd2, n2) {
   const d2 = /* @__PURE__ */ new Date(`${ymd2}T12:00:00Z`);
   d2.setUTCDate(d2.getUTCDate() + n2);
@@ -246509,6 +246540,252 @@ function challengeOps(db2) {
   } };
 }
 
+// server/services/posts.ts
+import { randomBytes } from "crypto";
+
+// shared/posts.ts
+var DEFAULT_AUTO_POST = { workouts: true, badges: true, challenges: true };
+var MAX_PHOTOS = 4;
+var MAX_BODY = 1e3;
+var MAX_COMMENT = 500;
+
+// server/services/posts.ts
+var rowsOf3 = (r2) => r2?.rows ?? [];
+var LBS_PER_GRAM = 1 / 453.59237;
+var PHOTO_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+var MAX_PHOTO_CHARS = 3e6;
+var PostError = class extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.status = status;
+  }
+};
+function postOps(db2, toAuthor) {
+  let ready = null;
+  const ensure = () => {
+    ready ??= (async () => {
+      await db2.execute(sql`CREATE TABLE IF NOT EXISTS "posts" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "user_id" integer NOT NULL REFERENCES "users"("id"),
+        "kind" text NOT NULL,
+        "body" text,
+        "data" jsonb NOT NULL DEFAULT '{}'::jsonb,
+        "ref" text,
+        "created_at" timestamp DEFAULT now() NOT NULL
+      )`);
+      await db2.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "posts_ref_idx" ON "posts" ("ref")`);
+      await db2.execute(sql`CREATE INDEX IF NOT EXISTS "posts_user_idx" ON "posts" ("user_id", "id")`);
+      await db2.execute(sql`CREATE TABLE IF NOT EXISTS "post_photos" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "post_id" integer NOT NULL REFERENCES "posts"("id") ON DELETE CASCADE,
+        "idx" integer NOT NULL,
+        "key" text NOT NULL,
+        "data" text NOT NULL
+      )`);
+      await db2.execute(sql`CREATE INDEX IF NOT EXISTS "post_photos_post_idx" ON "post_photos" ("post_id")`);
+      await db2.execute(sql`CREATE TABLE IF NOT EXISTS "post_likes" (
+        "post_id" integer NOT NULL REFERENCES "posts"("id") ON DELETE CASCADE,
+        "user_id" integer NOT NULL REFERENCES "users"("id"),
+        "created_at" timestamp DEFAULT now() NOT NULL,
+        PRIMARY KEY ("post_id", "user_id")
+      )`);
+      await db2.execute(sql`CREATE TABLE IF NOT EXISTS "post_comments" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "post_id" integer NOT NULL REFERENCES "posts"("id") ON DELETE CASCADE,
+        "user_id" integer NOT NULL REFERENCES "users"("id"),
+        "body" text NOT NULL,
+        "created_at" timestamp DEFAULT now() NOT NULL
+      )`);
+      await db2.execute(sql`CREATE INDEX IF NOT EXISTS "post_comments_post_idx" ON "post_comments" ("post_id", "id")`);
+      await db2.execute(sql`CREATE TABLE IF NOT EXISTS "post_prefs" (
+        "user_id" integer PRIMARY KEY NOT NULL REFERENCES "users"("id"),
+        "workouts" boolean NOT NULL DEFAULT true,
+        "badges" boolean NOT NULL DEFAULT true,
+        "challenges" boolean NOT NULL DEFAULT true
+      )`);
+    })().catch((err) => {
+      ready = null;
+      throw err;
+    });
+    return ready;
+  };
+  const one = async (q2, tx = db2) => rowsOf3(await tx.execute(q2))[0];
+  const visibleAuthors = (viewerId) => sql`(SELECT ${viewerId}::int UNION SELECT "friend_id" FROM "friendships" WHERE "user_id" = ${viewerId} AND "status" = 'accepted')`;
+  async function canSee(viewerId, postId) {
+    await ensure();
+    return !!await one(sql`SELECT 1 AS x FROM "posts" WHERE "id" = ${postId} AND "user_id" IN ${visibleAuthors(viewerId)}`);
+  }
+  async function hydrate(viewerId, rows) {
+    if (!rows.length) return [];
+    const ids = sql.join(rows.map((r2) => sql`${Number(r2.id)}`), sql`, `);
+    const [photos, likes, mine, comments2] = await Promise.all([
+      db2.execute(sql`SELECT "id", "post_id", "key" FROM "post_photos" WHERE "post_id" IN (${ids}) ORDER BY "post_id", "idx"`),
+      db2.execute(sql`SELECT "post_id", count(*)::int AS n FROM "post_likes" WHERE "post_id" IN (${ids}) GROUP BY 1`),
+      db2.execute(sql`SELECT "post_id" FROM "post_likes" WHERE "post_id" IN (${ids}) AND "user_id" = ${viewerId}`),
+      db2.execute(sql`SELECT "post_id", count(*)::int AS n FROM "post_comments" WHERE "post_id" IN (${ids}) GROUP BY 1`)
+    ]);
+    const photoMap = /* @__PURE__ */ new Map();
+    for (const p3 of rowsOf3(photos)) {
+      const list = photoMap.get(Number(p3.post_id)) ?? [];
+      list.push({ url: `/api/post-photos/${p3.id}?k=${p3.key}` });
+      photoMap.set(Number(p3.post_id), list);
+    }
+    const count = (r2) => new Map(rowsOf3(r2).map((x2) => [Number(x2.post_id), Number(x2.n)]));
+    const likeN = count(likes), commentN = count(comments2);
+    const liked = new Set(rowsOf3(mine).map((x2) => Number(x2.post_id)));
+    return rows.map((r2) => ({
+      id: Number(r2.id),
+      kind: r2.kind,
+      body: r2.body ?? null,
+      data: r2.data ?? {},
+      createdAt: new Date(r2.created_at).toISOString(),
+      author: toAuthor({ id: Number(r2.user_id), name: r2.name, username: r2.username ?? null, avatarUpdatedAt: r2.avatar_updated_at ? new Date(r2.avatar_updated_at) : null }),
+      photos: photoMap.get(Number(r2.id)) ?? [],
+      likes: likeN.get(Number(r2.id)) ?? 0,
+      liked: liked.has(Number(r2.id)),
+      comments: commentN.get(Number(r2.id)) ?? 0,
+      mine: Number(r2.user_id) === viewerId
+    }));
+  }
+  const POST_COLS = sql`p."id", p."user_id", p."kind", p."body", p."data", p."created_at", u."name", u."username", u."avatar_updated_at"`;
+  async function feed(viewerId, before, limit, authorId) {
+    await ensure();
+    const r2 = await db2.execute(sql`SELECT ${POST_COLS} FROM "posts" p JOIN "users" u ON u."id" = p."user_id"
+      WHERE p."user_id" IN ${visibleAuthors(viewerId)}
+        ${authorId ? sql`AND p."user_id" = ${authorId}` : sql``}
+        ${before ? sql`AND p."id" < ${before}` : sql``}
+      ORDER BY p."id" DESC LIMIT ${limit}`);
+    return hydrate(viewerId, rowsOf3(r2));
+  }
+  async function get(viewerId, postId) {
+    if (!await canSee(viewerId, postId)) return null;
+    const r2 = await db2.execute(sql`SELECT ${POST_COLS} FROM "posts" p JOIN "users" u ON u."id" = p."user_id" WHERE p."id" = ${postId}`);
+    return (await hydrate(viewerId, rowsOf3(r2)))[0] ?? null;
+  }
+  async function create(userId, body, photos) {
+    await ensure();
+    const text2 = body?.trim().slice(0, MAX_BODY) || null;
+    if (!text2 && !photos.length) throw new PostError("Write something or add a photo.");
+    if (photos.length > MAX_PHOTOS) throw new PostError(`Up to ${MAX_PHOTOS} photos per post.`);
+    for (const p3 of photos) {
+      if (typeof p3 !== "string" || p3.length > MAX_PHOTO_CHARS || !PHOTO_RE.test(p3)) throw new PostError("One of the photos couldn't be read. Try a different one.");
+    }
+    return db2.transaction(async (tx) => {
+      const r2 = await one(sql`INSERT INTO "posts" ("user_id", "kind", "body") VALUES (${userId}, 'manual', ${text2}) RETURNING "id"`, tx);
+      const id = Number(r2.id);
+      for (let i2 = 0; i2 < photos.length; i2++) {
+        await tx.execute(sql`INSERT INTO "post_photos" ("post_id", "idx", "key", "data") VALUES (${id}, ${i2}, ${randomBytes(12).toString("hex")}, ${photos[i2]})`);
+      }
+      return id;
+    });
+  }
+  async function prefs(userId) {
+    await ensure();
+    const r2 = await one(sql`SELECT "workouts", "badges", "challenges" FROM "post_prefs" WHERE "user_id" = ${userId}`);
+    return r2 ? { workouts: !!r2.workouts, badges: !!r2.badges, challenges: !!r2.challenges } : { ...DEFAULT_AUTO_POST };
+  }
+  async function setPrefs(userId, p3) {
+    const next = { ...await prefs(userId), ...p3 };
+    await db2.execute(sql`INSERT INTO "post_prefs" ("user_id", "workouts", "badges", "challenges") VALUES (${userId}, ${next.workouts}, ${next.badges}, ${next.challenges})
+      ON CONFLICT ("user_id") DO UPDATE SET "workouts" = EXCLUDED."workouts", "badges" = EXCLUDED."badges", "challenges" = EXCLUDED."challenges"`);
+    return next;
+  }
+  async function autoPost(userId, kind2, ref, data) {
+    const p3 = await prefs(userId);
+    const on = kind2 === "workout" ? p3.workouts : kind2 === "badges" ? p3.badges : p3.challenges;
+    if (!on) return null;
+    const r2 = await one(sql`INSERT INTO "posts" ("user_id", "kind", "data", "ref") VALUES (${userId}, ${kind2}, ${JSON.stringify(data)}::jsonb, ${ref})
+      ON CONFLICT ("ref") DO NOTHING RETURNING "id"`);
+    return r2 ? Number(r2.id) : null;
+  }
+  async function workoutSummary(userId, workoutId) {
+    const w2 = await one(sql`SELECT "id", "name", "duration_minutes", "date"::text AS date FROM "workouts" WHERE "id" = ${workoutId} AND "user_id" = ${userId}`);
+    if (!w2) return null;
+    const sets = rowsOf3(await db2.execute(sql`SELECT s."exercise_id", e."name", s."reps", s."weight_grams"
+      FROM "workout_sets" s JOIN "exercises" e ON e."id" = s."exercise_id"
+      WHERE s."workout_id" = ${workoutId} AND NOT coalesce(s."is_warmup", false) AND s."reps" > 0 ORDER BY s."id"`));
+    if (!sets.length) return null;
+    const byEx = /* @__PURE__ */ new Map();
+    let volumeG = 0;
+    for (const s2 of sets) {
+      const g2 = Number(s2.weight_grams) || 0, reps = Number(s2.reps);
+      volumeG += g2 * reps;
+      const e2 = byEx.get(Number(s2.exercise_id)) ?? { name: s2.name, sets: 0, bestG: 0, bestReps: 0 };
+      e2.sets++;
+      if (g2 > e2.bestG || g2 === e2.bestG && reps > e2.bestReps) {
+        e2.bestG = g2;
+        e2.bestReps = reps;
+      }
+      byEx.set(Number(s2.exercise_id), e2);
+    }
+    const exIds = sql.join([...byEx.keys()].map((id) => sql`${id}`), sql`, `);
+    const prev = new Map(rowsOf3(await db2.execute(sql`SELECT s."exercise_id", max(s."weight_grams")::float AS g
+      FROM "workout_sets" s JOIN "workouts" w ON w."id" = s."workout_id"
+      WHERE w."user_id" = ${userId} AND w."id" <> ${workoutId} AND s."exercise_id" IN (${exIds})
+        AND NOT coalesce(s."is_warmup", false) AND s."reps" > 0
+      GROUP BY 1`)).map((r2) => [Number(r2.exercise_id), Number(r2.g)]));
+    const lb = (g2) => Math.round(g2 * LBS_PER_GRAM * 10) / 10;
+    const exercises2 = [...byEx.values()];
+    const prs = [...byEx.entries()].filter(([id, e2]) => e2.bestG > 0 && (prev.get(id) ?? 0) > 0 && e2.bestG > (prev.get(id) ?? 0) + 1).map(([id, e2]) => ({ name: e2.name, lbs: lb(e2.bestG), reps: e2.bestReps, previousLbs: lb(prev.get(id)) }));
+    return {
+      workoutId,
+      name: w2.name,
+      durationMinutes: w2.duration_minutes == null ? null : Number(w2.duration_minutes),
+      sets: sets.length,
+      volumeLbs: Math.round(volumeG * LBS_PER_GRAM),
+      exercises: exercises2.map((e2) => ({ name: e2.name, sets: e2.sets, bestLbs: lb(e2.bestG), bestReps: e2.bestReps })),
+      prs
+    };
+  }
+  async function postWorkout(userId, workoutId) {
+    await ensure();
+    const data = await workoutSummary(userId, workoutId);
+    return data ? autoPost(userId, "workout", `workout:${workoutId}`, data) : null;
+  }
+  async function remove(userId, postId) {
+    await ensure();
+    const r2 = await db2.execute(sql`DELETE FROM "posts" WHERE "id" = ${postId} AND "user_id" = ${userId} RETURNING "id"`);
+    return rowsOf3(r2).length > 0;
+  }
+  async function setLike(userId, postId, on) {
+    if (!await canSee(userId, postId)) throw new PostError("Post not found", 404);
+    if (on) await db2.execute(sql`INSERT INTO "post_likes" ("post_id", "user_id") VALUES (${postId}, ${userId}) ON CONFLICT DO NOTHING`);
+    else await db2.execute(sql`DELETE FROM "post_likes" WHERE "post_id" = ${postId} AND "user_id" = ${userId}`);
+    const n2 = await one(sql`SELECT count(*)::int AS n FROM "post_likes" WHERE "post_id" = ${postId}`);
+    return { likes: Number(n2?.n ?? 0), liked: on };
+  }
+  async function comments(viewerId, postId) {
+    if (!await canSee(viewerId, postId)) return null;
+    const r2 = await db2.execute(sql`SELECT c."id", c."body", c."created_at", c."user_id", u."name", u."username", u."avatar_updated_at"
+      FROM "post_comments" c JOIN "users" u ON u."id" = c."user_id" WHERE c."post_id" = ${postId} ORDER BY c."id" LIMIT 300`);
+    return rowsOf3(r2).map((c3) => ({
+      id: Number(c3.id),
+      body: c3.body,
+      createdAt: new Date(c3.created_at).toISOString(),
+      author: toAuthor({ id: Number(c3.user_id), name: c3.name, username: c3.username ?? null, avatarUpdatedAt: c3.avatar_updated_at ? new Date(c3.avatar_updated_at) : null }),
+      mine: Number(c3.user_id) === viewerId
+    }));
+  }
+  async function addComment(userId, postId, body) {
+    const text2 = body.trim().slice(0, MAX_COMMENT);
+    if (!text2) throw new PostError("Write a comment first.");
+    if (!await canSee(userId, postId)) throw new PostError("Post not found", 404);
+    await db2.execute(sql`INSERT INTO "post_comments" ("post_id", "user_id", "body") VALUES (${postId}, ${userId}, ${text2})`);
+  }
+  async function deleteComment(userId, commentId) {
+    await ensure();
+    const r2 = await db2.execute(sql`DELETE FROM "post_comments" c USING "posts" p
+      WHERE c."id" = ${commentId} AND p."id" = c."post_id" AND (c."user_id" = ${userId} OR p."user_id" = ${userId}) RETURNING c."id"`);
+    return rowsOf3(r2).length > 0;
+  }
+  async function photo(photoId, key) {
+    await ensure();
+    const r2 = await one(sql`SELECT "data" FROM "post_photos" WHERE "id" = ${photoId} AND "key" = ${key}`);
+    return r2?.data ?? null;
+  }
+  return { ensure, feed, get, create, prefs, setPrefs, autoPost, postWorkout, workoutSummary, remove, setLike, comments, addComment, deleteComment, photo };
+}
+
 // shared/streak.ts
 var DEFAULT_WEEKLY_TARGET = 3;
 var MAX_ROUTINE_TARGET = 5;
@@ -246651,6 +246928,8 @@ var challenges = challengeOps(db);
 var storage = {
   // ── Challenges (see server/services/challenges.ts) ──
   challenges,
+  // ── Feed posts (see server/services/posts.ts); routes supply how authors are shown ──
+  postsWith: (toAuthor) => postOps(db, toAuthor),
   // ── Users ──────────────────────────────────────────────────────────────────
   async createUser(data) {
     const [user] = await db.insert(users).values(data).returning();
@@ -247986,7 +248265,7 @@ var storage = {
 // server/auth.ts
 var scryptAsync = promisify(scrypt);
 async function hashPassword(password) {
-  const salt = randomBytes(16).toString("hex");
+  const salt = randomBytes2(16).toString("hex");
   const buf = await scryptAsync(password, salt, 64);
   return `${buf.toString("hex")}.${salt}`;
 }
@@ -257890,10 +258169,10 @@ var BADGE_BY_ID = Object.fromEntries(
 );
 
 // server/services/badges.ts
-var LBS_PER_GRAM = 1 / 453.592;
+var LBS_PER_GRAM2 = 1 / 453.592;
 var KG_TO_LBS = 2.20462;
 var DAY_MS = 864e5;
-var METERS_PER_MILE = 1609.344;
+var METERS_PER_MILE2 = 1609.344;
 async function activityMetrics(userId) {
   const [days, runs, goals2] = await Promise.all([
     storage.getActivity(userId, "2000-01-02", "9999-12-31"),
@@ -257932,7 +258211,7 @@ function activityMetricsFrom(days, runs, goal) {
   }
   let meters = 0;
   for (const v2 of perDay.values()) meters += Math.max(v2.device, v2.logged);
-  return { bestDaySteps, totalSteps, stepStreakDays, longestRunM, totalMiles: Math.round(meters / METERS_PER_MILE * 10) / 10, runCount: runs.length };
+  return { bestDaySteps, totalSteps, stepStreakDays, longestRunM, totalMiles: Math.round(meters / METERS_PER_MILE2 * 10) / 10, runCount: runs.length };
 }
 async function computeBadgeMetrics(userId) {
   const [allSets, allWorkouts, weekly, activity] = await Promise.all([
@@ -257955,7 +258234,7 @@ async function computeBadgeMetrics(userId) {
   return {
     lifts,
     streakWeeks: weekly.weeks,
-    volumeLbs: allSets.reduce((sum2, s2) => sum2 + s2.weightGrams * LBS_PER_GRAM * s2.reps, 0),
+    volumeLbs: allSets.reduce((sum2, s2) => sum2 + s2.weightGrams * LBS_PER_GRAM2 * s2.reps, 0),
     workouts: allWorkouts.length,
     ...activity
   };
@@ -260239,6 +260518,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       if (typeof data.startedAt === "string") data.startedAt = new Date(data.startedAt);
       const w2 = await storage.updateWorkout(Number(req.params.id), userId, data);
       if (!w2) return res.sendStatus(404);
+      if (req.body?.completedAt && String(w2.date) >= shiftYmd((/* @__PURE__ */ new Date()).toISOString().slice(0, 10), -2)) void posts.postWorkout(userId, w2.id).catch((err) => console.warn("[posts] workout post failed:", err?.message ?? err));
       if (req.body?.completedAt && w2.templateId != null) {
         const routine = await storage.getActiveRoutine(userId);
         if (routine) {
@@ -260516,6 +260796,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     if (!requireAuth(req, res)) return;
     const userId = req.user.id;
     const newlyAwarded = await checkAndAwardBadges(userId);
+    postBadges(userId, newlyAwarded);
     res.json(newlyAwarded);
   });
   const LEGACY_EQUIPMENT = {
@@ -261126,8 +261407,9 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const today2 = clientToday(req.query.today);
     try {
       const ids = await storage.challenges.listIds(userId);
-      const details = await Promise.all(ids.map((id) => challengeDetail(id, userId, today2, false)));
-      res.json(details.filter(Boolean).map((d2) => summarize(d2)));
+      const details = (await Promise.all(ids.map((id) => challengeDetail(id, userId, today2, false)))).filter(Boolean);
+      postChallengeWins(userId, details);
+      res.json(details.map((d2) => summarize(d2)));
     } catch (err) {
       challengeFail(res, err, "Couldn't load your challenges.");
     }
@@ -261260,6 +261542,180 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       res.json({ ok: true });
     } catch (err) {
       challengeFail(res, err, "Couldn't rename your pair.");
+    }
+  });
+  const posts = storage.postsWith((u2) => ({
+    id: u2.id,
+    name: u2.name,
+    username: u2.username,
+    avatarUrl: avatarUrl(u2),
+    initials: (u2.name[0] ?? "?").toUpperCase(),
+    color: friendColor(u2.id)
+  }));
+  const postIdOf = (raw) => {
+    const id = Number(raw);
+    return Number.isInteger(id) && id > 0 ? id : null;
+  };
+  const postFail = (res, err, fallback) => {
+    if (err instanceof PostError) return res.status(err.status).json({ message: err.message });
+    console.error(fallback, err);
+    res.status(500).json({ message: fallback });
+  };
+  const postBadges = (userId, badges) => {
+    if (!badges.length) return;
+    const ids = badges.map((b2) => b2.id).sort();
+    void posts.autoPost(userId, "badges", `badges:${userId}:${ids.join(",")}`, {
+      badges: badges.map((b2) => ({ id: b2.id, label: b2.label, description: b2.description, tier: b2.tier, emoji: b2.emoji }))
+    }).catch((err) => console.warn("[posts] badge post failed:", err?.message ?? err));
+  };
+  const postChallengeWins = (userId, details) => {
+    for (const d2 of details) {
+      const c3 = d2.challenge;
+      if (challengeStatus(c3, d2.today) !== "ended" || daysBetween(c3.endDate, d2.today) > 14) continue;
+      const m3 = c3.metrics[0];
+      const rows = standings(d2, 0);
+      const mine = rows.find((r2) => r2.isMine);
+      let result = null;
+      let total = mine?.total ?? 0;
+      if (c3.format === "team") {
+        total = rows.reduce((a2, r2) => a2 + r2.total, 0);
+        if (m3.goal?.per === "challenge" && total >= m3.goal.target) result = "team";
+      } else if (mine && mine.rank === 1 && mine.total > 0 && rows.length >= 2) {
+        result = "won";
+      }
+      if (!result) continue;
+      const partnerId = c3.format === "duos" ? mine?.memberIds.find((id) => id !== userId) : void 0;
+      void posts.autoPost(userId, "challenge", `challenge:${c3.id}:${userId}`, {
+        challengeId: c3.id,
+        name: c3.name,
+        format: c3.format,
+        result,
+        metric: metricLabel(m3),
+        total: `${fmtValue(m3, total, "imperial")} ${metricUnit(m3, "imperial", total)}`,
+        members: d2.members.length,
+        partner: partnerId ? d2.members.find((x2) => x2.id === partnerId)?.name ?? null : null
+      }).catch((err) => console.warn("[posts] challenge post failed:", err?.message ?? err));
+    }
+  };
+  app2.get("/api/feed", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const before = postIdOf(String(req.query.before ?? ""));
+    const limit = Math.max(1, Math.min(Number(req.query.limit) || 20, 50));
+    const author = postIdOf(String(req.query.author ?? "")) ?? void 0;
+    try {
+      res.json(await posts.feed(req.user.id, before, limit, author));
+    } catch (err) {
+      postFail(res, err, "Couldn't load the feed.");
+    }
+  });
+  app2.get("/api/post-prefs", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try {
+      res.json(await posts.prefs(req.user.id));
+    } catch (err) {
+      postFail(res, err, "Couldn't load your sharing settings.");
+    }
+  });
+  app2.patch("/api/post-prefs", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const body = external_exports.object({ workouts: external_exports.boolean().optional(), badges: external_exports.boolean().optional(), challenges: external_exports.boolean().optional() }).safeParse(req.body);
+    if (!body.success) return res.status(400).json({ message: "Invalid settings" });
+    try {
+      res.json(await posts.setPrefs(req.user.id, body.data));
+    } catch (err) {
+      postFail(res, err, "Couldn't save your sharing settings.");
+    }
+  });
+  app2.post("/api/posts", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const photos = Array.isArray(req.body?.photos) ? req.body.photos : [];
+    try {
+      const id = await posts.create(req.user.id, typeof req.body?.body === "string" ? req.body.body : null, photos);
+      res.json(await posts.get(req.user.id, id));
+    } catch (err) {
+      postFail(res, err, "Couldn't share your post.");
+    }
+  });
+  app2.get("/api/posts/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = postIdOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid post" });
+    try {
+      const p3 = await posts.get(req.user.id, id);
+      if (!p3) return res.status(404).json({ message: "Post not found" });
+      res.json(p3);
+    } catch (err) {
+      postFail(res, err, "Couldn't load the post.");
+    }
+  });
+  app2.delete("/api/posts/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = postIdOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid post" });
+    try {
+      if (!await posts.remove(req.user.id, id)) return res.status(404).json({ message: "Post not found" });
+      res.json({ ok: true });
+    } catch (err) {
+      postFail(res, err, "Couldn't delete the post.");
+    }
+  });
+  app2.post("/api/posts/:id/like", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = postIdOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid post" });
+    try {
+      res.json(await posts.setLike(req.user.id, id, req.body?.liked !== false));
+    } catch (err) {
+      postFail(res, err, "Couldn't update the like.");
+    }
+  });
+  app2.get("/api/posts/:id/comments", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = postIdOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid post" });
+    try {
+      const list = await posts.comments(req.user.id, id);
+      if (!list) return res.status(404).json({ message: "Post not found" });
+      res.json(list);
+    } catch (err) {
+      postFail(res, err, "Couldn't load comments.");
+    }
+  });
+  app2.post("/api/posts/:id/comments", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = postIdOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid post" });
+    try {
+      await posts.addComment(req.user.id, id, String(req.body?.body ?? ""));
+      res.json(await posts.comments(req.user.id, id));
+    } catch (err) {
+      postFail(res, err, "Couldn't post your comment.");
+    }
+  });
+  app2.delete("/api/post-comments/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = postIdOf(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid comment" });
+    try {
+      if (!await posts.deleteComment(req.user.id, id)) return res.status(404).json({ message: "Comment not found" });
+      res.json({ ok: true });
+    } catch (err) {
+      postFail(res, err, "Couldn't delete the comment.");
+    }
+  });
+  app2.get("/api/post-photos/:id", async (req, res) => {
+    const id = postIdOf(req.params.id);
+    const key = String(req.query.k ?? "");
+    if (!id || !/^[a-f0-9]{24}$/.test(key)) return res.sendStatus(404);
+    try {
+      const data = await posts.photo(id, key);
+      const m3 = data?.match(/^data:(image\/[a-z]+);base64,(.+)$/);
+      if (!m3) return res.sendStatus(404);
+      res.set("Content-Type", m3[1]);
+      res.set("Cache-Control", "private, max-age=31536000, immutable");
+      res.send(Buffer.from(m3[2], "base64"));
+    } catch {
+      res.sendStatus(500);
     }
   });
   function friendColor(id) {
@@ -261471,7 +261927,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     res.json({ ok: true });
   });
   const awardActivityBadges = (userId) => {
-    void checkAndAwardBadges(userId).catch((err) => console.warn("[activity] badge check failed:", err?.message ?? err));
+    void checkAndAwardBadges(userId).then((b2) => postBadges(userId, b2)).catch((err) => console.warn("[activity] badge check failed:", err?.message ?? err));
   };
   const distEntry = external_exports.object({
     meters: external_exports.number().positive().max(5e5),

@@ -24,6 +24,8 @@ import {
 } from "../shared/schema.js";
 import { archiveOps } from "./services/archive.js";
 import { challengeOps } from "./services/challenges.js";
+import { postOps, type AuthorRow } from "./services/posts.js";
+import type { PostAuthor } from "../shared/posts.js";
 import { weeklyStreak, weeklyTargetFromRoutine, type WeeklyStreak } from "../shared/streak.js";
 
 // For Supabase connections, parse the URL ourselves and pass explicit params to pg
@@ -144,6 +146,8 @@ const challenges = challengeOps(db);
 export const storage = {
   // ── Challenges (see server/services/challenges.ts) ──
   challenges,
+  // ── Feed posts (see server/services/posts.ts); routes supply how authors are shown ──
+  postsWith: (toAuthor: (u: AuthorRow) => PostAuthor) => postOps(db, toAuthor),
 
   // ── Users ──────────────────────────────────────────────────────────────────
   async createUser(data: InsertUser): Promise<User> {
