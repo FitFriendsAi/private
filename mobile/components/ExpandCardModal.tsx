@@ -335,7 +335,7 @@ export function ExpandCardModal({
                       {chartBars.map((b, i) => (
                         <View key={i} style={{ flex: 1, alignItems: "center" }}>
                           {b.showLabel && (
-                            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: period === 7 ? 9 : 8, color: b.isToday ? textMain : axisMuted } as any} numberOfLines={1}>
+                            <Text style={{ width: 32, marginHorizontal: -16, textAlign: "center", whiteSpace: "nowrap", fontFamily: "Sora-SemiBold", fontSize: period === 7 ? 9 : 8, color: b.isToday ? textMain : axisMuted } as any}>
                               {b.label}
                             </Text>
                           )}
