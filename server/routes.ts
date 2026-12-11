@@ -9,7 +9,7 @@ import { parseNutritionLabel, parseMealText, parseMealPhoto, type ParsedMealItem
 import { calculateMacroTargets, getAgeFromBirthDate, estimateAdaptiveTDEE, calculateBMR, calculateTDEE, type AdaptiveTDEEResult, type ActivityLevel, type Sex } from "./services/goal-engine.js";
 import { wilksScore, sessionBests, currentBests, avgProgressPct, avgProgressAbsKg, streakFromDates } from "./services/scoring.js";
 import { fetchExerciseGif } from "./services/exercise-gif.js";
-import { sendInviteEmail, sendInviteSms, sendPasswordResetEmail, emailConfigured } from "./services/notifications.js";
+import { sendInviteEmail, sendInviteSms, sendPasswordResetEmail, emailConfigured, sendModerationEmail } from "./services/notifications.js";
 import { rollForward, completeCurrentDay, buildDaysFromSchedule, type ActiveRoutineState } from "./services/active-routine.js";
 import { ALL_EQUIPMENT, EQUIPMENT_LABEL, FOCUS_MUSCLES, exerciseRange, WEEK_PATTERNS, WEEKDAYS } from "../shared/routine-options.js";
 import type { RoutineDay } from "../shared/schema.js";
@@ -30,7 +30,7 @@ import { runCheckIn, askCoach, clearConversation, resolveSuggestion, markUndone,
 import { clientToday, getUserBreak } from "./services/comeback.js";
 import { ChallengeError, type MemberRow } from "./services/challenges.js";
 import { PostError } from "./services/posts.js";
-import { isAudience } from "../shared/posts.js";
+import { isAudience, REPORT_REASONS, REPORT_HIDE_AT, reasonLabel } from "../shared/posts.js";
 import type { BadgeDef } from "../shared/badges.js";
 import { validateChallenge, summarize as summarizeChallenge, MAX_DAYS as MAX_CHALLENGE_DAYS, shiftYmd, challengeStatus, daysBetween, standings as challengeStandings, metricLabel, fmtValue as fmtChallengeValue, metricUnit as challengeMetricUnit, type ChallengeDetail, type ChallengeMember } from "../shared/challenges.js";
 import { z } from "zod";
@@ -128,10 +128,14 @@ function coverUrl(u: { id: number; coverUpdatedAt?: Date | null }): string | nul
   return u.coverUpdatedAt ? `/api/users/${u.id}/cover?v=${new Date(u.coverUpdatedAt).getTime().toString(36)}` : null;
 }
 
+/** People who review reports: ADMIN_EMAILS, comma-separated, set on the server. */
+const adminEmails = () => (process.env.ADMIN_EMAILS ?? "").split(",").map(e => e.trim().toLowerCase()).filter(Boolean);
+const isAdmin = (u: { email?: string | null } | null | undefined) => !!u?.email && adminEmails().includes(u.email.toLowerCase());
+
 function publicMe(u: { id: number; email: string; name: string; bio?: string | null; username?: string | null; website?: string | null; avatarUpdatedAt?: Date | null; coverUpdatedAt?: Date | null }) {
   return {
     id: u.id, email: u.email, name: u.name, username: u.username ?? null, bio: u.bio ?? null, website: u.website ?? null,
-    avatarUrl: avatarUrl(u), coverUrl: coverUrl(u),
+    avatarUrl: avatarUrl(u), coverUrl: coverUrl(u), isAdmin: isAdmin(u),
   };
 }
 
@@ -3213,6 +3217,67 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     } catch (err) { postFail(res, err, "Couldn't load the post."); }
   });
 
+  // ── Reports and blocks ──────────────────────────────────────────────────────
+  /** POST /api/reports { postId, commentId?, reason, details? } */
+  app.post("/api/reports", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const reasons = REPORT_REASONS.map(r => r.key) as [string, ...string[]];
+    const body = z.object({
+      postId: z.number().int().positive(), commentId: z.number().int().positive().nullish(),
+      reason: z.enum(reasons), details: z.string().max(500).nullish(),
+    }).safeParse(req.body);
+    if (!body.success) return res.status(400).json({ message: "Choose a reason." });
+    const me = req.user as any;
+    try {
+      const { postId, commentId, reason, details } = body.data;
+      const r = await posts.report(me.id, { postId, commentId }, reason as any, details ?? null);
+      if (r.first || r.hidden) {
+        const what = commentId ? `comment ${commentId} on post ${postId}` : `post ${postId}`;
+        sendModerationEmail(adminEmails(), {
+          subject: r.hidden ? `Balunce: ${what} hidden after ${REPORT_HIDE_AT} reports` : `Balunce: new report on ${what}`,
+          lines: [`Reason: ${reasonLabel(reason)}`, ...(details ? [`Note: ${details}`] : []),
+            r.hidden ? `It's now hidden from everyone but its author until you review it.` : `It's hidden from the person who reported it.`],
+        }).catch(err => console.warn("[reports] email failed:", err?.message ?? err));
+      }
+      res.json({ ok: true });
+    } catch (err) { postFail(res, err, "Couldn't send the report."); }
+  });
+
+  app.get("/api/blocks", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try { res.json(await posts.blocked((req.user as any).id)); }
+    catch (err) { postFail(res, err, "Couldn't load blocked accounts."); }
+  });
+  app.post("/api/blocks/:userId", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const target = postIdOf(req.params.userId);
+    if (!target || !(await storage.getUserById(target))) return res.status(404).json({ message: "User not found" });
+    try { await posts.block((req.user as any).id, target); res.json({ ok: true }); }
+    catch (err) { postFail(res, err, "Couldn't block them."); }
+  });
+  app.delete("/api/blocks/:userId", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const target = postIdOf(req.params.userId);
+    if (!target) return res.status(400).json({ message: "Invalid user" });
+    try { await posts.unblock((req.user as any).id, target); res.json({ ok: true }); }
+    catch (err) { postFail(res, err, "Couldn't unblock them."); }
+  });
+
+  app.get("/api/admin/reports", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    if (!isAdmin(req.user as any)) return res.sendStatus(403);
+    try { res.json(await posts.openReports((req.user as any).id)); }
+    catch (err) { postFail(res, err, "Couldn't load reports."); }
+  });
+  app.post("/api/admin/reports/resolve", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    if (!isAdmin(req.user as any)) return res.sendStatus(403);
+    const body = z.object({ postId: z.number().int().positive(), commentId: z.number().int().positive().nullish(), action: z.enum(["remove", "keep"]) }).safeParse(req.body);
+    if (!body.success) return res.status(400).json({ message: "Invalid request" });
+    try { await posts.resolveReport(body.data, body.data.action); res.json({ ok: true }); }
+    catch (err) { postFail(res, err, "Couldn't update the report."); }
+  });
+
   /** PATCH /api/posts/:id { audience } — the author changes who can see it */
   app.patch("/api/posts/:id", async (req, res) => {
     if (!requireAuth(req, res)) return;
@@ -3376,7 +3441,8 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     if (!requireAuth(req, res)) return;
     const userId = (req.user as any).id;
     const q = String(req.query.q ?? "").trim();
-    const results = await storage.searchUsers(userId, q);
+    const [found, blocked] = await Promise.all([storage.searchUsers(userId, q), posts.blockedEither(userId)]);
+    const results = found.filter(u => !blocked.has(u.id));
     res.json(results.map(u => ({
       id:               u.id,
       name:             u.name,
@@ -3397,6 +3463,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const userId = (req.user as any).id;
     const { targetId } = z.object({ targetId: z.number().int().positive() }).parse(req.body);
     if (targetId === userId) return res.status(400).json({ message: "You can't follow yourself" });
+    if (await posts.isBlocked(userId, targetId)) return res.status(403).json({ message: "You can't follow this person." });
     const existing = await storage.getFriendship(userId, targetId);
     if (existing) return res.status(409).json({ message: existing.status === "accepted" ? "You already follow them" : "Follow request already sent" });
     const target = await storage.getUserById(targetId);
@@ -3941,6 +4008,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const target = await storage.getUserByEmail(email);
     if (!target) return res.status(404).json({ message: "No user with that email" });
     if (target.id === userId) return res.status(400).json({ message: "You can't follow yourself" });
+    if (await posts.isBlocked(userId, target.id)) return res.status(403).json({ message: "You can't follow this person." });
     const existing = await storage.getFriendship(userId, target.id);
     if (existing) return res.status(409).json({ message: existing.status === "accepted" ? "You already follow them" : "Follow request already sent" });
     const f = await storage.sendFriendRequest(userId, target.id);
@@ -4125,6 +4193,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const targetId = Number(req.params.userId);
     if (!Number.isInteger(targetId) || targetId === userId) return res.status(400).json({ message: "You can't follow yourself" });
     if (!(await storage.getUserById(targetId))) return res.status(404).json({ message: "User not found" });
+    if (await posts.isBlocked(userId, targetId)) return res.status(403).json({ message: "You can't follow this person." });
     const existing = await storage.getFriendship(userId, targetId);
     res.status(existing ? 200 : 201).json(existing ?? await storage.sendFriendRequest(userId, targetId));
   });
@@ -4148,10 +4217,11 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
   app.get("/api/messages", async (req, res) => {
     if (!requireAuth(req, res)) return;
     const userId = (req.user as any).id;
-    const recent = await storage.getRecentMessages(userId);
+    const [recent, blocked] = await Promise.all([storage.getRecentMessages(userId), posts.blockedEither(userId)]);
     const byPerson = new Map<number, { last: typeof recent[number]; unread: number }>();
     for (const m of recent) {
       const other = m.senderId === userId ? m.recipientId : m.senderId;
+      if (blocked.has(other)) continue;
       const entry = byPerson.get(other) ?? { last: m, unread: 0 };
       if (m.recipientId === userId && !m.readAt) entry.unread++;
       byPerson.set(other, entry);
@@ -4173,7 +4243,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const userId = (req.user as any).id;
     const otherId = Number(req.params.userId);
     const other = await storage.getUserById(otherId);
-    if (!other) return res.sendStatus(404);
+    if (!other || (await posts.isBlocked(userId, otherId))) return res.sendStatus(404);
     const [thread, canMessage] = await Promise.all([storage.getThread(userId, otherId), storage.canInteract(userId, otherId)]);
     // Only reveal a stranger's details if there is already a conversation
     if (!canMessage && thread.length === 0) return res.status(403).json({ message: "You can message people you follow or who follow you" });
@@ -4191,7 +4261,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const otherId = Number(req.params.userId);
     const parsed = z.object({ body: z.string().trim().min(1).max(2000) }).safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: "Messages need 1–2000 characters" });
-    if (otherId === userId || !(await storage.canInteract(userId, otherId))) {
+    if (otherId === userId || !(await storage.canInteract(userId, otherId)) || (await posts.isBlocked(userId, otherId))) {
       return res.status(403).json({ message: "You can message people you follow or who follow you" });
     }
     const m = await storage.sendMessage(userId, otherId, parsed.data.body);

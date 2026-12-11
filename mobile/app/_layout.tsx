@@ -73,6 +73,8 @@ export default function RootLayout() {
               name="friend/compare/[userId]"
               options={{ headerShown: false, animation: "slide_from_right" }}
             />
+            <Stack.Screen name="blocked" options={{ headerShown: false }} />
+            <Stack.Screen name="moderation" options={{ headerShown: false }} />
             <Stack.Screen name="post/new" options={{ headerShown: false, animation: "slide_from_bottom" }} />
             <Stack.Screen name="post/[id]" options={{ headerShown: false, animation: "fade" }} />
             <Stack.Screen name="challenge/intro" options={{ headerShown: false, animation: "slide_from_bottom" }} />

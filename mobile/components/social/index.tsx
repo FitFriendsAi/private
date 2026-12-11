@@ -33,6 +33,8 @@ export interface Me {
   website: string | null;
   avatarUrl: string | null;
   coverUrl: string | null;
+  /** Can review reports */
+  isAdmin?: boolean;
 }
 
 export const photoUri = (url?: string | null) => (url ? `${API_BASE}${url}` : null);

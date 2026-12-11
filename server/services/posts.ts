@@ -10,7 +10,8 @@ import { sql, type SQL } from "drizzle-orm";
 import { randomBytes } from "crypto";
 import {
   DEFAULT_AUTO_POST, MAX_BODY, MAX_COMMENT, MAX_PHOTOS,
-  type Audience, type AutoPostPrefs, type FeedPost, type FeedScope, type PostAuthor, type PostComment, type PostData, type PostKind, type WorkoutPostData,
+  REPORT_HIDE_AT, REPORT_REASONS,
+  type Audience, type AutoPostPrefs, type FeedPost, type FeedScope, type ReportItem, type ReportReason, type PostAuthor, type PostComment, type PostData, type PostKind, type WorkoutPostData,
 } from "../../shared/posts.js";
 
 const rowsOf = (r: any): any[] => r?.rows ?? [];
@@ -70,6 +71,30 @@ export function postOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor) {
       await db.execute(sql`ALTER TABLE "posts" ADD COLUMN IF NOT EXISTS "audience" text NOT NULL DEFAULT 'followers'`);
       await db.execute(sql`CREATE INDEX IF NOT EXISTS "posts_public_idx" ON "posts" ("id") WHERE "audience" = 'everyone'`);
       await db.execute(sql`ALTER TABLE "post_prefs" ADD COLUMN IF NOT EXISTS "audience" text NOT NULL DEFAULT 'followers'`);
+      // Moderation: hidden after enough reports (or by an admin), blocks, reports
+      await db.execute(sql`ALTER TABLE "posts" ADD COLUMN IF NOT EXISTS "hidden_at" timestamp`);
+      await db.execute(sql`ALTER TABLE "post_comments" ADD COLUMN IF NOT EXISTS "hidden_at" timestamp`);
+      await db.execute(sql`CREATE TABLE IF NOT EXISTS "user_blocks" (
+        "blocker_id" integer NOT NULL REFERENCES "users"("id"),
+        "blocked_id" integer NOT NULL REFERENCES "users"("id"),
+        "created_at" timestamp DEFAULT now() NOT NULL,
+        PRIMARY KEY ("blocker_id", "blocked_id")
+      )`);
+      await db.execute(sql`CREATE INDEX IF NOT EXISTS "user_blocks_blocked_idx" ON "user_blocks" ("blocked_id")`);
+      await db.execute(sql`CREATE TABLE IF NOT EXISTS "content_reports" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "reporter_id" integer NOT NULL REFERENCES "users"("id"),
+        "post_id" integer NOT NULL REFERENCES "posts"("id") ON DELETE CASCADE,
+        "comment_id" integer REFERENCES "post_comments"("id") ON DELETE CASCADE,
+        "reason" text NOT NULL,
+        "details" text,
+        "created_at" timestamp DEFAULT now() NOT NULL,
+        "resolved_at" timestamp,
+        "resolution" text
+      )`);
+      await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "content_reports_post_idx" ON "content_reports" ("reporter_id", "post_id") WHERE "comment_id" IS NULL`);
+      await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "content_reports_comment_idx" ON "content_reports" ("reporter_id", "comment_id") WHERE "comment_id" IS NOT NULL`);
+      await db.execute(sql`CREATE INDEX IF NOT EXISTS "content_reports_open_idx" ON "content_reports" ("created_at") WHERE "resolved_at" IS NULL`);
     })().catch((err) => { ready = null; throw err; });
     return ready;
   };
@@ -77,8 +102,15 @@ export function postOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor) {
 
   /** The viewer and everyone they follow. */
   const visibleAuthors = (viewerId: number) => sql`(SELECT ${viewerId}::int UNION SELECT "friend_id" FROM "friendships" WHERE "user_id" = ${viewerId} AND "status" = 'accepted')`;
-  /** Post `p` is the viewer's own, public, or by someone they follow. */
-  const canView = (viewerId: number) => sql`(p."audience" = 'everyone' OR p."user_id" IN ${visibleAuthors(viewerId)})`;
+  /** Either person has blocked the other. `col` is the other person's id column. */
+  const blockedWith = (viewerId: number, col: SQL) => sql`EXISTS (SELECT 1 FROM "user_blocks" b
+    WHERE (b."blocker_id" = ${viewerId} AND b."blocked_id" = ${col}) OR (b."blocker_id" = ${col} AND b."blocked_id" = ${viewerId}))`;
+  /** Post `p` isn't hidden, blocked or reported by the viewer (their own posts always show). */
+  const safe = (viewerId: number) => sql`(p."user_id" = ${viewerId} OR (p."hidden_at" IS NULL
+    AND NOT ${blockedWith(viewerId, sql`p."user_id"`)}
+    AND NOT EXISTS (SELECT 1 FROM "content_reports" r WHERE r."post_id" = p."id" AND r."comment_id" IS NULL AND r."reporter_id" = ${viewerId})))`;
+  /** Post `p` is the viewer's own, public, or by someone they follow, and safe to show. */
+  const canView = (viewerId: number) => sql`((p."audience" = 'everyone' OR p."user_id" IN ${visibleAuthors(viewerId)}) AND ${safe(viewerId)})`;
 
   async function canSee(viewerId: number, postId: number): Promise<boolean> {
     await ensure();
@@ -92,7 +124,7 @@ export function postOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor) {
       db.execute(sql`SELECT "id", "post_id", "key" FROM "post_photos" WHERE "post_id" IN (${ids}) ORDER BY "post_id", "idx"`),
       db.execute(sql`SELECT "post_id", count(*)::int AS n FROM "post_likes" WHERE "post_id" IN (${ids}) GROUP BY 1`),
       db.execute(sql`SELECT "post_id" FROM "post_likes" WHERE "post_id" IN (${ids}) AND "user_id" = ${viewerId}`),
-      db.execute(sql`SELECT "post_id", count(*)::int AS n FROM "post_comments" WHERE "post_id" IN (${ids}) GROUP BY 1`),
+      db.execute(sql`SELECT "post_id", count(*)::int AS n FROM "post_comments" WHERE "post_id" IN (${ids}) AND "hidden_at" IS NULL GROUP BY 1`),
     ]);
     const photoMap = new Map<number, { url: string }[]>();
     for (const p of rowsOf(photos)) {
@@ -125,8 +157,8 @@ export function postOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor) {
     opts: { authorId?: number; scope?: FeedScope } = {}): Promise<FeedPost[]> {
     await ensure();
     const where = opts.authorId ? sql`p."user_id" = ${opts.authorId} AND ${canView(viewerId)}`
-      : opts.scope === "everyone" ? sql`p."audience" = 'everyone'`
-      : sql`p."user_id" IN ${visibleAuthors(viewerId)}`;
+      : opts.scope === "everyone" ? sql`p."audience" = 'everyone' AND ${safe(viewerId)}`
+      : sql`p."user_id" IN ${visibleAuthors(viewerId)} AND ${safe(viewerId)}`;
     const r = await db.execute(sql`SELECT ${POST_COLS} FROM "posts" p JOIN "users" u ON u."id" = p."user_id"
       WHERE ${where}
         ${before ? sql`AND p."id" < ${before}` : sql``}
@@ -251,7 +283,11 @@ export function postOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor) {
   async function comments(viewerId: number, postId: number): Promise<PostComment[] | null> {
     if (!(await canSee(viewerId, postId))) return null;
     const r = await db.execute(sql`SELECT c."id", c."body", c."created_at", c."user_id", u."name", u."username", u."avatar_updated_at"
-      FROM "post_comments" c JOIN "users" u ON u."id" = c."user_id" WHERE c."post_id" = ${postId} ORDER BY c."id" LIMIT 300`);
+      FROM "post_comments" c JOIN "users" u ON u."id" = c."user_id"
+      WHERE c."post_id" = ${postId} AND (c."user_id" = ${viewerId} OR (c."hidden_at" IS NULL
+        AND NOT ${blockedWith(viewerId, sql`c."user_id"`)}
+        AND NOT EXISTS (SELECT 1 FROM "content_reports" r WHERE r."comment_id" = c."id" AND r."reporter_id" = ${viewerId})))
+      ORDER BY c."id" LIMIT 300`);
     return rowsOf(r).map(c => ({
       id: Number(c.id), body: c.body, createdAt: new Date(c.created_at).toISOString(),
       author: toAuthor({ id: Number(c.user_id), name: c.name, username: c.username ?? null, avatarUpdatedAt: c.avatar_updated_at ? new Date(c.avatar_updated_at) : null }),
@@ -274,11 +310,136 @@ export function postOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor) {
     return rowsOf(r).length > 0;
   }
 
+  // ── Blocking ──────────────────────────────────────────────────────────────
+  /** Blocks someone and ends any follow (or request) between the two. */
+  async function block(blockerId: number, blockedId: number): Promise<void> {
+    await ensure();
+    if (blockerId === blockedId) throw new PostError("You can't block yourself.");
+    await db.transaction(async (tx: any) => {
+      await tx.execute(sql`INSERT INTO "user_blocks" ("blocker_id", "blocked_id") VALUES (${blockerId}, ${blockedId}) ON CONFLICT DO NOTHING`);
+      await tx.execute(sql`DELETE FROM "friendships" WHERE ("user_id" = ${blockerId} AND "friend_id" = ${blockedId}) OR ("user_id" = ${blockedId} AND "friend_id" = ${blockerId})`);
+    });
+  }
+  async function unblock(blockerId: number, blockedId: number): Promise<void> {
+    await ensure();
+    await db.execute(sql`DELETE FROM "user_blocks" WHERE "blocker_id" = ${blockerId} AND "blocked_id" = ${blockedId}`);
+  }
+  /** People this user has blocked. */
+  async function blocked(userId: number): Promise<PostAuthor[]> {
+    await ensure();
+    const r = await db.execute(sql`SELECT u."id", u."name", u."username", u."avatar_updated_at" FROM "user_blocks" b
+      JOIN "users" u ON u."id" = b."blocked_id" WHERE b."blocker_id" = ${userId} ORDER BY b."created_at" DESC`);
+    return rowsOf(r).map(u => toAuthor({ id: Number(u.id), name: u.name, username: u.username ?? null, avatarUpdatedAt: u.avatar_updated_at ? new Date(u.avatar_updated_at) : null }));
+  }
+  /** Everyone this user has blocked or been blocked by. */
+  async function blockedEither(userId: number): Promise<Set<number>> {
+    await ensure();
+    const r = await db.execute(sql`SELECT "blocked_id" AS id FROM "user_blocks" WHERE "blocker_id" = ${userId}
+      UNION SELECT "blocker_id" FROM "user_blocks" WHERE "blocked_id" = ${userId}`);
+    return new Set(rowsOf(r).map(x => Number(x.id)));
+  }
+  async function isBlocked(a: number, b: number): Promise<boolean> {
+    return (await blockedEither(a)).has(b);
+  }
+
+  // ── Reports ───────────────────────────────────────────────────────────────
+  /**
+   * Reports a post, or a comment on it. The reporter stops seeing it at once;
+   * after REPORT_HIDE_AT different people report it, it's hidden for everyone
+   * but its author until an admin looks. Returns whether this report is the
+   * first on the item, and whether it's now hidden.
+   */
+  async function report(reporterId: number, t: { postId: number; commentId?: number | null }, reason: ReportReason, details: string | null): Promise<{ first: boolean; hidden: boolean }> {
+    await ensure();
+    if (!REPORT_REASONS.some(x => x.key === reason)) throw new PostError("Choose a reason.");
+    const note = details?.trim().slice(0, 500) || null;
+    const commentId = t.commentId ?? null;
+    const target = commentId ? sql`"comment_id" = ${commentId}` : sql`"post_id" = ${t.postId} AND "comment_id" IS NULL`;
+    // Reporting again is a no-op (the reporter no longer sees it anyway)
+    if (await one(sql`SELECT 1 AS x FROM "content_reports" WHERE ${target} AND "reporter_id" = ${reporterId}`)) return { first: false, hidden: false };
+    let authorId: number;
+    if (commentId) {
+      const c = await one(sql`SELECT "user_id", "post_id" FROM "post_comments" WHERE "id" = ${commentId}`);
+      if (!c || Number(c.post_id) !== t.postId || !(await canSee(reporterId, t.postId))) throw new PostError("Comment not found", 404);
+      authorId = Number(c.user_id);
+    } else {
+      const p = await one(sql`SELECT "user_id" FROM "posts" WHERE "id" = ${t.postId}`);
+      if (!p || !(await canSee(reporterId, t.postId))) throw new PostError("Post not found", 404);
+      authorId = Number(p.user_id);
+    }
+    if (authorId === reporterId) throw new PostError("You can't report your own post.");
+    const inserted = rowsOf(await db.execute(sql`INSERT INTO "content_reports" ("reporter_id", "post_id", "comment_id", "reason", "details")
+      VALUES (${reporterId}, ${t.postId}, ${commentId}, ${reason}, ${note}) ON CONFLICT DO NOTHING RETURNING "id"`)).length > 0;
+    const n = Number((await one(sql`SELECT count(DISTINCT "reporter_id")::int AS n FROM "content_reports" WHERE ${target} AND "resolved_at" IS NULL`))?.n ?? 0);
+    let hidden = false;
+    if (n >= REPORT_HIDE_AT) {
+      const table = commentId ? sql`"post_comments"` : sql`"posts"`;
+      const r = await db.execute(sql`UPDATE ${table} SET "hidden_at" = now() WHERE "id" = ${commentId ?? t.postId} AND "hidden_at" IS NULL RETURNING "id"`);
+      hidden = rowsOf(r).length > 0;
+    }
+    return { first: inserted && n === 1, hidden };
+  }
+
+  /** Open reports for admins, newest first, one entry per post or comment. */
+  async function openReports(adminId: number): Promise<ReportItem[]> {
+    await ensure();
+    const groups = rowsOf(await db.execute(sql`SELECT r."post_id", r."comment_id", count(*)::int AS n,
+        array_agg(r."reason") AS reasons, array_agg(r."details") AS details, max(r."created_at") AS last
+      FROM "content_reports" r WHERE r."resolved_at" IS NULL
+      GROUP BY r."post_id", r."comment_id" ORDER BY max(r."created_at") DESC LIMIT 100`));
+    if (!groups.length) return [];
+    const postIds = [...new Set(groups.map(g => Number(g.post_id)))];
+    const postRows = rowsOf(await db.execute(sql`SELECT ${POST_COLS}, p."hidden_at" FROM "posts" p JOIN "users" u ON u."id" = p."user_id"
+      WHERE p."id" IN (${sql.join(postIds.map(id => sql`${id}`), sql`, `)})`));
+    const postsById = new Map((await hydrate(adminId, postRows)).map(p => [p.id, p]));
+    const hiddenPost = new Set(postRows.filter(r => r.hidden_at).map(r => Number(r.id)));
+    const commentIds = groups.filter(g => g.comment_id).map(g => Number(g.comment_id));
+    const commentRows = commentIds.length ? rowsOf(await db.execute(sql`SELECT c."id", c."body", c."created_at", c."hidden_at", c."user_id", u."name", u."username", u."avatar_updated_at"
+      FROM "post_comments" c JOIN "users" u ON u."id" = c."user_id" WHERE c."id" IN (${sql.join(commentIds.map(id => sql`${id}`), sql`, `)})`)) : [];
+    const commentsById = new Map(commentRows.map(c => [Number(c.id), c]));
+    return groups.flatMap(g => {
+      const post = postsById.get(Number(g.post_id));
+      if (!post) return [];
+      const c = g.comment_id ? commentsById.get(Number(g.comment_id)) : null;
+      if (g.comment_id && !c) return [];
+      const counts = new Map<string, number>();
+      for (const r of g.reasons as string[]) counts.set(r, (counts.get(r) ?? 0) + 1);
+      return [{
+        postId: post.id, commentId: c ? Number(c.id) : null, reports: Number(g.n),
+        reasons: [...counts.entries()].map(([reason, n]) => ({ reason: reason as ReportReason, n })).sort((a, b) => b.n - a.n),
+        details: (g.details as (string | null)[]).filter((d): d is string => !!d),
+        lastAt: new Date(g.last).toISOString(),
+        hidden: c ? !!c.hidden_at : hiddenPost.has(post.id),
+        post,
+        comment: c ? { id: Number(c.id), body: c.body, author: toAuthor({ id: Number(c.user_id), name: c.name, username: c.username ?? null, avatarUpdatedAt: c.avatar_updated_at ? new Date(c.avatar_updated_at) : null }) } : null,
+      }];
+    });
+  }
+
+  /** An admin removes the reported post/comment, or keeps it (un-hiding it). */
+  async function resolveReport(t: { postId: number; commentId?: number | null }, action: "remove" | "keep"): Promise<void> {
+    await ensure();
+    const commentId = t.commentId ?? null;
+    if (action === "remove") {
+      // Reports go with it (ON DELETE CASCADE)
+      if (commentId) await db.execute(sql`DELETE FROM "post_comments" WHERE "id" = ${commentId}`);
+      else await db.execute(sql`DELETE FROM "posts" WHERE "id" = ${t.postId}`);
+      return;
+    }
+    await db.transaction(async (tx: any) => {
+      if (commentId) await tx.execute(sql`UPDATE "post_comments" SET "hidden_at" = NULL WHERE "id" = ${commentId}`);
+      else await tx.execute(sql`UPDATE "posts" SET "hidden_at" = NULL WHERE "id" = ${t.postId}`);
+      const target = commentId ? sql`"comment_id" = ${commentId}` : sql`"post_id" = ${t.postId} AND "comment_id" IS NULL`;
+      await tx.execute(sql`UPDATE "content_reports" SET "resolved_at" = now(), "resolution" = 'kept' WHERE ${target} AND "resolved_at" IS NULL`);
+    });
+  }
+
   async function photo(photoId: number, key: string): Promise<string | null> {
     await ensure();
     const r = await one(sql`SELECT "data" FROM "post_photos" WHERE "id" = ${photoId} AND "key" = ${key}`);
     return r?.data ?? null;
   }
 
-  return { ensure, feed, get, create, prefs, setPrefs, autoPost, postWorkout, workoutSummary, remove, setAudience, setLike, comments, addComment, deleteComment, photo };
+  return { ensure, feed, get, create, prefs, setPrefs, autoPost, postWorkout, workoutSummary, remove, setAudience, setLike, comments, addComment, deleteComment, photo,
+    block, unblock, blocked, blockedEither, isBlocked, report, openReports, resolveReport };
 }

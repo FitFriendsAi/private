@@ -3,7 +3,7 @@ import { ScrollView, View, Text, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { Settings, Sparkles, ChevronRight, Pencil } from "lucide-react-native";
+import { Settings, Sparkles, ChevronRight, Pencil, Ban, Flag } from "lucide-react-native";
 import { apiRequest } from "@/lib/api";
 import { WebsiteLink, useMe, useFollows } from "@/components/social";
 import { ProfileHeader, FeedRow, DateSquare, ago } from "@/components/profile/ProfileHeader";
@@ -135,6 +135,8 @@ function AboutTab({ me }: { me: any }) {
       {[
         { title: "AI Coach", sub: "Your plan, weekly check-ins and goals", Icon: Sparkles, go: () => router.navigate("/(tabs)/goals") },
         { title: "Settings", sub: "Body profile, weigh-ins, sign out", Icon: Settings, go: () => router.navigate("/(tabs)/settings") },
+        { title: "Blocked accounts", sub: "People you've blocked", Icon: Ban, go: () => router.push("/blocked" as any) },
+        ...(me?.isAdmin ? [{ title: "Reports", sub: "Review reported posts and comments", Icon: Flag, go: () => router.push("/moderation" as any) }] : []),
       ].map(({ title, sub, Icon, go }) => (
         <Pressable key={title} onPress={go}
           style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 16, borderTopWidth: 1, borderTopColor: C.line, marginTop: title === "AI Coach" ? 18 : 0, opacity: pressed ? 0.6 : 1 })}>

@@ -56,6 +56,34 @@ export interface AutoPostPrefs { workouts: boolean; badges: boolean; challenges:
 export const DEFAULT_AUTO_POST: AutoPostPrefs = { workouts: true, badges: true, challenges: true, audience: "followers" };
 export const isAudience = (v: unknown): v is Audience => v === "everyone" || v === "followers";
 
+// ── Moderation ──────────────────────────────────────────────────────────────
+export const REPORT_REASONS = [
+  { key: "spam", label: "Spam or scam" },
+  { key: "nudity", label: "Nudity or sexual content" },
+  { key: "harassment", label: "Harassment or bullying" },
+  { key: "hate", label: "Hate speech or symbols" },
+  { key: "violence", label: "Violence or threats" },
+  { key: "self_harm", label: "Self-harm or eating disorder" },
+  { key: "other", label: "Something else" },
+] as const;
+export type ReportReason = typeof REPORT_REASONS[number]["key"];
+export const reasonLabel = (k: string) => REPORT_REASONS.find(r => r.key === k)?.label ?? k;
+/** Hidden for everyone but its author once this many different people report it */
+export const REPORT_HIDE_AT = 3;
+
+/** One reported post or comment, for the admin review screen */
+export interface ReportItem {
+  postId: number;
+  commentId: number | null;
+  reports: number;
+  reasons: { reason: ReportReason; n: number }[];
+  details: string[];
+  lastAt: string;
+  hidden: boolean;
+  post: FeedPost;
+  comment: { id: number; body: string; author: PostAuthor } | null;
+}
+
 export const MAX_PHOTOS = 4;
 export const MAX_BODY = 1000;
 export const MAX_COMMENT = 500;

@@ -246546,6 +246546,17 @@ import { randomBytes } from "crypto";
 // shared/posts.ts
 var DEFAULT_AUTO_POST = { workouts: true, badges: true, challenges: true, audience: "followers" };
 var isAudience = (v2) => v2 === "everyone" || v2 === "followers";
+var REPORT_REASONS = [
+  { key: "spam", label: "Spam or scam" },
+  { key: "nudity", label: "Nudity or sexual content" },
+  { key: "harassment", label: "Harassment or bullying" },
+  { key: "hate", label: "Hate speech or symbols" },
+  { key: "violence", label: "Violence or threats" },
+  { key: "self_harm", label: "Self-harm or eating disorder" },
+  { key: "other", label: "Something else" }
+];
+var reasonLabel = (k2) => REPORT_REASONS.find((r2) => r2.key === k2)?.label ?? k2;
+var REPORT_HIDE_AT = 3;
 var MAX_PHOTOS = 4;
 var MAX_BODY = 1e3;
 var MAX_COMMENT = 500;
@@ -246607,6 +246618,29 @@ function postOps(db2, toAuthor) {
       await db2.execute(sql`ALTER TABLE "posts" ADD COLUMN IF NOT EXISTS "audience" text NOT NULL DEFAULT 'followers'`);
       await db2.execute(sql`CREATE INDEX IF NOT EXISTS "posts_public_idx" ON "posts" ("id") WHERE "audience" = 'everyone'`);
       await db2.execute(sql`ALTER TABLE "post_prefs" ADD COLUMN IF NOT EXISTS "audience" text NOT NULL DEFAULT 'followers'`);
+      await db2.execute(sql`ALTER TABLE "posts" ADD COLUMN IF NOT EXISTS "hidden_at" timestamp`);
+      await db2.execute(sql`ALTER TABLE "post_comments" ADD COLUMN IF NOT EXISTS "hidden_at" timestamp`);
+      await db2.execute(sql`CREATE TABLE IF NOT EXISTS "user_blocks" (
+        "blocker_id" integer NOT NULL REFERENCES "users"("id"),
+        "blocked_id" integer NOT NULL REFERENCES "users"("id"),
+        "created_at" timestamp DEFAULT now() NOT NULL,
+        PRIMARY KEY ("blocker_id", "blocked_id")
+      )`);
+      await db2.execute(sql`CREATE INDEX IF NOT EXISTS "user_blocks_blocked_idx" ON "user_blocks" ("blocked_id")`);
+      await db2.execute(sql`CREATE TABLE IF NOT EXISTS "content_reports" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "reporter_id" integer NOT NULL REFERENCES "users"("id"),
+        "post_id" integer NOT NULL REFERENCES "posts"("id") ON DELETE CASCADE,
+        "comment_id" integer REFERENCES "post_comments"("id") ON DELETE CASCADE,
+        "reason" text NOT NULL,
+        "details" text,
+        "created_at" timestamp DEFAULT now() NOT NULL,
+        "resolved_at" timestamp,
+        "resolution" text
+      )`);
+      await db2.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "content_reports_post_idx" ON "content_reports" ("reporter_id", "post_id") WHERE "comment_id" IS NULL`);
+      await db2.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "content_reports_comment_idx" ON "content_reports" ("reporter_id", "comment_id") WHERE "comment_id" IS NOT NULL`);
+      await db2.execute(sql`CREATE INDEX IF NOT EXISTS "content_reports_open_idx" ON "content_reports" ("created_at") WHERE "resolved_at" IS NULL`);
     })().catch((err) => {
       ready = null;
       throw err;
@@ -246615,7 +246649,12 @@ function postOps(db2, toAuthor) {
   };
   const one = async (q2, tx = db2) => rowsOf3(await tx.execute(q2))[0];
   const visibleAuthors = (viewerId) => sql`(SELECT ${viewerId}::int UNION SELECT "friend_id" FROM "friendships" WHERE "user_id" = ${viewerId} AND "status" = 'accepted')`;
-  const canView = (viewerId) => sql`(p."audience" = 'everyone' OR p."user_id" IN ${visibleAuthors(viewerId)})`;
+  const blockedWith = (viewerId, col) => sql`EXISTS (SELECT 1 FROM "user_blocks" b
+    WHERE (b."blocker_id" = ${viewerId} AND b."blocked_id" = ${col}) OR (b."blocker_id" = ${col} AND b."blocked_id" = ${viewerId}))`;
+  const safe = (viewerId) => sql`(p."user_id" = ${viewerId} OR (p."hidden_at" IS NULL
+    AND NOT ${blockedWith(viewerId, sql`p."user_id"`)}
+    AND NOT EXISTS (SELECT 1 FROM "content_reports" r WHERE r."post_id" = p."id" AND r."comment_id" IS NULL AND r."reporter_id" = ${viewerId})))`;
+  const canView = (viewerId) => sql`((p."audience" = 'everyone' OR p."user_id" IN ${visibleAuthors(viewerId)}) AND ${safe(viewerId)})`;
   async function canSee(viewerId, postId) {
     await ensure();
     return !!await one(sql`SELECT 1 AS x FROM "posts" p WHERE p."id" = ${postId} AND ${canView(viewerId)}`);
@@ -246627,7 +246666,7 @@ function postOps(db2, toAuthor) {
       db2.execute(sql`SELECT "id", "post_id", "key" FROM "post_photos" WHERE "post_id" IN (${ids}) ORDER BY "post_id", "idx"`),
       db2.execute(sql`SELECT "post_id", count(*)::int AS n FROM "post_likes" WHERE "post_id" IN (${ids}) GROUP BY 1`),
       db2.execute(sql`SELECT "post_id" FROM "post_likes" WHERE "post_id" IN (${ids}) AND "user_id" = ${viewerId}`),
-      db2.execute(sql`SELECT "post_id", count(*)::int AS n FROM "post_comments" WHERE "post_id" IN (${ids}) GROUP BY 1`)
+      db2.execute(sql`SELECT "post_id", count(*)::int AS n FROM "post_comments" WHERE "post_id" IN (${ids}) AND "hidden_at" IS NULL GROUP BY 1`)
     ]);
     const photoMap = /* @__PURE__ */ new Map();
     for (const p3 of rowsOf3(photos)) {
@@ -246656,7 +246695,7 @@ function postOps(db2, toAuthor) {
   const POST_COLS = sql`p."id", p."user_id", p."kind", p."body", p."data", p."audience", p."created_at", u."name", u."username", u."avatar_updated_at"`;
   async function feed(viewerId, before, limit, opts = {}) {
     await ensure();
-    const where = opts.authorId ? sql`p."user_id" = ${opts.authorId} AND ${canView(viewerId)}` : opts.scope === "everyone" ? sql`p."audience" = 'everyone'` : sql`p."user_id" IN ${visibleAuthors(viewerId)}`;
+    const where = opts.authorId ? sql`p."user_id" = ${opts.authorId} AND ${canView(viewerId)}` : opts.scope === "everyone" ? sql`p."audience" = 'everyone' AND ${safe(viewerId)}` : sql`p."user_id" IN ${visibleAuthors(viewerId)} AND ${safe(viewerId)}`;
     const r2 = await db2.execute(sql`SELECT ${POST_COLS} FROM "posts" p JOIN "users" u ON u."id" = p."user_id"
       WHERE ${where}
         ${before ? sql`AND p."id" < ${before}` : sql``}
@@ -246770,7 +246809,11 @@ function postOps(db2, toAuthor) {
   async function comments(viewerId, postId) {
     if (!await canSee(viewerId, postId)) return null;
     const r2 = await db2.execute(sql`SELECT c."id", c."body", c."created_at", c."user_id", u."name", u."username", u."avatar_updated_at"
-      FROM "post_comments" c JOIN "users" u ON u."id" = c."user_id" WHERE c."post_id" = ${postId} ORDER BY c."id" LIMIT 300`);
+      FROM "post_comments" c JOIN "users" u ON u."id" = c."user_id"
+      WHERE c."post_id" = ${postId} AND (c."user_id" = ${viewerId} OR (c."hidden_at" IS NULL
+        AND NOT ${blockedWith(viewerId, sql`c."user_id"`)}
+        AND NOT EXISTS (SELECT 1 FROM "content_reports" r WHERE r."comment_id" = c."id" AND r."reporter_id" = ${viewerId})))
+      ORDER BY c."id" LIMIT 300`);
     return rowsOf3(r2).map((c3) => ({
       id: Number(c3.id),
       body: c3.body,
@@ -246791,12 +246834,144 @@ function postOps(db2, toAuthor) {
       WHERE c."id" = ${commentId} AND p."id" = c."post_id" AND (c."user_id" = ${userId} OR p."user_id" = ${userId}) RETURNING c."id"`);
     return rowsOf3(r2).length > 0;
   }
+  async function block(blockerId, blockedId) {
+    await ensure();
+    if (blockerId === blockedId) throw new PostError("You can't block yourself.");
+    await db2.transaction(async (tx) => {
+      await tx.execute(sql`INSERT INTO "user_blocks" ("blocker_id", "blocked_id") VALUES (${blockerId}, ${blockedId}) ON CONFLICT DO NOTHING`);
+      await tx.execute(sql`DELETE FROM "friendships" WHERE ("user_id" = ${blockerId} AND "friend_id" = ${blockedId}) OR ("user_id" = ${blockedId} AND "friend_id" = ${blockerId})`);
+    });
+  }
+  async function unblock(blockerId, blockedId) {
+    await ensure();
+    await db2.execute(sql`DELETE FROM "user_blocks" WHERE "blocker_id" = ${blockerId} AND "blocked_id" = ${blockedId}`);
+  }
+  async function blocked(userId) {
+    await ensure();
+    const r2 = await db2.execute(sql`SELECT u."id", u."name", u."username", u."avatar_updated_at" FROM "user_blocks" b
+      JOIN "users" u ON u."id" = b."blocked_id" WHERE b."blocker_id" = ${userId} ORDER BY b."created_at" DESC`);
+    return rowsOf3(r2).map((u2) => toAuthor({ id: Number(u2.id), name: u2.name, username: u2.username ?? null, avatarUpdatedAt: u2.avatar_updated_at ? new Date(u2.avatar_updated_at) : null }));
+  }
+  async function blockedEither(userId) {
+    await ensure();
+    const r2 = await db2.execute(sql`SELECT "blocked_id" AS id FROM "user_blocks" WHERE "blocker_id" = ${userId}
+      UNION SELECT "blocker_id" FROM "user_blocks" WHERE "blocked_id" = ${userId}`);
+    return new Set(rowsOf3(r2).map((x2) => Number(x2.id)));
+  }
+  async function isBlocked(a2, b2) {
+    return (await blockedEither(a2)).has(b2);
+  }
+  async function report(reporterId, t2, reason, details) {
+    await ensure();
+    if (!REPORT_REASONS.some((x2) => x2.key === reason)) throw new PostError("Choose a reason.");
+    const note = details?.trim().slice(0, 500) || null;
+    const commentId = t2.commentId ?? null;
+    const target = commentId ? sql`"comment_id" = ${commentId}` : sql`"post_id" = ${t2.postId} AND "comment_id" IS NULL`;
+    if (await one(sql`SELECT 1 AS x FROM "content_reports" WHERE ${target} AND "reporter_id" = ${reporterId}`)) return { first: false, hidden: false };
+    let authorId;
+    if (commentId) {
+      const c3 = await one(sql`SELECT "user_id", "post_id" FROM "post_comments" WHERE "id" = ${commentId}`);
+      if (!c3 || Number(c3.post_id) !== t2.postId || !await canSee(reporterId, t2.postId)) throw new PostError("Comment not found", 404);
+      authorId = Number(c3.user_id);
+    } else {
+      const p3 = await one(sql`SELECT "user_id" FROM "posts" WHERE "id" = ${t2.postId}`);
+      if (!p3 || !await canSee(reporterId, t2.postId)) throw new PostError("Post not found", 404);
+      authorId = Number(p3.user_id);
+    }
+    if (authorId === reporterId) throw new PostError("You can't report your own post.");
+    const inserted = rowsOf3(await db2.execute(sql`INSERT INTO "content_reports" ("reporter_id", "post_id", "comment_id", "reason", "details")
+      VALUES (${reporterId}, ${t2.postId}, ${commentId}, ${reason}, ${note}) ON CONFLICT DO NOTHING RETURNING "id"`)).length > 0;
+    const n2 = Number((await one(sql`SELECT count(DISTINCT "reporter_id")::int AS n FROM "content_reports" WHERE ${target} AND "resolved_at" IS NULL`))?.n ?? 0);
+    let hidden = false;
+    if (n2 >= REPORT_HIDE_AT) {
+      const table = commentId ? sql`"post_comments"` : sql`"posts"`;
+      const r2 = await db2.execute(sql`UPDATE ${table} SET "hidden_at" = now() WHERE "id" = ${commentId ?? t2.postId} AND "hidden_at" IS NULL RETURNING "id"`);
+      hidden = rowsOf3(r2).length > 0;
+    }
+    return { first: inserted && n2 === 1, hidden };
+  }
+  async function openReports(adminId) {
+    await ensure();
+    const groups = rowsOf3(await db2.execute(sql`SELECT r."post_id", r."comment_id", count(*)::int AS n,
+        array_agg(r."reason") AS reasons, array_agg(r."details") AS details, max(r."created_at") AS last
+      FROM "content_reports" r WHERE r."resolved_at" IS NULL
+      GROUP BY r."post_id", r."comment_id" ORDER BY max(r."created_at") DESC LIMIT 100`));
+    if (!groups.length) return [];
+    const postIds = [...new Set(groups.map((g2) => Number(g2.post_id)))];
+    const postRows = rowsOf3(await db2.execute(sql`SELECT ${POST_COLS}, p."hidden_at" FROM "posts" p JOIN "users" u ON u."id" = p."user_id"
+      WHERE p."id" IN (${sql.join(postIds.map((id) => sql`${id}`), sql`, `)})`));
+    const postsById = new Map((await hydrate(adminId, postRows)).map((p3) => [p3.id, p3]));
+    const hiddenPost = new Set(postRows.filter((r2) => r2.hidden_at).map((r2) => Number(r2.id)));
+    const commentIds = groups.filter((g2) => g2.comment_id).map((g2) => Number(g2.comment_id));
+    const commentRows = commentIds.length ? rowsOf3(await db2.execute(sql`SELECT c."id", c."body", c."created_at", c."hidden_at", c."user_id", u."name", u."username", u."avatar_updated_at"
+      FROM "post_comments" c JOIN "users" u ON u."id" = c."user_id" WHERE c."id" IN (${sql.join(commentIds.map((id) => sql`${id}`), sql`, `)})`)) : [];
+    const commentsById = new Map(commentRows.map((c3) => [Number(c3.id), c3]));
+    return groups.flatMap((g2) => {
+      const post = postsById.get(Number(g2.post_id));
+      if (!post) return [];
+      const c3 = g2.comment_id ? commentsById.get(Number(g2.comment_id)) : null;
+      if (g2.comment_id && !c3) return [];
+      const counts = /* @__PURE__ */ new Map();
+      for (const r2 of g2.reasons) counts.set(r2, (counts.get(r2) ?? 0) + 1);
+      return [{
+        postId: post.id,
+        commentId: c3 ? Number(c3.id) : null,
+        reports: Number(g2.n),
+        reasons: [...counts.entries()].map(([reason, n2]) => ({ reason, n: n2 })).sort((a2, b2) => b2.n - a2.n),
+        details: g2.details.filter((d2) => !!d2),
+        lastAt: new Date(g2.last).toISOString(),
+        hidden: c3 ? !!c3.hidden_at : hiddenPost.has(post.id),
+        post,
+        comment: c3 ? { id: Number(c3.id), body: c3.body, author: toAuthor({ id: Number(c3.user_id), name: c3.name, username: c3.username ?? null, avatarUpdatedAt: c3.avatar_updated_at ? new Date(c3.avatar_updated_at) : null }) } : null
+      }];
+    });
+  }
+  async function resolveReport(t2, action) {
+    await ensure();
+    const commentId = t2.commentId ?? null;
+    if (action === "remove") {
+      if (commentId) await db2.execute(sql`DELETE FROM "post_comments" WHERE "id" = ${commentId}`);
+      else await db2.execute(sql`DELETE FROM "posts" WHERE "id" = ${t2.postId}`);
+      return;
+    }
+    await db2.transaction(async (tx) => {
+      if (commentId) await tx.execute(sql`UPDATE "post_comments" SET "hidden_at" = NULL WHERE "id" = ${commentId}`);
+      else await tx.execute(sql`UPDATE "posts" SET "hidden_at" = NULL WHERE "id" = ${t2.postId}`);
+      const target = commentId ? sql`"comment_id" = ${commentId}` : sql`"post_id" = ${t2.postId} AND "comment_id" IS NULL`;
+      await tx.execute(sql`UPDATE "content_reports" SET "resolved_at" = now(), "resolution" = 'kept' WHERE ${target} AND "resolved_at" IS NULL`);
+    });
+  }
   async function photo(photoId, key) {
     await ensure();
     const r2 = await one(sql`SELECT "data" FROM "post_photos" WHERE "id" = ${photoId} AND "key" = ${key}`);
     return r2?.data ?? null;
   }
-  return { ensure, feed, get, create, prefs, setPrefs, autoPost, postWorkout, workoutSummary, remove, setAudience, setLike, comments, addComment, deleteComment, photo };
+  return {
+    ensure,
+    feed,
+    get,
+    create,
+    prefs,
+    setPrefs,
+    autoPost,
+    postWorkout,
+    workoutSummary,
+    remove,
+    setAudience,
+    setLike,
+    comments,
+    addComment,
+    deleteComment,
+    photo,
+    block,
+    unblock,
+    blocked,
+    blockedEither,
+    isBlocked,
+    report,
+    openReports,
+    resolveReport
+  };
 }
 
 // shared/streak.ts
@@ -257724,6 +257899,16 @@ async function sendInviteSms(opts) {
   const client4 = (0, import_twilio.default)(sid, token);
   await client4.messages.create({ body, from, to: toPhone });
 }
+async function sendModerationEmail(to, opts) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey || !to.length) return;
+  const esc = (s2) => s2.replace(/[&<>"]/g, (c3) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c3]);
+  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">
+    ${opts.lines.map((l2) => `<p style="margin:0 0 10px">${esc(l2)}</p>`).join("")}
+    <p style="margin:18px 0 0"><a href="${APP_URL}/moderation" style="color:#111;font-weight:bold">Open Reports in ${APP_NAME}</a></p>
+  </div>`;
+  await new Resend(apiKey).emails.send({ from: FROM_EMAIL, to, subject: opts.subject, html });
+}
 
 // server/services/active-routine.ts
 var isRestDay = (d2) => d2.type === "rest" || d2.type === "active_recovery";
@@ -259083,6 +259268,8 @@ function avatarUrl(u2) {
 function coverUrl(u2) {
   return u2.coverUpdatedAt ? `/api/users/${u2.id}/cover?v=${new Date(u2.coverUpdatedAt).getTime().toString(36)}` : null;
 }
+var adminEmails = () => (process.env.ADMIN_EMAILS ?? "").split(",").map((e2) => e2.trim().toLowerCase()).filter(Boolean);
+var isAdmin = (u2) => !!u2?.email && adminEmails().includes(u2.email.toLowerCase());
 function publicMe(u2) {
   return {
     id: u2.id,
@@ -259092,7 +259279,8 @@ function publicMe(u2) {
     bio: u2.bio ?? null,
     website: u2.website ?? null,
     avatarUrl: avatarUrl(u2),
-    coverUrl: coverUrl(u2)
+    coverUrl: coverUrl(u2),
+    isAdmin: isAdmin(u2)
   };
 }
 var USERNAME_RE = /^[a-z0-9._]{3,20}$/;
@@ -261667,6 +261855,87 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       postFail(res, err, "Couldn't load the post.");
     }
   });
+  app2.post("/api/reports", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const reasons = REPORT_REASONS.map((r2) => r2.key);
+    const body = external_exports.object({
+      postId: external_exports.number().int().positive(),
+      commentId: external_exports.number().int().positive().nullish(),
+      reason: external_exports.enum(reasons),
+      details: external_exports.string().max(500).nullish()
+    }).safeParse(req.body);
+    if (!body.success) return res.status(400).json({ message: "Choose a reason." });
+    const me2 = req.user;
+    try {
+      const { postId, commentId, reason, details } = body.data;
+      const r2 = await posts.report(me2.id, { postId, commentId }, reason, details ?? null);
+      if (r2.first || r2.hidden) {
+        const what = commentId ? `comment ${commentId} on post ${postId}` : `post ${postId}`;
+        sendModerationEmail(adminEmails(), {
+          subject: r2.hidden ? `Balunce: ${what} hidden after ${REPORT_HIDE_AT} reports` : `Balunce: new report on ${what}`,
+          lines: [
+            `Reason: ${reasonLabel(reason)}`,
+            ...details ? [`Note: ${details}`] : [],
+            r2.hidden ? `It's now hidden from everyone but its author until you review it.` : `It's hidden from the person who reported it.`
+          ]
+        }).catch((err) => console.warn("[reports] email failed:", err?.message ?? err));
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      postFail(res, err, "Couldn't send the report.");
+    }
+  });
+  app2.get("/api/blocks", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try {
+      res.json(await posts.blocked(req.user.id));
+    } catch (err) {
+      postFail(res, err, "Couldn't load blocked accounts.");
+    }
+  });
+  app2.post("/api/blocks/:userId", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const target = postIdOf(req.params.userId);
+    if (!target || !await storage.getUserById(target)) return res.status(404).json({ message: "User not found" });
+    try {
+      await posts.block(req.user.id, target);
+      res.json({ ok: true });
+    } catch (err) {
+      postFail(res, err, "Couldn't block them.");
+    }
+  });
+  app2.delete("/api/blocks/:userId", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const target = postIdOf(req.params.userId);
+    if (!target) return res.status(400).json({ message: "Invalid user" });
+    try {
+      await posts.unblock(req.user.id, target);
+      res.json({ ok: true });
+    } catch (err) {
+      postFail(res, err, "Couldn't unblock them.");
+    }
+  });
+  app2.get("/api/admin/reports", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    if (!isAdmin(req.user)) return res.sendStatus(403);
+    try {
+      res.json(await posts.openReports(req.user.id));
+    } catch (err) {
+      postFail(res, err, "Couldn't load reports.");
+    }
+  });
+  app2.post("/api/admin/reports/resolve", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    if (!isAdmin(req.user)) return res.sendStatus(403);
+    const body = external_exports.object({ postId: external_exports.number().int().positive(), commentId: external_exports.number().int().positive().nullish(), action: external_exports.enum(["remove", "keep"]) }).safeParse(req.body);
+    if (!body.success) return res.status(400).json({ message: "Invalid request" });
+    try {
+      await posts.resolveReport(body.data, body.data.action);
+      res.json({ ok: true });
+    } catch (err) {
+      postFail(res, err, "Couldn't update the report.");
+    }
+  });
   app2.patch("/api/posts/:id", async (req, res) => {
     if (!requireAuth(req, res)) return;
     const id = postIdOf(req.params.id);
@@ -261829,7 +262098,8 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     if (!requireAuth(req, res)) return;
     const userId = req.user.id;
     const q2 = String(req.query.q ?? "").trim();
-    const results = await storage.searchUsers(userId, q2);
+    const [found, blocked] = await Promise.all([storage.searchUsers(userId, q2), posts.blockedEither(userId)]);
+    const results = found.filter((u2) => !blocked.has(u2.id));
     res.json(results.map((u2) => ({
       id: u2.id,
       name: u2.name,
@@ -261848,6 +262118,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const userId = req.user.id;
     const { targetId } = external_exports.object({ targetId: external_exports.number().int().positive() }).parse(req.body);
     if (targetId === userId) return res.status(400).json({ message: "You can't follow yourself" });
+    if (await posts.isBlocked(userId, targetId)) return res.status(403).json({ message: "You can't follow this person." });
     const existing = await storage.getFriendship(userId, targetId);
     if (existing) return res.status(409).json({ message: existing.status === "accepted" ? "You already follow them" : "Follow request already sent" });
     const target = await storage.getUserById(targetId);
@@ -262364,6 +262635,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const target = await storage.getUserByEmail(email);
     if (!target) return res.status(404).json({ message: "No user with that email" });
     if (target.id === userId) return res.status(400).json({ message: "You can't follow yourself" });
+    if (await posts.isBlocked(userId, target.id)) return res.status(403).json({ message: "You can't follow this person." });
     const existing = await storage.getFriendship(userId, target.id);
     if (existing) return res.status(409).json({ message: existing.status === "accepted" ? "You already follow them" : "Follow request already sent" });
     const f3 = await storage.sendFriendRequest(userId, target.id);
@@ -262525,6 +262797,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const targetId = Number(req.params.userId);
     if (!Number.isInteger(targetId) || targetId === userId) return res.status(400).json({ message: "You can't follow yourself" });
     if (!await storage.getUserById(targetId)) return res.status(404).json({ message: "User not found" });
+    if (await posts.isBlocked(userId, targetId)) return res.status(403).json({ message: "You can't follow this person." });
     const existing = await storage.getFriendship(userId, targetId);
     res.status(existing ? 200 : 201).json(existing ?? await storage.sendFriendRequest(userId, targetId));
   });
@@ -262541,10 +262814,11 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
   app2.get("/api/messages", async (req, res) => {
     if (!requireAuth(req, res)) return;
     const userId = req.user.id;
-    const recent = await storage.getRecentMessages(userId);
+    const [recent, blocked] = await Promise.all([storage.getRecentMessages(userId), posts.blockedEither(userId)]);
     const byPerson = /* @__PURE__ */ new Map();
     for (const m3 of recent) {
       const other = m3.senderId === userId ? m3.recipientId : m3.senderId;
+      if (blocked.has(other)) continue;
       const entry = byPerson.get(other) ?? { last: m3, unread: 0 };
       if (m3.recipientId === userId && !m3.readAt) entry.unread++;
       byPerson.set(other, entry);
@@ -262565,7 +262839,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const userId = req.user.id;
     const otherId = Number(req.params.userId);
     const other = await storage.getUserById(otherId);
-    if (!other) return res.sendStatus(404);
+    if (!other || await posts.isBlocked(userId, otherId)) return res.sendStatus(404);
     const [thread, canMessage] = await Promise.all([storage.getThread(userId, otherId), storage.canInteract(userId, otherId)]);
     if (!canMessage && thread.length === 0) return res.status(403).json({ message: "You can message people you follow or who follow you" });
     await storage.markThreadRead(userId, otherId);
@@ -262581,7 +262855,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const otherId = Number(req.params.userId);
     const parsed = external_exports.object({ body: external_exports.string().trim().min(1).max(2e3) }).safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: "Messages need 1\u20132000 characters" });
-    if (otherId === userId || !await storage.canInteract(userId, otherId)) {
+    if (otherId === userId || !await storage.canInteract(userId, otherId) || await posts.isBlocked(userId, otherId)) {
       return res.status(403).json({ message: "You can message people you follow or who follow you" });
     }
     const m3 = await storage.sendMessage(userId, otherId, parsed.data.body);

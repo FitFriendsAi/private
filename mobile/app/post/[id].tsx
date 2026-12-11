@@ -11,11 +11,12 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { X, Heart, MessageCircle, Send, MoreHorizontal, Trash2, ArrowUp, Globe, Users } from "lucide-react-native";
+import { X, Heart, MessageCircle, Send, MoreHorizontal, Trash2, ArrowUp, Globe, Users, Flag, Ban } from "lucide-react-native";
 import { apiRequest } from "@/lib/api";
 import { dropPost, loadMore, setCommentCount, sharePost, sourceFromParam, useFeed, useLike, useSetAudience } from "@/lib/posts";
 import { PersonAvatar } from "@/components/social";
 import { SlideView, slidesFor } from "@/components/feed/PostSlides";
+import { ReportSheet, SheetRow, SHEET_BG, confirmBlock, useBlock } from "@/components/feed/Moderation";
 import { postHeadline, timeAgo, MAX_COMMENT, type Audience, type FeedPost, type PostComment } from "@shared/posts";
 
 const WHITE = "#FFFFFF";
@@ -32,13 +33,19 @@ export default function PostViewer() {
   // Swipe through the list the post was opened from
   const src = useMemo(() => sourceFromParam(params.from), [params.from]);
   const feed = useFeed(src);
-  const inFeed = !!feed.data?.some(p => p.id === id);
+  // Decided once: page through the cached list if the post is in it, else load it alone.
+  // (Keeps paging the list after the opened post is deleted, reported or blocked.)
+  const [fromList, setFromList] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (fromList === null && !feed.isLoading) setFromList(!!feed.data?.some(p => p.id === id));
+  }, [fromList, feed.isLoading, feed.data, id]);
+  const inFeed = fromList === true;
   const single = useQuery<FeedPost>({
     queryKey: ["/api/posts", id],
     queryFn: () => apiRequest("GET", `/api/posts/${id}`),
-    enabled: !feed.isLoading && !inFeed && id > 0,
+    enabled: fromList === false && id > 0,
   });
-  const list = useMemo(() => (inFeed ? feed.data! : single.data ? [single.data] : []), [inFeed, feed.data, single.data]);
+  const list = useMemo(() => (inFeed ? feed.data ?? [] : single.data ? [single.data] : []), [inFeed, feed.data, single.data]);
   const start = Math.max(0, list.findIndex(p => p.id === id));
   const [page, setPage] = useState(start);
   const [comments, setComments] = useState<FeedPost | null>(null);
@@ -56,6 +63,13 @@ export default function PostViewer() {
     requestAnimationFrame(() => scroller.current?.scrollTo({ y: start * H, animated: false }));
   }, [list.length, start, H]);
 
+  // Everything in the list was removed: nothing left to show
+  const hadPosts = useRef(false);
+  useEffect(() => {
+    if (list.length) hadPosts.current = true;
+    else if (hadPosts.current) close();
+  }, [list.length]);
+
   // Fetch older posts near the end
   useEffect(() => {
     if (!inFeed || loading.current || page < list.length - 3) return;
@@ -66,7 +80,7 @@ export default function PostViewer() {
   if (!list.length) {
     return (
       <View style={{ flex: 1, backgroundColor: "#000", alignItems: "center", justifyContent: "center", gap: 14 }}>
-        {feed.isLoading || single.isLoading
+        {fromList === null || feed.isLoading || single.isLoading
           ? <ActivityIndicator color={WHITE} />
           : <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: DIM }}>This post isn't available.</Text>}
         <Pressable onPress={close} style={{ position: "absolute", top: 50, right: 16 }} hitSlop={10}><X size={26} color={WHITE} /></Pressable>
@@ -108,7 +122,14 @@ function PostPage({ post, active, onClose, onComments, hint }: {
   const [index, setIndex] = useState(0);
   const [menu, setMenu] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const audience = useSetAudience();
+  const block = useBlock();
+  const first = post.author.name.split(" ")[0];
+  const reported = () => {
+    dropPost(qc, post.id);
+    qc.removeQueries({ queryKey: ["/api/posts", post.id], exact: true });
+  };
   const [note, setNote] = useState("");
   const [expanded, setExpanded] = useState(false);
   const go = (d: number) => setIndex(i => Math.max(0, Math.min(slides.length - 1, i + d)));
@@ -178,11 +199,9 @@ function PostPage({ post, active, onClose, onComments, hint }: {
               {post.audience === "everyone" ? <Globe size={11} color={DIM} /> : <Users size={11} color={DIM} />}
             </View>
           </View>
-          {post.mine && (
-            <Pressable onPress={() => setMenu(true)} hitSlop={10} accessibilityLabel="More" style={{ padding: 4 }}>
-              <MoreHorizontal size={22} color={WHITE} />
-            </Pressable>
-          )}
+          <Pressable onPress={() => setMenu(true)} hitSlop={10} accessibilityLabel="More" style={{ padding: 4 }}>
+            <MoreHorizontal size={22} color={WHITE} />
+          </Pressable>
           <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close" style={{ padding: 4 }}>
             <X size={24} color={WHITE} />
           </Pressable>
@@ -223,8 +242,18 @@ function PostPage({ post, active, onClose, onComments, hint }: {
 
       <Modal visible={menu} transparent animationType="fade" onRequestClose={() => { setMenu(false); setConfirmDelete(false); }}>
         <Pressable onPress={() => { setMenu(false); setConfirmDelete(false); }} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)" }} />
-        <View style={{ backgroundColor: "#151515", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: insets.bottom + 28, gap: 14 }}>
-          {confirmDelete ? (
+        <View style={{ backgroundColor: SHEET_BG, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: insets.bottom + 28, gap: 14 }}>
+          {!post.mine ? (
+            <>
+              <Text style={{ fontFamily: "Sora-Bold", fontSize: 16, color: WHITE }}>{post.author.name}</Text>
+              <View>
+                <SheetRow Icon={Flag} label="Report post" onPress={() => { setMenu(false); setReporting(true); }} />
+                <SheetRow Icon={Ban} label={`Block ${first}`} danger onPress={() => confirmBlock(post.author.name, () =>
+                  block.mutate(post.author.id, { onSuccess: () => { setMenu(false); onClose(); } }))} />
+              </View>
+              {block.isError && <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: LIKE_RED }}>{(block.error as Error).message}</Text>}
+            </>
+          ) : confirmDelete ? (
             <>
               <Text style={{ fontFamily: "Sora-Bold", fontSize: 18, color: WHITE }}>Delete this post?</Text>
               <Text style={{ fontFamily: "Sora", fontSize: 14, color: DIM, lineHeight: 20 }}>
@@ -255,6 +284,7 @@ function PostPage({ post, active, onClose, onComments, hint }: {
           )}
         </View>
       </Modal>
+      {reporting && <ReportSheet target={{ postId: post.id }} what="post" onClose={() => setReporting(false)} onReported={reported} />}
     </View>
   );
 }
@@ -304,6 +334,14 @@ function CommentsSheet({ post, onClose }: { post: FeedPost; onClose: () => void 
   const key = ["/api/posts", post.id, "comments"];
   const { data, isLoading } = useQuery<PostComment[]>({ queryKey: key, queryFn: () => apiRequest("GET", `/api/posts/${post.id}/comments`) });
   const [text, setText] = useState("");
+  const [menuFor, setMenuFor] = useState<PostComment | null>(null);
+  const [reportFor, setReportFor] = useState<PostComment | null>(null);
+  const block = useBlock();
+  const without = (keep: (c: PostComment) => boolean) => {
+    const next = (qc.getQueryData<PostComment[]>(key) ?? []).filter(keep);
+    qc.setQueryData(key, next);
+    setCommentCount(qc, post.id, next.length);
+  };
   const add = useMutation({
     mutationFn: () => apiRequest<PostComment[]>("POST", `/api/posts/${post.id}/comments`, { body: text }),
     onSuccess: (list) => { qc.setQueryData(key, list); setCommentCount(qc, post.id, list.length); setText(""); },
@@ -340,6 +378,9 @@ function CommentsSheet({ post, onClose }: { post: FeedPost; onClose: () => void 
                 {(c.mine || post.mine) && (
                   <Pressable onPress={() => remove.mutate(c)} hitSlop={8} accessibilityLabel="Delete comment"><Trash2 size={15} color={DIM} /></Pressable>
                 )}
+                {!c.mine && (
+                  <Pressable onPress={() => setMenuFor(c)} hitSlop={8} accessibilityLabel="Comment options"><MoreHorizontal size={16} color={DIM} /></Pressable>
+                )}
               </View>
             ))}
           </ScrollView>
@@ -355,6 +396,25 @@ function CommentsSheet({ post, onClose }: { post: FeedPost; onClose: () => void 
           </View>
         </View>
       </KeyboardAvoidingView>
+      {menuFor && (
+        <Modal visible transparent animationType="fade" onRequestClose={() => setMenuFor(null)}>
+          <Pressable onPress={() => setMenuFor(null)} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)" }} />
+          <View style={{ backgroundColor: SHEET_BG, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: insets.bottom + 28, gap: 14 }}>
+            <Text style={{ fontFamily: "Sora-Bold", fontSize: 16, color: WHITE }} numberOfLines={2}>{menuFor.author.name}: "{menuFor.body}"</Text>
+            <View>
+              <SheetRow Icon={Flag} label="Report comment" onPress={() => { setReportFor(menuFor); setMenuFor(null); }} />
+              <SheetRow Icon={Ban} label={`Block ${menuFor.author.name.split(" ")[0]}`} danger onPress={() => {
+                const who = menuFor;
+                confirmBlock(who.author.name, () => block.mutate(who.author.id, { onSuccess: () => { without(x => x.author.id !== who.author.id); setMenuFor(null); } }));
+              }} />
+            </View>
+          </View>
+        </Modal>
+      )}
+      {reportFor && (
+        <ReportSheet target={{ postId: post.id, commentId: reportFor.id }} what="comment" onClose={() => setReportFor(null)}
+          onReported={() => without(x => x.id !== reportFor.id)} />
+      )}
     </Modal>
   );
 }

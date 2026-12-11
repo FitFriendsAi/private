@@ -10,10 +10,11 @@ import { gramsToLbs } from "@/lib/utils";
 import Svg, { Circle, Polyline, Rect, Line } from "react-native-svg";
 import {
   ArrowLeft, Scale, Dumbbell, ChevronDown, X, Flame, BarChart2,
-  GitCompareArrows, MessageCircle, ChevronRight,
+  GitCompareArrows, MessageCircle, ChevronRight, MoreHorizontal,
 } from "lucide-react-native";
 import { ProfileHeader } from "@/components/profile/ProfileHeader";
 import { PostGrid } from "@/components/feed/PostGrid";
+import { confirmBlock, useBlock } from "@/components/feed/Moderation";
 import { C } from "@/lib/theme";
 import { PersonAvatar, WebsiteLink, confirmUnfollow, photoUri, useFollowActions } from "@/components/social";
 
@@ -242,6 +243,7 @@ export default function FriendProfileScreen() {
   const [h2hMode, setH2hMode]           = useState<"fair" | "absolute">("fair");
   const [compareMode, setCompareMode]   = useState(false);
   const [postsTab, setPostsTab]         = useState(false);
+  const blockUser = useBlock();
   const [showExPicker, setShowExPicker] = useState(false);
   const [selectedEx, setSelectedEx]     = useState<any>(null);
   const [weightW, setWeightW]           = useState(0);
@@ -387,6 +389,14 @@ export default function FriendProfileScreen() {
             </View>
           ) : null}
           onBack={() => (router.canGoBack() ? router.back() : router.navigate("/(tabs)/friends"))}
+          right={friendCard && friendCard.id !== user?.id ? (
+            <Pressable hitSlop={10} accessibilityLabel={`Block ${friendCard.name}`}
+              onPress={() => confirmBlock(friendCard.name, () => blockUser.mutate(friendCard.id, {
+                onSuccess: () => (router.canGoBack() ? router.back() : router.navigate("/(tabs)/friends")),
+              }))}>
+              <MoreHorizontal size={23} color={C.text} />
+            </Pressable>
+          ) : undefined}
           primary={friendCard && friendCard.id !== user?.id
             ? { label: "Message", Icon: MessageCircle, onPress: () => router.push(`/messages/${friendCard.id}` as any) }
             : { label: "Edit profile", onPress: () => router.push("/edit-profile" as any) }}

@@ -193,3 +193,15 @@ export async function sendInviteSms(opts: {
   const client = twilio(sid, token);
   await client.messages.create({ body, from, to: toPhone });
 }
+
+/** Tells the admins (ADMIN_EMAILS) about a report. Does nothing if email isn't set up. */
+export async function sendModerationEmail(to: string[], opts: { subject: string; lines: string[] }): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey || !to.length) return;
+  const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">
+    ${opts.lines.map(l => `<p style="margin:0 0 10px">${esc(l)}</p>`).join("")}
+    <p style="margin:18px 0 0"><a href="${APP_URL}/moderation" style="color:#111;font-weight:bold">Open Reports in ${APP_NAME}</a></p>
+  </div>`;
+  await new Resend(apiKey).emails.send({ from: FROM_EMAIL, to, subject: opts.subject, html });
+}
