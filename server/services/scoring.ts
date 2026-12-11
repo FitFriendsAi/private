@@ -118,13 +118,13 @@ export function avgProgressAbsKg(bests: Map<number, ExerciseBests>, sinceDate: s
 }
 
 // ── Points ───────────────────────────────────────────────────────────────────
-export const POINTS = { perWorkout: 100, perProteinDay: 50, perPR: 150, perStreakDay: 25 };
+export const POINTS = { perWorkout: 100, perProteinDay: 50, perPR: 150, perStreakWeek: 100 };
 
 export function computePointsTotal(p: { workouts: number; proteinDays: number; prs: number; streak: number }): number {
   return p.workouts * POINTS.perWorkout
     + p.proteinDays * POINTS.perProteinDay
     + p.prs * POINTS.perPR
-    + p.streak * POINTS.perStreakDay;
+    + p.streak * POINTS.perStreakWeek; // streak is in weeks
 }
 
 /** Current consecutive-day streak from a set of active dates (any logged activity).

@@ -51,7 +51,7 @@ const FEED_POSTS = [
 const HOW_POINTS = [
   { icon: Dumbbell, label: "Log a workout",        pts: "+100" },
   { icon: Target,   label: "Hit protein target",    pts: "+50"  },
-  { icon: Flame,    label: "Daily streak bonus",    pts: "+25"  },
+  { icon: Flame,    label: "Each week in your streak", pts: "+100" },
   { icon: Zap,      label: "Set a personal record", pts: "+200" },
 ];
 
@@ -551,7 +551,7 @@ export default function FriendsScreen() {
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 }}>
                         <Flame size={11} color={C.text} />
                         <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted }}>
-                          {entry.streak ?? 0} day streak
+                          {entry.streak ?? 0} week streak
                         </Text>
                       </View>
                     </View>

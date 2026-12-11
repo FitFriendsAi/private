@@ -39,7 +39,7 @@ export default function PeopleScreen() {
 
   const subtitle = (p: FollowPerson) => [
     p.username ? `@${p.username}` : null,
-    p.bio || (p.streak > 0 ? `${p.streak}-day streak` : p.workouts > 0 ? `${p.workouts} workouts` : "New to Balunce"),
+    p.bio || (p.streak > 0 ? `${p.streak}-week streak` : p.workouts > 0 ? `${p.workouts} workouts` : "New to Balunce"),
   ].filter(Boolean).join(" · ");
 
   return (

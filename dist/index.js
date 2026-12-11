@@ -350,7 +350,7 @@ var require_bytes = __commonJS({
     "use strict";
     module.exports = bytes;
     module.exports.format = format;
-    module.exports.parse = parse;
+    module.exports.parse = parse2;
     var formatThousandsRegExp = /\B(?=(\d{3})+(?!\d))/g;
     var formatDecimalsRegExp = /(?:\.0*|(\.[^0]+)0+)$/;
     var map = {
@@ -364,7 +364,7 @@ var require_bytes = __commonJS({
     var parseRegExp = /^((-|\+)?(\d+(?:\.\d+)?)) *(kb|mb|gb|tb|pb)$/i;
     function bytes(value, options) {
       if (typeof value === "string") {
-        return parse(value);
+        return parse2(value);
       }
       if (typeof value === "number") {
         return format(value, options);
@@ -408,7 +408,7 @@ var require_bytes = __commonJS({
       }
       return str + unitSeparator + unit;
     }
-    function parse(val) {
+    function parse2(val) {
       if (typeof val === "number" && !isNaN(val)) {
         return val;
       }
@@ -444,7 +444,7 @@ var require_content_type = __commonJS({
     var QUOTE_REGEXP = /([\\"])/g;
     var TYPE_REGEXP = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+\/[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
     exports.format = format;
-    exports.parse = parse;
+    exports.parse = parse2;
     function format(obj) {
       if (!obj || typeof obj !== "object") {
         throw new TypeError("argument obj is required");
@@ -468,7 +468,7 @@ var require_content_type = __commonJS({
       }
       return string;
     }
-    function parse(string) {
+    function parse2(string) {
       if (!string) {
         throw new TypeError("argument string is required");
       }
@@ -934,7 +934,7 @@ var require_ms = __commonJS({
       options = options || {};
       var type = typeof val;
       if (type === "string" && val.length > 0) {
-        return parse(val);
+        return parse2(val);
       } else if (type === "number" && isNaN(val) === false) {
         return options.long ? fmtLong(val) : fmtShort(val);
       }
@@ -942,7 +942,7 @@ var require_ms = __commonJS({
         "val is not a non-empty string or a valid number. val=" + JSON.stringify(val)
       );
     };
-    function parse(str) {
+    function parse2(str) {
       str = String(str);
       if (str.length > 100) {
         return;
@@ -5260,7 +5260,7 @@ var require_read = __commonJS({
     var unpipe = require_unpipe();
     var zlib = __require("zlib");
     module.exports = read;
-    function read(req, res, next, parse, debug2, options) {
+    function read(req, res, next, parse2, debug2, options) {
       var length;
       var opts = options;
       var stream;
@@ -5319,7 +5319,7 @@ var require_read = __commonJS({
         try {
           debug2("parse body");
           str = typeof body !== "string" && encoding !== null ? iconv.decode(body, encoding) : body;
-          req.body = parse(str);
+          req.body = parse2(str);
         } catch (err) {
           next(createError(400, err, {
             body: str,
@@ -5387,7 +5387,7 @@ var require_media_typer = __commonJS({
     var typeNameRegExp = /^[A-Za-z0-9][A-Za-z0-9!#$&^_-]{0,126}$/;
     var typeRegExp = /^ *([A-Za-z0-9][A-Za-z0-9!#$&^_-]{0,126})\/([A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}) *$/;
     exports.format = format;
-    exports.parse = parse;
+    exports.parse = parse2;
     function format(obj) {
       if (!obj || typeof obj !== "object") {
         throw new TypeError("argument obj is required");
@@ -5422,7 +5422,7 @@ var require_media_typer = __commonJS({
       }
       return string;
     }
-    function parse(string) {
+    function parse2(string) {
       if (!string) {
         throw new TypeError("argument string is required");
       }
@@ -14252,7 +14252,7 @@ var require_json = __commonJS({
         throw new TypeError("option verify must be function");
       }
       var shouldParse = typeof type !== "function" ? typeChecker(type) : type;
-      function parse(body) {
+      function parse2(body) {
         if (body.length === 0) {
           return {};
         }
@@ -14300,7 +14300,7 @@ var require_json = __commonJS({
           }));
           return;
         }
-        read(req, res, next, parse, debug2, {
+        read(req, res, next, parse2, debug2, {
           encoding: charset,
           inflate,
           limit,
@@ -14376,7 +14376,7 @@ var require_raw = __commonJS({
         throw new TypeError("option verify must be function");
       }
       var shouldParse = typeof type !== "function" ? typeChecker(type) : type;
-      function parse(buf) {
+      function parse2(buf) {
         return buf;
       }
       return function rawParser(req, res, next) {
@@ -14397,7 +14397,7 @@ var require_raw = __commonJS({
           next();
           return;
         }
-        read(req, res, next, parse, debug2, {
+        read(req, res, next, parse2, debug2, {
           encoding: null,
           inflate,
           limit,
@@ -14434,7 +14434,7 @@ var require_text = __commonJS({
         throw new TypeError("option verify must be function");
       }
       var shouldParse = typeof type !== "function" ? typeChecker(type) : type;
-      function parse(buf) {
+      function parse2(buf) {
         return buf;
       }
       return function textParser(req, res, next) {
@@ -14456,7 +14456,7 @@ var require_text = __commonJS({
           return;
         }
         var charset = getCharset(req) || defaultCharset;
-        read(req, res, next, parse, debug2, {
+        read(req, res, next, parse2, debug2, {
           encoding: charset,
           inflate,
           limit,
@@ -17005,11 +17005,11 @@ var require_lib2 = __commonJS({
   "node_modules/qs/lib/index.js"(exports, module) {
     "use strict";
     var stringify = require_stringify();
-    var parse = require_parse();
+    var parse2 = require_parse();
     var formats = require_formats();
     module.exports = {
       formats,
-      parse,
+      parse: parse2,
       stringify
     };
   }
@@ -17043,7 +17043,7 @@ var require_urlencoded = __commonJS({
       }
       var queryparse = extended ? extendedparser(opts) : simpleparser(opts);
       var shouldParse = typeof type !== "function" ? typeChecker(type) : type;
-      function parse(body) {
+      function parse2(body) {
         return body.length ? queryparse(body) : {};
       }
       return function urlencodedParser(req, res, next) {
@@ -17073,7 +17073,7 @@ var require_urlencoded = __commonJS({
           }));
           return;
         }
-        read(req, res, next, parse, debug2, {
+        read(req, res, next, parse2, debug2, {
           debug: debug2,
           encoding: charset,
           inflate,
@@ -17085,7 +17085,7 @@ var require_urlencoded = __commonJS({
     function extendedparser(options) {
       var parameterLimit = options.parameterLimit !== void 0 ? options.parameterLimit : 1e3;
       var depth = options.depth !== void 0 ? options.depth : 32;
-      var parse = parser("qs");
+      var parse2 = parser("qs");
       if (isNaN(parameterLimit) || parameterLimit < 1) {
         throw new TypeError("option parameterLimit must be a positive number");
       }
@@ -17106,7 +17106,7 @@ var require_urlencoded = __commonJS({
         var arrayLimit = Math.max(100, paramCount);
         debug2("parse extended urlencoding");
         try {
-          return parse(body, {
+          return parse2(body, {
             allowPrototypes: true,
             arrayLimit,
             depth,
@@ -17161,7 +17161,7 @@ var require_urlencoded = __commonJS({
     }
     function simpleparser(options) {
       var parameterLimit = options.parameterLimit !== void 0 ? options.parameterLimit : 1e3;
-      var parse = parser("querystring");
+      var parse2 = parser("querystring");
       if (isNaN(parameterLimit) || parameterLimit < 1) {
         throw new TypeError("option parameterLimit must be a positive number");
       }
@@ -17177,7 +17177,7 @@ var require_urlencoded = __commonJS({
           });
         }
         debug2("parse urlencoding");
-        return parse(body, void 0, void 0, { maxKeys: parameterLimit });
+        return parse2(body, void 0, void 0, { maxKeys: parameterLimit });
       };
     }
     function typeChecker(type) {
@@ -17305,7 +17305,7 @@ var require_ms2 = __commonJS({
       options = options || {};
       var type = typeof val;
       if (type === "string" && val.length > 0) {
-        return parse(val);
+        return parse2(val);
       } else if (type === "number" && isNaN(val) === false) {
         return options.long ? fmtLong(val) : fmtShort(val);
       }
@@ -17313,7 +17313,7 @@ var require_ms2 = __commonJS({
         "val is not a non-empty string or a valid number. val=" + JSON.stringify(val)
       );
     };
-    function parse(str) {
+    function parse2(str) {
       str = String(str);
       if (str.length > 100) {
         return;
@@ -17783,7 +17783,7 @@ var require_parseurl = __commonJS({
   "node_modules/parseurl/index.js"(exports, module) {
     "use strict";
     var url = __require("url");
-    var parse = url.parse;
+    var parse2 = url.parse;
     var Url = url.Url;
     module.exports = parseurl;
     module.exports.original = originalurl;
@@ -17815,7 +17815,7 @@ var require_parseurl = __commonJS({
     }
     function fastparse(str) {
       if (typeof str !== "string" || str.charCodeAt(0) !== 47) {
-        return parse(str);
+        return parse2(str);
       }
       var pathname = str;
       var query = null;
@@ -17843,7 +17843,7 @@ var require_parseurl = __commonJS({
           /* #  */
           case 160:
           case 65279:
-            return parse(str);
+            return parse2(str);
         }
       }
       var url2 = Url !== void 0 ? new Url() : {};
@@ -18024,7 +18024,7 @@ var require_ms3 = __commonJS({
       options = options || {};
       var type = typeof val;
       if (type === "string" && val.length > 0) {
-        return parse(val);
+        return parse2(val);
       } else if (type === "number" && isNaN(val) === false) {
         return options.long ? fmtLong(val) : fmtShort(val);
       }
@@ -18032,7 +18032,7 @@ var require_ms3 = __commonJS({
         "val is not a non-empty string or a valid number. val=" + JSON.stringify(val)
       );
     };
-    function parse(str) {
+    function parse2(str) {
       str = String(str);
       if (str.length > 100) {
         return;
@@ -19420,7 +19420,7 @@ var require_content_disposition = __commonJS({
   "node_modules/content-disposition/index.js"(exports, module) {
     "use strict";
     module.exports = contentDisposition;
-    module.exports.parse = parse;
+    module.exports.parse = parse2;
     var basename2 = __require("path").basename;
     var Buffer2 = require_safe_buffer().Buffer;
     var ENCODE_URL_ATTR_CHAR_REGEXP = /[\x00-\x20"'()*,/:;<=>?@[\\\]{}\x7f]/g;
@@ -19511,7 +19511,7 @@ var require_content_disposition = __commonJS({
     function getlatin1(val) {
       return String(val).replace(NON_LATIN1_REGEXP, "?");
     }
-    function parse(string) {
+    function parse2(string) {
       if (!string || typeof string !== "string") {
         throw new TypeError("argument string is required");
       }
@@ -19590,7 +19590,7 @@ var require_ms4 = __commonJS({
       options = options || {};
       var type = typeof val;
       if (type === "string" && val.length > 0) {
-        return parse(val);
+        return parse2(val);
       } else if (type === "number" && isNaN(val) === false) {
         return options.long ? fmtLong(val) : fmtShort(val);
       }
@@ -19598,7 +19598,7 @@ var require_ms4 = __commonJS({
         "val is not a non-empty string or a valid number. val=" + JSON.stringify(val)
       );
     };
-    function parse(str) {
+    function parse2(str) {
       str = String(str);
       if (str.length > 100) {
         return;
@@ -20191,7 +20191,7 @@ var require_ms5 = __commonJS({
       options = options || {};
       var type = typeof val;
       if (type === "string" && val.length > 0) {
-        return parse(val);
+        return parse2(val);
       } else if (type === "number" && isFinite(val)) {
         return options.long ? fmtLong(val) : fmtShort(val);
       }
@@ -20199,7 +20199,7 @@ var require_ms5 = __commonJS({
         "val is not a non-empty string or a valid number. val=" + JSON.stringify(val)
       );
     };
-    function parse(str) {
+    function parse2(str) {
       str = String(str);
       if (str.length > 100) {
         return;
@@ -20929,7 +20929,7 @@ var require_forwarded = __commonJS({
       if (!req) {
         throw new TypeError("argument req is required");
       }
-      var proxyAddrs = parse(req.headers["x-forwarded-for"] || "");
+      var proxyAddrs = parse2(req.headers["x-forwarded-for"] || "");
       var socketAddr = getSocketAddr(req);
       var addrs = [socketAddr].concat(proxyAddrs);
       return addrs;
@@ -20937,7 +20937,7 @@ var require_forwarded = __commonJS({
     function getSocketAddr(req) {
       return req.socket ? req.socket.remoteAddress : req.connection.remoteAddress;
     }
-    function parse(header) {
+    function parse2(header) {
       var end = header.length;
       var list = [];
       var start = header.length;
@@ -22751,7 +22751,7 @@ var require_request = __commonJS({
     var http = __require("http");
     var fresh = require_fresh();
     var parseRange = require_range_parser();
-    var parse = require_parseurl();
+    var parse2 = require_parseurl();
     var proxyaddr = require_proxy_addr();
     var req = Object.create(http.IncomingMessage.prototype);
     module.exports = req;
@@ -22856,7 +22856,7 @@ var require_request = __commonJS({
       return subdomains2.slice(offset);
     });
     defineGetter(req, "path", function path() {
-      return parse(this).pathname;
+      return parse2(this).pathname;
     });
     defineGetter(req, "hostname", function hostname() {
       var trust = this.app.get("trust proxy fn");
@@ -22929,7 +22929,7 @@ var require_cookie_signature = __commonJS({
 var require_cookie = __commonJS({
   "node_modules/cookie/index.js"(exports) {
     "use strict";
-    exports.parse = parse;
+    exports.parse = parse2;
     exports.serialize = serialize;
     var __toString = Object.prototype.toString;
     var __hasOwnProperty = Object.prototype.hasOwnProperty;
@@ -22937,7 +22937,7 @@ var require_cookie = __commonJS({
     var cookieValueRegExp = /^("?)[\u0021\u0023-\u002B\u002D-\u003A\u003C-\u005B\u005D-\u007E]*\1$/;
     var domainValueRegExp = /^([.]?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)([.][a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/i;
     var pathValueRegExp = /^[\u0020-\u003A\u003D-\u007E]*$/;
-    function parse(str, opt) {
+    function parse2(str, opt) {
       if (typeof str !== "string") {
         throw new TypeError("argument str must be a string");
       }
@@ -23105,7 +23105,7 @@ var require_vary = __commonJS({
       if (!field) {
         throw new TypeError("field argument is required");
       }
-      var fields = !Array.isArray(field) ? parse(String(field)) : field;
+      var fields = !Array.isArray(field) ? parse2(String(field)) : field;
       for (var j2 = 0; j2 < fields.length; j2++) {
         if (!FIELD_NAME_REGEXP.test(fields[j2])) {
           throw new TypeError("field argument contains an invalid header name");
@@ -23115,7 +23115,7 @@ var require_vary = __commonJS({
         return header;
       }
       var val = header;
-      var vals = parse(header.toLowerCase());
+      var vals = parse2(header.toLowerCase());
       if (fields.indexOf("*") !== -1 || vals.indexOf("*") !== -1) {
         return "*";
       }
@@ -23128,7 +23128,7 @@ var require_vary = __commonJS({
       }
       return val;
     }
-    function parse(header) {
+    function parse2(header) {
       var end = 0;
       var list = [];
       var start = 0;
@@ -23900,7 +23900,7 @@ var require_ms6 = __commonJS({
       options = options || {};
       var type = typeof val;
       if (type === "string" && val.length > 0) {
-        return parse(val);
+        return parse2(val);
       } else if (type === "number" && isNaN(val) === false) {
         return options.long ? fmtLong(val) : fmtShort(val);
       }
@@ -23908,7 +23908,7 @@ var require_ms6 = __commonJS({
         "val is not a non-empty string or a valid number. val=" + JSON.stringify(val)
       );
     };
-    function parse(str) {
+    function parse2(str) {
       str = String(str);
       if (str.length > 100) {
         return;
@@ -25425,7 +25425,7 @@ var require_postgres_interval = __commonJS({
       if (!(this instanceof PostgresInterval)) {
         return new PostgresInterval(raw);
       }
-      extend(this, parse(raw));
+      extend(this, parse2(raw));
     }
     var properties = ["seconds", "minutes", "hours", "days", "months", "years"];
     PostgresInterval.prototype.toPostgres = function() {
@@ -25467,9 +25467,9 @@ var require_postgres_interval = __commonJS({
     var NUMBER = "([+-]?\\d+)";
     var YEAR = NUMBER + "\\s+years?";
     var MONTH = NUMBER + "\\s+mons?";
-    var DAY = NUMBER + "\\s+days?";
+    var DAY2 = NUMBER + "\\s+days?";
     var TIME = "([+-])?([\\d]*):(\\d\\d):(\\d\\d)\\.?(\\d{1,6})?";
-    var INTERVAL = new RegExp([YEAR, MONTH, DAY, TIME].map(function(regexString) {
+    var INTERVAL = new RegExp([YEAR, MONTH, DAY2, TIME].map(function(regexString) {
       return "(" + regexString + ")?";
     }).join("\\s*"));
     var positions = {
@@ -25486,7 +25486,7 @@ var require_postgres_interval = __commonJS({
       var microseconds = fraction + "000000".slice(fraction.length);
       return parseInt(microseconds, 10) / 1e3;
     }
-    function parse(interval2) {
+    function parse2(interval2) {
       if (!interval2) return {};
       var matches = INTERVAL.exec(interval2);
       var isNegative = matches[8] === "-";
@@ -25973,13 +25973,13 @@ var require_binaryParsers = __commonJS({
           console.log("ERROR: ElementType not implemented: " + elementType2);
         }
       };
-      var parse = function(dimension, elementType2) {
+      var parse2 = function(dimension, elementType2) {
         var array = [];
         var i3;
         if (dimension.length > 1) {
           var count = dimension.shift();
           for (i3 = 0; i3 < count; i3++) {
-            array[i3] = parse(dimension, elementType2);
+            array[i3] = parse2(dimension, elementType2);
           }
           dimension.unshift(count);
         } else {
@@ -25989,7 +25989,7 @@ var require_binaryParsers = __commonJS({
         }
         return array;
       };
-      return parse(dims, elementType);
+      return parse2(dims, elementType);
     };
     var parseText = function(value) {
       return value.toString("utf8");
@@ -26734,7 +26734,7 @@ var require_type_overrides = __commonJS({
 var require_pg_connection_string = __commonJS({
   "node_modules/pg-connection-string/index.js"(exports, module) {
     "use strict";
-    function parse(str, options = {}) {
+    function parse2(str, options = {}) {
       if (str.charAt(0) === "/") {
         const config2 = str.split(" ");
         return { host: config2[0], database: config2[1] };
@@ -26893,7 +26893,7 @@ var require_pg_connection_string = __commonJS({
       return poolConfig;
     }
     function parseIntoClientConfig(str) {
-      return toClientConfig(parse(str));
+      return toClientConfig(parse2(str));
     }
     function deprecatedSslModeWarning(sslmode) {
       if (!deprecatedSslModeWarning.warned && typeof process !== "undefined" && process.emitWarning) {
@@ -26908,10 +26908,10 @@ To prepare for this change:
 See https://www.postgresql.org/docs/current/libpq-ssl.html for libpq SSL mode definitions.`);
       }
     }
-    module.exports = parse;
-    parse.parse = parse;
-    parse.toClientConfig = toClientConfig;
-    parse.parseIntoClientConfig = parseIntoClientConfig;
+    module.exports = parse2;
+    parse2.parse = parse2;
+    parse2.toClientConfig = toClientConfig;
+    parse2.parseIntoClientConfig = parseIntoClientConfig;
   }
 });
 
@@ -26921,7 +26921,7 @@ var require_connection_parameters = __commonJS({
     "use strict";
     var dns = __require("dns");
     var defaults2 = require_defaults();
-    var parse = require_pg_connection_string().parse;
+    var parse2 = require_pg_connection_string().parse;
     var val = function(key, config, envVar) {
       if (config[key]) {
         return config[key];
@@ -26959,9 +26959,9 @@ var require_connection_parameters = __commonJS({
     };
     var ConnectionParameters = class {
       constructor(config) {
-        config = typeof config === "string" ? parse(config) : config || {};
+        config = typeof config === "string" ? parse2(config) : config || {};
         if (config.connectionString) {
-          config = Object.assign({}, config, parse(config.connectionString));
+          config = Object.assign({}, config, parse2(config.connectionString));
         }
         this.user = val("user", config);
         this.database = val("database", config);
@@ -27640,7 +27640,7 @@ var require_serializer = __commonJS({
       );
     };
     var emptyArray = [];
-    var parse = (query2) => {
+    var parse2 = (query2) => {
       const name = query2.name || "";
       if (name.length > 63) {
         console.error("Warning! Postgres only supports 63 characters for query names.");
@@ -27790,7 +27790,7 @@ var require_serializer = __commonJS({
       sendSASLInitialResponseMessage,
       sendSCRAMClientFinalMessage,
       query,
-      parse,
+      parse: parse2,
       bind,
       execute,
       describe,
@@ -28188,12 +28188,12 @@ var require_dist = __commonJS({
       return serializer_1.serialize;
     } });
     var parser_1 = require_parser();
-    function parse(stream, callback) {
+    function parse2(stream, callback) {
       const parser = new parser_1.Parser();
       stream.on("data", (buffer) => parser.parse(buffer, callback));
       return new Promise((resolve) => stream.on("end", () => resolve()));
     }
-    exports.parse = parse;
+    exports.parse = parse2;
   }
 });
 
@@ -28277,7 +28277,7 @@ var require_connection = __commonJS({
   "node_modules/pg/lib/connection.js"(exports, module) {
     "use strict";
     var EventEmitter = __require("events").EventEmitter;
-    var { parse, serialize } = require_dist();
+    var { parse: parse2, serialize } = require_dist();
     var { getStream, getSecureStream } = require_stream();
     var flushBuffer = serialize.flush();
     var syncBuffer = serialize.sync();
@@ -28363,7 +28363,7 @@ var require_connection = __commonJS({
         });
       }
       attachListeners(stream) {
-        parse(stream, (msg) => {
+        parse2(stream, (msg) => {
           const eventName = msg.name === "error" ? "errorMessage" : msg.name;
           if (this._emitMessage) {
             this.emit("message", msg);
@@ -38943,7 +38943,7 @@ var require_parse2 = __commonJS({
   "node_modules/jsonwebtoken/node_modules/semver/functions/parse.js"(exports, module) {
     "use strict";
     var SemVer = require_semver();
-    var parse = (version3, options, throwErrors = false) => {
+    var parse2 = (version3, options, throwErrors = false) => {
       if (version3 instanceof SemVer) {
         return version3;
       }
@@ -38956,7 +38956,7 @@ var require_parse2 = __commonJS({
         throw er2;
       }
     };
-    module.exports = parse;
+    module.exports = parse2;
   }
 });
 
@@ -38964,9 +38964,9 @@ var require_parse2 = __commonJS({
 var require_valid = __commonJS({
   "node_modules/jsonwebtoken/node_modules/semver/functions/valid.js"(exports, module) {
     "use strict";
-    var parse = require_parse2();
+    var parse2 = require_parse2();
     var valid = (version3, options) => {
-      const v2 = parse(version3, options);
+      const v2 = parse2(version3, options);
       return v2 ? v2.version : null;
     };
     module.exports = valid;
@@ -38977,9 +38977,9 @@ var require_valid = __commonJS({
 var require_clean = __commonJS({
   "node_modules/jsonwebtoken/node_modules/semver/functions/clean.js"(exports, module) {
     "use strict";
-    var parse = require_parse2();
+    var parse2 = require_parse2();
     var clean = (version3, options) => {
-      const s2 = parse(version3.trim().replace(/^[=v]+/, ""), options);
+      const s2 = parse2(version3.trim().replace(/^[=v]+/, ""), options);
       return s2 ? s2.version : null;
     };
     module.exports = clean;
@@ -39014,10 +39014,10 @@ var require_inc = __commonJS({
 var require_diff = __commonJS({
   "node_modules/jsonwebtoken/node_modules/semver/functions/diff.js"(exports, module) {
     "use strict";
-    var parse = require_parse2();
+    var parse2 = require_parse2();
     var diff = (version1, version22) => {
-      const v1 = parse(version1, null, true);
-      const v2 = parse(version22, null, true);
+      const v1 = parse2(version1, null, true);
+      const v2 = parse2(version22, null, true);
       const comparison = v1.compare(v2);
       if (comparison === 0) {
         return null;
@@ -39088,9 +39088,9 @@ var require_patch = __commonJS({
 var require_prerelease = __commonJS({
   "node_modules/jsonwebtoken/node_modules/semver/functions/prerelease.js"(exports, module) {
     "use strict";
-    var parse = require_parse2();
+    var parse2 = require_parse2();
     var prerelease = (version3, options) => {
-      const parsed = parse(version3, options);
+      const parsed = parse2(version3, options);
       return parsed && parsed.prerelease.length ? parsed.prerelease : null;
     };
     module.exports = prerelease;
@@ -39276,7 +39276,7 @@ var require_coerce = __commonJS({
   "node_modules/jsonwebtoken/node_modules/semver/functions/coerce.js"(exports, module) {
     "use strict";
     var SemVer = require_semver();
-    var parse = require_parse2();
+    var parse2 = require_parse2();
     var { safeRe: re2, t: t2 } = require_re();
     var coerce2 = (version3, options) => {
       if (version3 instanceof SemVer) {
@@ -39311,7 +39311,7 @@ var require_coerce = __commonJS({
       const patch = match[4] || "0";
       const prerelease = options.includePrerelease && match[5] ? `-${match[5]}` : "";
       const build = options.includePrerelease && match[6] ? `+${match[6]}` : "";
-      return parse(`${major}.${minor}.${patch}${prerelease}${build}`, options);
+      return parse2(`${major}.${minor}.${patch}${prerelease}${build}`, options);
     };
     module.exports = coerce2;
   }
@@ -39321,7 +39321,7 @@ var require_coerce = __commonJS({
 var require_truncate = __commonJS({
   "node_modules/jsonwebtoken/node_modules/semver/functions/truncate.js"(exports, module) {
     "use strict";
-    var parse = require_parse2();
+    var parse2 = require_parse2();
     var constants = require_constants2();
     var SemVer = require_semver();
     var truncate = (version3, truncation, options) => {
@@ -39333,7 +39333,7 @@ var require_truncate = __commonJS({
     };
     var cloneInputVersion = (version3, options) => {
       const versionStringToParse = version3 instanceof SemVer ? version3.version : version3;
-      return parse(versionStringToParse, options);
+      return parse2(versionStringToParse, options);
     };
     var doTruncation = (version3, truncation) => {
       if (isPrerelease(truncation)) {
@@ -40369,7 +40369,7 @@ var require_semver2 = __commonJS({
     var constants = require_constants2();
     var SemVer = require_semver();
     var identifiers = require_identifiers();
-    var parse = require_parse2();
+    var parse2 = require_parse2();
     var valid = require_valid();
     var clean = require_clean();
     var inc = require_inc();
@@ -40408,7 +40408,7 @@ var require_semver2 = __commonJS({
     var simplifyRange = require_simplify();
     var subset = require_subset();
     module.exports = {
-      parse,
+      parse: parse2,
       valid,
       clean,
       inc,
@@ -241014,21 +241014,9 @@ function avgProgressAbsKg(bests, sinceDate) {
   if (gains.length === 0) return 0;
   return Math.round(gains.reduce((s2, g2) => s2 + g2, 0) / gains.length * 10) / 10;
 }
-var POINTS = { perWorkout: 100, perProteinDay: 50, perPR: 150, perStreakDay: 25 };
+var POINTS = { perWorkout: 100, perProteinDay: 50, perPR: 150, perStreakWeek: 100 };
 function computePointsTotal(p3) {
-  return p3.workouts * POINTS.perWorkout + p3.proteinDays * POINTS.perProteinDay + p3.prs * POINTS.perPR + p3.streak * POINTS.perStreakDay;
-}
-function streakFromDates(activeDates, now = /* @__PURE__ */ new Date()) {
-  const ds = (d2) => d2.toISOString().slice(0, 10);
-  let streak = 0;
-  for (let i2 = 0; i2 <= 366; i2++) {
-    const d2 = new Date(now);
-    d2.setDate(d2.getDate() - i2);
-    if (activeDates.has(ds(d2))) streak++;
-    else if (i2 === 0) continue;
-    else break;
-  }
-  return streak;
+  return p3.workouts * POINTS.perWorkout + p3.proteinDays * POINTS.perProteinDay + p3.prs * POINTS.perPR + p3.streak * POINTS.perStreakWeek;
 }
 
 // node_modules/drizzle-orm/mysql-core/foreign-keys.js
@@ -245898,6 +245886,44 @@ var healthImportTokens = pgTable("health_import_tokens", {
   hashIdx: uniqueIndex("health_import_tokens_hash_idx").on(t2.tokenHash)
 }));
 
+// shared/streak.ts
+var DEFAULT_WEEKLY_TARGET = 3;
+var MAX_ROUTINE_TARGET = 5;
+var DAY = 864e5;
+var parse = (iso) => /* @__PURE__ */ new Date(iso.slice(0, 10) + "T12:00:00Z");
+var fmt = (d2) => d2.toISOString().slice(0, 10);
+function weekStartOf(iso) {
+  const d2 = parse(iso);
+  return fmt(new Date(d2.getTime() - d2.getUTCDay() * DAY));
+}
+function weeklyTargetFromRoutine(days) {
+  if (!days?.length) return DEFAULT_WEEKLY_TARGET;
+  const train = days.filter((d2) => d2.type !== "rest" && d2.type !== "active_recovery").length;
+  if (!train) return DEFAULT_WEEKLY_TARGET;
+  return Math.min(MAX_ROUTINE_TARGET, Math.max(1, Math.round(train * 7 / days.length)));
+}
+function weeklyStreak(dates, target, today2) {
+  const perWeek = /* @__PURE__ */ new Map();
+  for (const raw of dates) {
+    const d2 = String(raw).slice(0, 10);
+    if (d2 > today2) continue;
+    const wk2 = weekStartOf(d2);
+    if (!perWeek.has(wk2)) perWeek.set(wk2, /* @__PURE__ */ new Set());
+    perWeek.get(wk2).add(d2);
+  }
+  const t2 = Math.min(7, Math.max(1, Math.round(target) || DEFAULT_WEEKLY_TARGET));
+  const cur = weekStartOf(today2);
+  const thisWeekSet = perWeek.get(cur) ?? /* @__PURE__ */ new Set();
+  let weeks = thisWeekSet.size >= t2 ? 1 : 0;
+  let wk = parse(cur);
+  for (let i2 = 0; i2 < 520; i2++) {
+    wk = new Date(wk.getTime() - 7 * DAY);
+    if ((perWeek.get(fmt(wk))?.size ?? 0) >= t2) weeks++;
+    else break;
+  }
+  return { weeks, thisWeek: thisWeekSet.size, target: t2, weekStart: cur, thisWeekDates: [...thisWeekSet].sort() };
+}
+
 // server/storage.ts
 var _rawDbUrl = process.env.DATABASE_URL ?? "";
 var _isSupabase = _rawDbUrl.includes("supabase");
@@ -246696,14 +246722,14 @@ var storage = {
       reps: workoutSets.reps,
       setNumber: workoutSets.setNumber
     }).from(workoutSets).innerJoin(workouts, eq(workoutSets.workoutId, workouts.id)).where(and(eq(workoutSets.exerciseId, exerciseId), eq(workouts.userId, userId))).orderBy(workouts.date, workoutSets.setNumber);
-    function toDateStr2(d2) {
+    function toDateStr(d2) {
       if (d2 instanceof Date) return d2.toISOString().slice(0, 10);
       if (typeof d2 === "string") return d2.slice(0, 10);
       return String(d2).slice(0, 10);
     }
     const byDate = /* @__PURE__ */ new Map();
     for (const r2 of rows) {
-      const key = toDateStr2(r2.date);
+      const key = toDateStr(r2.date);
       const w2 = r2.weightGrams ?? 0;
       const rep = r2.reps ?? 0;
       const e1rm = rep > 0 ? w2 * (1 + rep / 30) : w2;
@@ -247040,19 +247066,28 @@ var storage = {
     return rows.map((r2) => ({ ...r2, date: norm2(r2.date) }));
   },
   async computeStreak(userId) {
-    return streakFromDates(await this.getActivityDates(userId));
+    return (await this.getWeeklyStreak(userId)).weeks;
+  },
+  /** Weekly streak from workout days against the user's weekly target (from their routine, else 3). */
+  async getWeeklyStreak(userId) {
+    const norm2 = (raw) => raw instanceof Date ? raw.toISOString().slice(0, 10) : String(raw).slice(0, 10);
+    const [rows, routine] = await Promise.all([
+      db.select({ date: workouts.date }).from(workouts).where(eq(workouts.userId, userId)),
+      this.getActiveRoutine(userId)
+    ]);
+    return weeklyStreak(rows.map((r2) => norm2(r2.date)), weeklyTargetFromRoutine(routine?.days), (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
   },
   /** Rich score breakdown for leaderboards + friend cards. */
   async getScore(userId) {
     const target = await db.select().from(nutritionTargets).where(eq(nutritionTargets.userId, userId)).orderBy(desc(nutritionTargets.effectiveDate), desc(nutritionTargets.id)).limit(1);
     const proteinTarget = target[0]?.proteinG ?? 150;
-    const [activeDates, wkCount, proteinDayRows, strengthSets] = await Promise.all([
-      this.getActivityDates(userId),
+    const [weekly, wkCount, proteinDayRows, strengthSets] = await Promise.all([
+      this.getWeeklyStreak(userId),
       db.select({ count: sql`count(*)` }).from(workouts).where(eq(workouts.userId, userId)),
       db.select({ date: foodLog.date }).from(foodLog).where(eq(foodLog.userId, userId)).groupBy(foodLog.date).having(sql`coalesce(sum(${foodLog.proteinActual}), 0) >= ${proteinTarget * 0.9}`),
       this.getStrengthSets(userId)
     ]);
-    const streak = streakFromDates(activeDates);
+    const streak = weekly.weeks;
     const workoutCnt = Number(wkCount[0]?.count ?? 0);
     const proteinDays = proteinDayRows.length;
     const prs = countPRs(sessionBests(strengthSets));
@@ -256854,7 +256889,12 @@ var LIFT_MATCHERS = {
     return (lower.includes("overhead press") || lower.includes("military press")) && !lower.includes("dumbbell");
   }
 };
-var STREAK_THRESHOLDS = [7, 30, 100, 365];
+var STREAK_WEEK_BADGES = [
+  { id: "streak_7", weeks: 4 },
+  { id: "streak_30", weeks: 12 },
+  { id: "streak_100", weeks: 26 },
+  { id: "streak_365", weeks: 52 }
+];
 var VOLUME_THRESHOLDS = [1e4, 5e4, 1e5, 5e5, 1e6];
 var WORKOUT_COUNT_THRESHOLDS = [1, 10, 50, 100, 250, 500];
 function strengthBadges() {
@@ -256874,11 +256914,11 @@ function strengthBadges() {
   return out;
 }
 function streakBadges() {
-  return STREAK_THRESHOLDS.map((days, i2) => ({
-    id: `streak_${days}`,
+  return STREAK_WEEK_BADGES.map(({ id, weeks }, i2) => ({
+    id,
     category: "streak",
-    label: days === 365 ? "1 Year Streak" : `${days}-Day Streak`,
-    description: `Train ${days} days in a row`,
+    label: weeks === 52 ? "1 Year Streak" : `${weeks}-Week Streak`,
+    description: `Hit your weekly workout goal ${weeks} weeks in a row`,
     emoji: "\u{1F525}",
     tier: tierFor(i2)
   }));
@@ -256916,10 +256956,6 @@ var BADGE_BY_ID = Object.fromEntries(
 // server/services/badges.ts
 var LBS_PER_GRAM = 1 / 453.592;
 var KG_TO_LBS = 2.20462;
-function toDateStr(d2) {
-  if (d2 instanceof Date) return d2.toISOString().slice(0, 10);
-  return String(d2).slice(0, 10);
-}
 async function checkAndAwardBadges(userId) {
   const alreadyEarned = await storage.getUserBadgeIds(userId);
   const toAward = [];
@@ -256941,11 +256977,9 @@ async function checkAndAwardBadges(userId) {
       if (!alreadyEarned.has(id) && bestLbs >= threshold) toAward.push(id);
     }
   }
-  const activeDates = new Set(allWorkouts.map((w2) => toDateStr(w2.date)));
-  const streak = streakFromDates(activeDates);
-  for (const threshold of STREAK_THRESHOLDS) {
-    const id = `streak_${threshold}`;
-    if (!alreadyEarned.has(id) && streak >= threshold) toAward.push(id);
+  const streak = (await storage.getWeeklyStreak(userId)).weeks;
+  for (const { id, weeks } of STREAK_WEEK_BADGES) {
+    if (!alreadyEarned.has(id) && streak >= weeks) toAward.push(id);
   }
   const totalVolumeLbs = allSets.reduce((sum, s2) => sum + s2.weightGrams * LBS_PER_GRAM * s2.reps, 0);
   for (const threshold of VOLUME_THRESHOLDS) {
@@ -258978,13 +259012,13 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     if (!requireAuth(req, res)) return;
     const userId = req.user.id;
     const days = Math.min(Math.max(Number(req.query.days) || 7, 1), 365);
-    const toDateStr2 = (d2) => d2.toISOString().slice(0, 10);
+    const toDateStr = (d2) => d2.toISOString().slice(0, 10);
     const since = /* @__PURE__ */ new Date();
     since.setDate(since.getDate() - days);
     const yearAgo = /* @__PURE__ */ new Date();
     yearAgo.setDate(yearAgo.getDate() - 365);
-    const rows = await storage.getSetsWithMuscles(userId, toDateStr2(yearAgo));
-    const sinceStr = toDateStr2(since);
+    const rows = await storage.getSetsWithMuscles(userId, toDateStr(yearAgo));
+    const sinceStr = toDateStr(since);
     const contributions = (muscle) => {
       const m3 = muscle.toLowerCase();
       if (m3.includes("chest") || m3.includes("pec")) return [["chest", 1]];
@@ -259926,7 +259960,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       name: user?.name ?? "User",
       bwKg,
       sex,
-      streak: streakFromDates(activeDates),
+      streak: (await storage.getWeeklyStreak(userId)).weeks,
       activeDays,
       trainingDays,
       progressPct: avgProgressPct(bests, sinceStr),

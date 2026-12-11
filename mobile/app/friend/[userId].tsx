@@ -360,7 +360,7 @@ export default function FriendProfileScreen() {
   const myInitial  = (myName[0] ?? "Y").toUpperCase();
 
   const roundDisplay = (key: string, m: any, mode: "fair" | "absolute") => {
-    if (key === "consistency") return { big: `${m.activeDays}`, small: `active days · ${m.streak}d streak` };
+    if (key === "consistency") return { big: `${m.activeDays}`, small: `active days · ${m.streak}wk streak` };
     if (key === "progress") {
       if (mode === "absolute") return { big: `${m.progressAbsLbs > 0 ? "+" : ""}${m.progressAbsLbs}`, small: "lbs gained (est. 1RM)" };
       return { big: `${m.progressPct > 0 ? "+" : ""}${m.progressPct}%`, small: "est. 1RM gain" };
@@ -380,7 +380,7 @@ export default function FriendProfileScreen() {
             <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 4 }}>
               <Flame size={14} color={C.text2} />
               <Text style={{ fontFamily: "Sora", fontSize: 14, color: C.text2 }}>
-                {friendCard.streak ?? 0} day streak · {(friendCard.points ?? 0).toLocaleString()} pts
+                {friendCard.streak ?? 0} week streak · {(friendCard.points ?? 0).toLocaleString()} pts
               </Text>
             </View>
           ) : null}

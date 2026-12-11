@@ -6,9 +6,9 @@
  * that there's no need to track incremental state.
  */
 import { storage } from "../storage.js";
-import { estimate1RMKg, streakFromDates } from "./scoring.js";
+import { estimate1RMKg } from "./scoring.js";
 import {
-  BADGE_CATALOG, LIFT_THRESHOLDS, LIFT_MATCHERS, STREAK_THRESHOLDS,
+  BADGE_CATALOG, LIFT_THRESHOLDS, LIFT_MATCHERS, STREAK_WEEK_BADGES,
   VOLUME_THRESHOLDS, WORKOUT_COUNT_THRESHOLDS, type BadgeDef,
 } from "../../shared/badges.js";
 
@@ -46,12 +46,10 @@ export async function checkAndAwardBadges(userId: number): Promise<BadgeDef[]> {
     }
   }
 
-  // ── Streak: consecutive days with a logged workout ──
-  const activeDates = new Set(allWorkouts.map(w => toDateStr(w.date)));
-  const streak = streakFromDates(activeDates);
-  for (const threshold of STREAK_THRESHOLDS) {
-    const id = `streak_${threshold}`;
-    if (!alreadyEarned.has(id) && streak >= threshold) toAward.push(id);
+  // ── Streak: consecutive weeks hitting the weekly workout target ──
+  const streak = (await storage.getWeeklyStreak(userId)).weeks;
+  for (const { id, weeks } of STREAK_WEEK_BADGES) {
+    if (!alreadyEarned.has(id) && streak >= weeks) toAward.push(id);
   }
 
   // ── Total lifetime volume, lbs ──

@@ -52,8 +52,15 @@ export const LIFT_MATCHERS: Record<string, (exerciseName: string) => boolean> = 
   },
 };
 
-// ── Streak (consecutive days trained) ───────────────────────────────────────
-export const STREAK_THRESHOLDS = [7, 30, 100, 365];
+// ── Streak (consecutive weeks hitting the weekly workout target) ────────────
+// The ids date from when streaks were counted in days; they're kept so badges
+// people already earned stay in their trophy case.
+export const STREAK_WEEK_BADGES = [
+  { id: "streak_7", weeks: 4 },
+  { id: "streak_30", weeks: 12 },
+  { id: "streak_100", weeks: 26 },
+  { id: "streak_365", weeks: 52 },
+];
 
 // ── Total lifetime volume (sum of weight × reps across every set, lbs) ──────
 export const VOLUME_THRESHOLDS = [10_000, 50_000, 100_000, 500_000, 1_000_000];
@@ -79,11 +86,11 @@ function strengthBadges(): BadgeDef[] {
 }
 
 function streakBadges(): BadgeDef[] {
-  return STREAK_THRESHOLDS.map((days, i) => ({
-    id: `streak_${days}`,
+  return STREAK_WEEK_BADGES.map(({ id, weeks }, i) => ({
+    id,
     category: "streak",
-    label: days === 365 ? "1 Year Streak" : `${days}-Day Streak`,
-    description: `Train ${days} days in a row`,
+    label: weeks === 52 ? "1 Year Streak" : `${weeks}-Week Streak`,
+    description: `Hit your weekly workout goal ${weeks} weeks in a row`,
     emoji: "🔥",
     tier: tierFor(i),
   }));

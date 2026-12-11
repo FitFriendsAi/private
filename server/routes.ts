@@ -2869,7 +2869,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     return {
       name: user?.name ?? "User",
       bwKg, sex,
-      streak:       streakFromDates(activeDates),
+      streak:       (await storage.getWeeklyStreak(userId)).weeks,
       activeDays,
       trainingDays,
       progressPct:    avgProgressPct(bests, sinceStr),

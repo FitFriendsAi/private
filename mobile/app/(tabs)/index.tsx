@@ -26,11 +26,12 @@ import { Ring } from "@/components/ui/Ring";
 import { Tile } from "@/components/ui/Tile";
 import { ActivityTiles } from "@/components/activity/ActivityTiles";
 import { WorkoutCalendar } from "@/components/WorkoutCalendar";
+import { weeklyStreak, weeklyTargetFromRoutine } from "@shared/streak";
 import { BalunceMark } from "@/components/brand/BalunceLogo";
 import { DailyGoalsModal, type GoalField } from "@/components/DailyGoalsModal";
 
-const STREAK_MILESTONES = [3, 7, 14, 30, 60, 100, 365];
-const LAST_CELEBRATED_STREAK_KEY = "lastCelebratedStreak";
+const STREAK_MILESTONES = [4, 8, 12, 26, 52, 104];
+const LAST_CELEBRATED_STREAK_KEY = "lastCelebratedWeekStreak"; // weeks (the old day-based key is ignored)
 
 const HR_RED = C.danger;
 
@@ -286,18 +287,23 @@ export default function DashboardScreen() {
     const d = new Date(); d.setDate(d.getDate() - 6);
     return workoutHistory.filter(w => w.date >= ymd(d)).length;
   }, [workoutHistory]);
-  // Month-by-month calendar, newest first (always includes this month)
-  // Streak — use local date to match how workouts are stored
-  let streak = 0;
-  for (let i = 0; i <= 60; i++) {
-    const d = new Date(); d.setDate(d.getDate() - i);
-    const ds = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-    if (workoutDates.has(ds)) streak++;
-    else if (i > 0) break;
-  }
+  // Weekly streak: weeks in a row hitting the routine's workouts-per-week (rest days never break it)
+  const weekly = weeklyStreak(
+    [...recentWorkouts, ...workoutHistory].map((w: any) => w.date),
+    weeklyTargetFromRoutine(activeRoutine?.days), today,
+  );
+  const streak = weekly.weeks;
+  // Sunday–Saturday of this week: trained, still to come, or missed
+  const thisWeekDays = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(weekly.weekStart + "T12:00:00"); d.setDate(d.getDate() + i);
+    const ds = ymd(d);
+    return { trained: workoutDates.has(ds), future: ds > today };
+  });
 
   // Streak milestone celebration
   useEffect(() => {
+    // A broken streak can celebrate the same milestones again
+    if (streak < 4) { AsyncStorage.setItem(LAST_CELEBRATED_STREAK_KEY, "0"); return; }
     if (!STREAK_MILESTONES.includes(streak)) return;
     (async () => {
       const stored = await AsyncStorage.getItem(LAST_CELEBRATED_STREAK_KEY);
@@ -649,10 +655,6 @@ export default function DashboardScreen() {
     { label: "Carbs",   val: totals.carbs,   target: targets?.carbsG ?? 0 },
     { label: "Fat",     val: totals.fat,     target: targets?.fatG ?? 0 },
   ];
-  const week = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(); d.setDate(d.getDate() - (6 - i));
-    return workoutDates.has(d.toLocaleDateString("en-CA"));
-  });
   const dateLine = new Date().toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long" });
   const { data: weather, place: weatherPlace, placeFetched: weatherPlaceFetched } = useWeather();
 
@@ -859,10 +861,10 @@ export default function DashboardScreen() {
         </View>
         <View style={{ flexDirection: "row", gap: 10 }}>
           <Tile title="Streak" Icon={Flame} onPress={() => setWorkoutOpen(true)}
-            value={String(streak)} unit={streak === 1 ? "day" : "days"}>
+            value={String(streak)} unit={`${streak === 1 ? "week" : "weeks"} · ${weekly.thisWeek} of ${weekly.target}`}>
             <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 3, height: 40 }}>
-              {week.map((on, i) => (
-                <View key={i} style={{ width: 5, borderRadius: 3, height: on ? 40 : 14, backgroundColor: on ? C.text : C.faint }} />
+              {thisWeekDays.map((d, i) => (
+                <View key={i} style={{ width: 5, borderRadius: 3, height: d.trained ? 40 : 14, backgroundColor: d.trained ? C.text : d.future ? C.line : C.faint }} />
               ))}
             </View>
           </Tile>
@@ -888,7 +890,7 @@ export default function DashboardScreen() {
         stats={[
           { label: "THIS PERIOD", value: String(workoutSessions), unit: "sessions" },
           { label: "THIS WEEK",   value: String(workoutThisWeek), unit: "sessions" },
-          { label: "STREAK",      value: String(streak),          unit: streak === 1 ? "day" : "days" },
+          { label: "STREAK",      value: String(streak),          unit: streak === 1 ? "week" : "weeks" },
         ]}
         logSection={
           <View style={{ marginTop: 8 }}>
@@ -901,12 +903,17 @@ export default function DashboardScreen() {
           <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: inkA(0.5) }}>
             session{workoutSessions !== 1 ? "s" : ""} in {workoutPeriod} days
           </Text>
-          {streak > 0 && (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 8 }}>
-              <Flame size={14} color={C.text} />
-              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text }}>{streak}-day streak</Text>
-            </View>
-          )}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 8 }}>
+            <Flame size={14} color={C.text} />
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text }}>
+              {streak > 0 ? `${streak}-week streak · ` : ""}{weekly.thisWeek} of {weekly.target} workouts this week
+            </Text>
+          </View>
+          <Text style={{ fontFamily: "Sora", fontSize: 12, color: inkA(0.5), marginTop: 6, textAlign: "center", maxWidth: 300, lineHeight: 17 }}>
+            {weekly.thisWeek >= weekly.target
+              ? "This week's goal is done. Rest days won't break your streak."
+              : `Train ${weekly.target - weekly.thisWeek} more day${weekly.target - weekly.thisWeek === 1 ? "" : "s"} by Saturday to keep your streak. Rest days don't count against you.`}
+          </Text>
         </View>
       </ExpandCardModal>
 
@@ -1358,7 +1365,7 @@ export default function DashboardScreen() {
       <CelebrationModal
         visible={streakCelebration !== null}
         title="Streak Milestone!"
-        lines={[`🔥 ${streakCelebration}-day streak!`]}
+        lines={[`${streakCelebration} weeks in a row hitting your workout goal`]}
         onDismiss={() => setStreakCelebration(null)}
       />
 

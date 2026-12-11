@@ -22,6 +22,7 @@ import {
   type InsertWorkoutTemplate, type InsertTemplateExercise, type InsertWorkout, type InsertWorkoutSet,
   type Friendship, type ActiveRoutine, type RoutineDay, type UserBadge,
 } from "../shared/schema.js";
+import { weeklyStreak, weeklyTargetFromRoutine, type WeeklyStreak } from "../shared/streak.js";
 
 // For Supabase connections, parse the URL ourselves and pass explicit params to pg
 // so that pg's URL parser never touches sslmode/uselibpqcompat (which break the pooler).
@@ -1441,7 +1442,17 @@ export const storage = {
   },
 
   async computeStreak(userId: number): Promise<number> {
-    return streakFromDates(await this.getActivityDates(userId));
+    return (await this.getWeeklyStreak(userId)).weeks;
+  },
+
+  /** Weekly streak from workout days against the user's weekly target (from their routine, else 3). */
+  async getWeeklyStreak(userId: number): Promise<WeeklyStreak> {
+    const norm = (raw: unknown) => raw instanceof Date ? raw.toISOString().slice(0, 10) : String(raw).slice(0, 10);
+    const [rows, routine] = await Promise.all([
+      db.select({ date: workouts.date }).from(workouts).where(eq(workouts.userId, userId)),
+      this.getActiveRoutine(userId),
+    ]);
+    return weeklyStreak(rows.map(r => norm(r.date)), weeklyTargetFromRoutine(routine?.days as any), new Date().toISOString().slice(0, 10));
   },
 
   /** Rich score breakdown for leaderboards + friend cards. */
@@ -1451,8 +1462,8 @@ export const storage = {
       .orderBy(desc(nutritionTargets.effectiveDate), desc(nutritionTargets.id)).limit(1);
     const proteinTarget = target[0]?.proteinG ?? 150;
 
-    const [activeDates, wkCount, proteinDayRows, strengthSets] = await Promise.all([
-      this.getActivityDates(userId),
+    const [weekly, wkCount, proteinDayRows, strengthSets] = await Promise.all([
+      this.getWeeklyStreak(userId),
       db.select({ count: sql<number>`count(*)` }).from(workouts).where(eq(workouts.userId, userId)),
       db.select({ date: foodLog.date }).from(foodLog).where(eq(foodLog.userId, userId))
         .groupBy(foodLog.date)
@@ -1460,7 +1471,7 @@ export const storage = {
       this.getStrengthSets(userId),
     ]);
 
-    const streak      = streakFromDates(activeDates);
+    const streak      = weekly.weeks;
     const workoutCnt  = Number(wkCount[0]?.count ?? 0);
     const proteinDays = proteinDayRows.length;
     const prs         = countPRs(sessionBests(strengthSets));
