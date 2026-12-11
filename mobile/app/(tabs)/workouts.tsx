@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useCallback } from "react";
+import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import {
   View, Text, ScrollView, Pressable, Modal, TextInput, Alert,
   ActivityIndicator,
@@ -14,7 +14,7 @@ import { Platform } from "react-native";
 import {
   Zap, Plus, X, Clock, Upload, ChevronRight, Trash2,
   MoreHorizontal, Pencil, Sparkles, Moon, Dumbbell, Share2, Users, Check,
-  Calculator, Trophy,
+  Calculator, Trophy, ChevronLeft,
 } from "lucide-react-native";
 import { PlateCalculator } from "@/components/PlateCalculator";
 import { C, inkA, paperA } from "@/lib/theme";
@@ -79,6 +79,126 @@ function formatDate(dateStr: string): string {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Week row: Sun → Sat with completed workouts; swipe a whole week at a time ──
+const WEEKS_BACK = 52;
+const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const SHORT_MONTH = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+function WeekStrip() {
+  const router = useRouter();
+  const { palette } = useTheme();
+  const { card, cardBorder: border, text, muted } = palette;
+  // Same query as the Home Workouts page (shared cache): about a year of sessions
+  const { data: history = [] } = useQuery<any[]>({
+    queryKey: ["/api/workouts", "expanded"],
+    queryFn:  () => apiRequest("GET", "/api/workouts?limit=200"),
+  });
+  const todayStr = new Date().toLocaleDateString("en-CA");
+
+  // weeks[0] = oldest … weeks[WEEKS_BACK - 1] = this week
+  const weeks = useMemo(() => {
+    const byDate: Record<string, any[]> = {};
+    history.forEach((w: any) => { if (w.completedAt) (byDate[w.date] ??= []).push(w); });
+    const thisSunday = new Date(); thisSunday.setHours(12, 0, 0, 0); thisSunday.setDate(thisSunday.getDate() - thisSunday.getDay());
+    return Array.from({ length: WEEKS_BACK }, (_, k) => {
+      const back = WEEKS_BACK - 1 - k;
+      return DAY_LABELS.map((label, i) => {
+        const d = new Date(thisSunday); d.setDate(thisSunday.getDate() - back * 7 + i);
+        const date = d.toLocaleDateString("en-CA");
+        return { label, date, dayNum: d.getDate(), month: d.getMonth(), done: byDate[date] ?? [] };
+      });
+    });
+  }, [history, todayStr]);
+
+  const scrollRef = useRef<ScrollView>(null);
+  const [rowW, setRowW] = useState(0);
+  const [page, setPage] = useState(WEEKS_BACK - 1);
+  // Start on this week once the row's width is known
+  useEffect(() => {
+    if (rowW > 0) scrollRef.current?.scrollTo({ x: (WEEKS_BACK - 1) * rowW, animated: false });
+  }, [rowW]);
+  const goTo = (p: number) => {
+    const next = Math.max(0, Math.min(WEEKS_BACK - 1, p));
+    scrollRef.current?.scrollTo({ x: next * rowW, animated: true });
+    setPage(next);
+  };
+
+  const week = weeks[page];
+  const first = week[0], last = week[6];
+  const range = first.month === last.month
+    ? `${SHORT_MONTH[first.month]} ${first.dayNum} – ${last.dayNum}`
+    : `${SHORT_MONTH[first.month]} ${first.dayNum} – ${SHORT_MONTH[last.month]} ${last.dayNum}`;
+  const title = page === WEEKS_BACK - 1 ? "This week" : page === WEEKS_BACK - 2 ? "Last week" : range;
+  const weekCount = week.reduce((n, d) => n + d.done.length, 0);
+
+  return (
+    <View style={{ marginTop: 16 }}>
+      {/* Week title with arrows (for mouse users; touch users can swipe) */}
+      <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, marginBottom: 6 }}>
+        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: text }}>{title}</Text>
+        <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, marginLeft: 8 }}>
+          {weekCount} workout{weekCount !== 1 ? "s" : ""}
+        </Text>
+        <View style={{ flex: 1 }} />
+        <Pressable onPress={() => goTo(page - 1)} disabled={page === 0} hitSlop={8} accessibilityLabel="Previous week"
+          style={({ pressed }) => ({ padding: 4, opacity: page === 0 ? 0.25 : pressed ? 0.5 : 1 })}>
+          <ChevronLeft size={18} color={text} />
+        </Pressable>
+        <Pressable onPress={() => goTo(page + 1)} disabled={page === WEEKS_BACK - 1} hitSlop={8} accessibilityLabel="Next week"
+          style={({ pressed }) => ({ padding: 4, marginLeft: 6, opacity: page === WEEKS_BACK - 1 ? 0.25 : pressed ? 0.5 : 1 })}>
+          <ChevronRight size={18} color={text} />
+        </Pressable>
+      </View>
+
+      <View style={{ paddingHorizontal: 12 }} onLayout={e => setRowW(e.nativeEvent.layout.width - 24)}>
+        <ScrollView
+          ref={scrollRef}
+          horizontal pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onScroll={e => { if (rowW > 0) { const p = Math.round(e.nativeEvent.contentOffset.x / rowW); if (p !== page) setPage(Math.max(0, Math.min(WEEKS_BACK - 1, p))); } }}
+        >
+          {rowW > 0 && weeks.map(days => (
+            <View key={days[0].date} style={{ width: rowW, flexDirection: "row", gap: 2 }}>
+              {days.map(day => {
+                const isToday  = day.date === todayStr;
+                const isFuture = day.date > todayStr;
+                const w        = day.done[0];
+                const name     = w ? `${w.name}${day.done.length > 1 ? ` +${day.done.length - 1}` : ""}` : "";
+                return (
+                  <Pressable
+                    key={day.date}
+                    disabled={!w}
+                    onPress={() => w && router.push({ pathname: "/workout-detail/[workoutId]", params: { workoutId: String(w.id) } })}
+                    accessibilityLabel={`${day.label} ${SHORT_MONTH[day.month]} ${day.dayNum}${w ? `, ${name} done` : ""}`}
+                    style={({ pressed }) => ({
+                      flex: 1, alignItems: "center", paddingTop: 8, paddingBottom: 7, borderRadius: 14,
+                      backgroundColor: isToday ? card : "transparent",
+                      borderWidth: 1, borderColor: isToday ? border : "transparent",
+                      opacity: pressed ? 0.7 : 1,
+                    })}
+                  >
+                    <Text style={{ fontFamily: isToday ? "Sora-SemiBold" : "Sora", fontSize: 12, color: isToday ? text : muted }}>{day.label}</Text>
+                    <View style={{
+                      width: 30, height: 30, borderRadius: 15, marginTop: 5, alignItems: "center", justifyContent: "center",
+                      backgroundColor: w ? C.text : "transparent",
+                    }}>
+                      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: w ? C.bg : isFuture ? muted : text }}>{day.dayNum}</Text>
+                    </View>
+                    <Text numberOfLines={1} style={{ fontFamily: "Sora-Medium", fontSize: 8, color: text, marginTop: 4, height: 11, textAlign: "center", alignSelf: "stretch", paddingHorizontal: 1 }}>
+                      {name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
+        </ScrollView>
+      </View>
+    </View>
+  );
+}
+
 export default function WorkoutsScreen() {
   const { palette }   = useTheme();
   const { card, cardBorder: border, text, muted, accent, accentText, bg } = palette;
@@ -189,17 +309,6 @@ export default function WorkoutsScreen() {
   const totalMinutes7d  = recentWorkouts.reduce((s: number, w: any) => s + (w.durationMinutes ?? 0), 0);
   const totalHours7d    = totalMinutes7d > 0 ? `${Math.round((totalMinutes7d / 60) * 10) / 10}h total` : "";
 
-  // This week, Sunday → Saturday, with each day's completed workouts (by the phone's date)
-  const todayStr = new Date().toLocaleDateString("en-CA");
-  const thisWeek = useMemo(() => {
-    const start = new Date(); start.setHours(12, 0, 0, 0); start.setDate(start.getDate() - start.getDay());
-    return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((label, i) => {
-      const d = new Date(start); d.setDate(start.getDate() + i);
-      const date = d.toLocaleDateString("en-CA");
-      const done = workouts.filter((w: any) => w.date === date && w.completedAt);
-      return { label, date, dayNum: d.getDate(), done };
-    });
-  }, [workouts, todayStr]);
 
   // ── Mutations ──
   const createTemplate = useMutation({
@@ -278,40 +387,8 @@ export default function WorkoutsScreen() {
           </View>
         </View>
 
-        {/* This week (Sun → Sat): filled date = workout done, with the routine's name */}
-        <View style={{ flexDirection: "row", gap: 2, paddingHorizontal: 12, marginTop: 16 }}>
-          {thisWeek.map(day => {
-            const isToday  = day.date === todayStr;
-            const isFuture = day.date > todayStr;
-            const first    = day.done[0];
-            const name     = first ? `${first.name}${day.done.length > 1 ? ` +${day.done.length - 1}` : ""}` : "";
-            return (
-              <Pressable
-                key={day.date}
-                disabled={!first}
-                onPress={() => first && router.push({ pathname: "/workout-detail/[workoutId]", params: { workoutId: String(first.id) } })}
-                accessibilityLabel={`${day.label} ${day.dayNum}${first ? `, ${name} done` : ""}`}
-                style={({ pressed }) => ({
-                  flex: 1, alignItems: "center", paddingTop: 8, paddingBottom: 7, borderRadius: 14,
-                  backgroundColor: isToday ? card : "transparent",
-                  borderWidth: 1, borderColor: isToday ? border : "transparent",
-                  opacity: pressed ? 0.7 : 1,
-                })}
-              >
-                <Text style={{ fontFamily: isToday ? "Sora-SemiBold" : "Sora", fontSize: 12, color: isToday ? text : muted }}>{day.label}</Text>
-                <View style={{
-                  width: 30, height: 30, borderRadius: 15, marginTop: 5, alignItems: "center", justifyContent: "center",
-                  backgroundColor: first ? C.text : "transparent",
-                }}>
-                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: first ? C.bg : isFuture ? muted : text }}>{day.dayNum}</Text>
-                </View>
-                <Text numberOfLines={1} style={{ fontFamily: "Sora-Medium", fontSize: 8, color: text, marginTop: 4, height: 11, textAlign: "center", alignSelf: "stretch", paddingHorizontal: 1 }}>
-                  {name}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        {/* Week row (Sun → Sat), swipe for earlier weeks */}
+        <WeekStrip />
 
         {/* Stats */}
         <View style={{ flexDirection: "row", gap: 10, paddingHorizontal: 16, marginTop: 14, marginBottom: 22 }}>
