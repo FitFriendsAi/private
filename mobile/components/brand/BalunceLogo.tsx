@@ -7,7 +7,7 @@ import Svg, { Path } from "react-native-svg";
 const BAR = "M304 122.5 L521 128 L520 178 L303 172.5 Z";
 const A = "M283 440 L389 175 H434 L541 440 H483 L411.5 262 L341 440 Z";
 
-const LETTERS = [
+export const LETTERS = [
   // B (the two counters are cut out by the even-odd fill rule)
   "M87 175 H167 C196 175 218 181 230 194 C241 206 247 222 247 242 C247 266 236 282 221 296 C252 306 270 332 270 366 C270 389 261 409 244 422 C228 434 207 440 180 440 H87 Z " +
   "M144 220 H155 C177 220 191 231 191 248 C191 266 175 278 155 278 H144 Z " +
@@ -26,7 +26,7 @@ const LETTERS = [
   "M1565 175 H1714 V228 H1623 V282 H1714 V333 H1623 V388 H1714 V440 H1565 Z",
 ];
 
-const WORDMARK_BOX = { x: 87, y: 120, w: 1627, h: 325 };
+export const WORDMARK_BOX = { x: 87, y: 120, w: 1627, h: 325 };
 const MARK_BOX = { x: 283, y: 120, w: 258, h: 322 };
 
 export function BalunceWordmark({ width, color = "#000000" }: { width: number; color?: string }) {

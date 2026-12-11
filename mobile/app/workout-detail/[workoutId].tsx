@@ -21,9 +21,12 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiRequest } from "@/lib/api";
 import { useTheme } from "@/hooks/use-theme";
 import { gramsToLbs, lbsToGrams } from "@/lib/utils";
-import { ArrowLeft, Clock, Dumbbell, Scale, BarChart2, Check, Camera, ImagePlus, Trash2, Pencil, X, Maximize2, TrendingUp } from "lucide-react-native";
+import { Share2, ArrowLeft, Clock, Dumbbell, Scale, BarChart2, Check, Camera, ImagePlus, Trash2, Pencil, X, Maximize2, TrendingUp } from "lucide-react-native";
 import { ImageCropModal } from "@/components/ImageCropModal";
 import { C, inkA } from "@/lib/theme";
+import { ShareSheet } from "@/components/share/ShareSheet";
+import type { ShareSpec } from "@/lib/share-card";
+import { useMe } from "@/components/social";
 
 const LIME = C.text;
 
@@ -154,6 +157,8 @@ export default function WorkoutDetailScreen() {
   const { palette }   = useTheme();
   const { card, cardBorder: border, text, muted, bg } = palette;
   const qc            = useQueryClient();
+  const { data: me }  = useMe();
+  const [shareSpec, setShareSpec] = useState<ShareSpec | null>(null);
 
   // ── Queries ──
   const { data: workout, isLoading } = useQuery<any>({
@@ -380,6 +385,25 @@ export default function WorkoutDetailScreen() {
 
   const totalVolLbs = rawSets.reduce((sum, s) => sum + liveWeight(s) * liveReps(s), 0);
 
+  // Share image: heaviest set of the exercises that moved the most weight
+  const openShare = () => {
+    const lifts = exercises
+      .map(ex => {
+        const work = ex.sets.filter((s: any) => !s.isWarmup && liveReps(s) > 0);
+        const best = work.reduce((b: any, s: any) => (!b || liveWeight(s) > liveWeight(b) ? s : b), null);
+        const vol = work.reduce((v: number, s: any) => v + liveWeight(s) * liveReps(s), 0);
+        return { name: ex.name, vol, best: best ? (liveWeight(best) > 0 ? `${liveWeight(best)} lb × ${liveReps(best)}` : `${liveReps(best)} reps`) : "" };
+      })
+      .filter(l => l.best)
+      .sort((a, b) => b.vol - a.vol)
+      .map(({ name, best }) => ({ name, best }));
+    setShareSpec({
+      kind: "workout", name: workout.name || "Workout", date: workout.date || new Date().toLocaleDateString("en-CA"), minutes: workout.durationMinutes ?? null,
+      sets: totalSets, volumeLbs: totalVolLbs, lifts, photo: photoUri,
+      handle: me?.username ? `@${me.username}` : me?.name ?? null,
+    });
+  };
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: bg }} edges={["top"]}>
       {/* ── Header ── */}
@@ -394,7 +418,13 @@ export default function WorkoutDetailScreen() {
         <Text style={{ fontFamily: "Sora-Bold", fontSize: 18, color: text, flex: 1 }} numberOfLines={1}>
           {workout.name}
         </Text>
+        <Pressable onPress={openShare} hitSlop={10} accessibilityLabel="Share workout"
+          style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 6, height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: C.text, opacity: pressed ? 0.7 : 1 })}>
+          <Share2 size={15} color={C.bg} />
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.bg }}>Share</Text>
+        </Pressable>
       </View>
+      <ShareSheet spec={shareSpec} onClose={() => setShareSpec(null)} title="Share workout" />
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}

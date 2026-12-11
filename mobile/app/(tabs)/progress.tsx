@@ -7,13 +7,17 @@ import { apiRequest } from "@/lib/api";
 import { useTheme } from "@/hooks/use-theme";
 import { gramsToLbs, todayStr } from "@/lib/utils";
 import Svg, { Circle, Path, Polyline, Rect, Line } from "react-native-svg";
-import { Scale, Dumbbell, ChevronDown, X, BarChart2, LineChart as LineChartIcon, Camera, Plus, Columns2, Flame } from "lucide-react-native";
+import { Share2, Scale, Dumbbell, ChevronDown, X, BarChart2, LineChart as LineChartIcon, Camera, Plus, Columns2, Flame } from "lucide-react-native";
 import { MuscleHeatmap } from "@/components/MuscleHeatmap";
 import { C, inkA } from "@/lib/theme";
 import { ConsistencyDots } from "@/components/ConsistencyDots";
 import { TrainingChart } from "@/components/TrainingChart";
 import { MonthlyReport } from "@/components/MonthlyReport";
 import { TrophyCaseCard } from "@/components/badges/TrophyCaseCard";
+import { ShareSheet } from "@/components/share/ShareSheet";
+import type { ShareSpec } from "@/lib/share-card";
+import { useMe } from "@/components/social";
+import { useUnits } from "@/lib/weather";
 
 const LIME   = C.text;
 const BLUE   = C.text2;
@@ -714,6 +718,9 @@ export default function ProgressScreen() {
   const [photoViewerIdx, setPhotoViewerIdx] = useState<number | null>(null);
   const [compareMode, setCompareMode]       = useState(false);
   const [compareSelection, setCompareSelection] = useState<number[]>([]);
+  const [shareSpec, setShareSpec]           = useState<ShareSpec | null>(null);
+  const { data: me }                        = useMe();
+  const units                               = useUnits();
 
   const qc = useQueryClient();
 
@@ -721,6 +728,36 @@ export default function ProgressScreen() {
   const { data: targets }           = useQuery<any>({ queryKey: ["/api/targets"], queryFn: () => apiRequest("GET", "/api/targets") });
   const { data: profile }           = useQuery<any>({ queryKey: ["/api/profile"], queryFn: () => apiRequest("GET", "/api/profile") });
   const { data: measurements = [] } = useQuery<any[]>({ queryKey: ["/api/measurements"], queryFn: () => apiRequest("GET", "/api/measurements") });
+
+  /** Before/after share image for two photos (ids in any order). */
+  const shareBeforeAfter = (ids: number[]) => {
+    const pics = ids.map(id => progressPhotos.find((p: any) => p.id === id)).filter(Boolean)
+      .sort((a: any, b: any) => a.date.localeCompare(b.date));
+    if (pics.length !== 2) return;
+    // Weigh-in closest to each photo, within two weeks
+    const near = (iso: string) => {
+      const t = new Date(iso + "T12:00:00").getTime();
+      let best: any = null, bestD = 14 * 86400000;
+      for (const m of measurements) {
+        const d = Math.abs(new Date(m.date + "T12:00:00").getTime() - t);
+        if (d <= bestD) { best = m; bestD = d; }
+      }
+      return best?.weightGrams ?? null;
+    };
+    const g0 = near(pics[0].date), g1 = near(pics[1].date);
+    let weightChange: string | null = null;
+    if (g0 != null && g1 != null && Math.abs(g1 - g0) >= 200) {
+      const diff = units === "metric" ? (g1 - g0) / 1000 : (g1 - g0) / 453.592;
+      weightChange = `${diff > 0 ? "+" : "−"}${Math.abs(diff).toFixed(1)} ${units === "metric" ? "KG" : "LBS"}`;
+    }
+    setShareSpec({
+      kind: "transform",
+      before: { img: pics[0].imageData, date: pics[0].date },
+      after: { img: pics[1].imageData, date: pics[1].date },
+      weightChange,
+      handle: me?.username ? `@${me.username}` : me?.name ?? null,
+    });
+  };
   const { data: exercises = [] }    = useQuery<any[]>({ queryKey: ["/api/exercises"], queryFn: () => apiRequest("GET", "/api/exercises") });
   const { data: loggedIds = [] }    = useQuery<number[]>({ queryKey: ["/api/exercises/logged-ids"], queryFn: () => apiRequest("GET", "/api/exercises/logged-ids") });
   const { data: exHistory = [] }    = useQuery<any[]>({
@@ -1320,6 +1357,17 @@ export default function ProgressScreen() {
             label="PROGRESS PHOTOS"
             right={
               progressPhotos.length >= 2 ? (
+                <View style={{ flexDirection: "row", gap: 16 }}>
+                <Pressable
+                  onPress={() => {
+                    const sorted = [...progressPhotos].sort((a: any, b: any) => a.date.localeCompare(b.date));
+                    shareBeforeAfter([sorted[0].id, sorted[sorted.length - 1].id]);
+                  }}
+                  style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 4, opacity: pressed ? 0.7 : 1 })}
+                >
+                  <Share2 size={14} color={text} />
+                  <Text style={{ fontSize: 12, fontFamily: "Sora-SemiBold", color: text }}>Before & after</Text>
+                </Pressable>
                 <Pressable
                   onPress={() => { setCompareMode(m => !m); setCompareSelection([]); }}
                   style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 4, opacity: pressed ? 0.7 : 1 })}
@@ -1329,6 +1377,7 @@ export default function ProgressScreen() {
                     Compare
                   </Text>
                 </Pressable>
+                </View>
               ) : undefined
             }
           />
@@ -1499,9 +1548,16 @@ export default function ProgressScreen() {
           <SafeAreaView style={{ flex: 1 }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 16 }}>
               <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: "#ffffff" }}>Compare</Text>
-              <Pressable onPress={() => { setCompareSelection([]); setCompareMode(false); }}>
-                <X size={24} color="#ffffff" />
-              </Pressable>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 18 }}>
+                <Pressable onPress={() => { const ids = compareSelection; setCompareSelection([]); setCompareMode(false); shareBeforeAfter(ids); }}
+                  style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 6, height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: "#ffffff", opacity: pressed ? 0.7 : 1 })}>
+                  <Share2 size={15} color="#0A0A0A" />
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: "#0A0A0A" }}>Share</Text>
+                </Pressable>
+                <Pressable onPress={() => { setCompareSelection([]); setCompareMode(false); }}>
+                  <X size={24} color="#ffffff" />
+                </Pressable>
+              </View>
             </View>
             <View style={{ flex: 1, flexDirection: "row", gap: 4 }}>
               {compareSelection.map(id => {
@@ -1520,6 +1576,7 @@ export default function ProgressScreen() {
           </SafeAreaView>
         </View>
       </Modal>
+      <ShareSheet spec={shareSpec} onClose={() => setShareSpec(null)} title="Share your progress" />
     </SafeAreaView>
   );
 }
