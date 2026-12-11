@@ -11,7 +11,7 @@ import { randomBytes } from "crypto";
 import {
   DEFAULT_AUTO_POST, MAX_BODY, MAX_COMMENT, MAX_PHOTOS,
   REPORT_HIDE_AT, REPORT_REASONS,
-  type Audience, type AutoPostPrefs, type FeedPost, type FeedScope, type ReportItem, type ReportReason, type PostAuthor, type PostComment, type PostData, type PostKind, type WorkoutPostData,
+  type Audience, type AutoPostPrefs, type FeedPost, type FeedScope, type ReportItem, type ReportReason, type PostAuthor, type PostComment, type PostData, type PostKind, type WorkoutPostData, type RecapPostData,
 } from "../../shared/posts.js";
 
 const rowsOf = (r: any): any[] => r?.rows ?? [];
@@ -208,11 +208,20 @@ export function postOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor) {
   /** Makes an automatic post once per `ref`, if the user shares that kind of post. Returns the new id or null. */
   async function autoPost(userId: number, kind: Exclude<PostKind, "manual">, ref: string, data: PostData): Promise<number | null> {
     const p = await prefs(userId);
-    const on = kind === "workout" ? p.workouts : kind === "badges" ? p.badges : p.challenges;
+    const on = kind === "recap" ? true : kind === "workout" ? p.workouts : kind === "badges" ? p.badges : p.challenges;
     if (!on) return null;
     const r = await one(sql`INSERT INTO "posts" ("user_id", "kind", "data", "ref", "audience") VALUES (${userId}, ${kind}, ${JSON.stringify(data)}::jsonb, ${ref}, ${p.audience})
       ON CONFLICT ("ref") DO NOTHING RETURNING "id"`);
     return r ? Number(r.id) : null;
+  }
+
+  /** Shares a weekly recap (the user asked to). Once per week; returns the post id. */
+  async function shareRecap(userId: number, recap: RecapPostData, audience: Audience): Promise<number> {
+    await ensure();
+    const ref = `recap:${userId}:${recap.start}`;
+    const r = await one(sql`INSERT INTO "posts" ("user_id", "kind", "data", "ref", "audience") VALUES (${userId}, 'recap', ${JSON.stringify(recap)}::jsonb, ${ref}, ${audience})
+      ON CONFLICT ("ref") DO UPDATE SET "data" = EXCLUDED."data", "audience" = EXCLUDED."audience" RETURNING "id"`);
+    return Number(r.id);
   }
 
   /** Summary of a finished workout, with weights heavier than anything logged before for that exercise. */
@@ -440,6 +449,6 @@ export function postOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor) {
     return r?.data ?? null;
   }
 
-  return { ensure, feed, get, create, prefs, setPrefs, autoPost, postWorkout, workoutSummary, remove, setAudience, setLike, comments, addComment, deleteComment, photo,
+  return { ensure, feed, get, create, prefs, setPrefs, autoPost, postWorkout, workoutSummary, shareRecap, remove, setAudience, setLike, comments, addComment, deleteComment, photo,
     block, unblock, blocked, blockedEither, isBlocked, report, openReports, resolveReport };
 }

@@ -68,6 +68,8 @@ export function challengeOps(db: any) {
         PRIMARY KEY ("challenge_id", "user_id")
       )`);
       await db.execute(sql`CREATE INDEX IF NOT EXISTS "challenge_members_user_idx" ON "challenge_members" ("user_id")`);
+      // Who was ahead when we last sent this member a "passed you" notification
+      await db.execute(sql`ALTER TABLE "challenge_members" ADD COLUMN IF NOT EXISTS "notified_ahead" jsonb`);
     })().catch((err) => { ready = null; throw err; });
     return ready;
   };
@@ -323,6 +325,60 @@ export function challengeOps(db: any) {
     });
   }
 
+  /** Owner only: takes someone else out of the challenge. */
+  async function removeMember(challengeId: number, ownerId: number, memberId: number): Promise<void> {
+    await ensure();
+    const c = await getChallenge(challengeId);
+    if (!c) throw new ChallengeError("Challenge not found.", 404);
+    if (c.ownerId !== ownerId) throw new ChallengeError("Only the person who made the challenge can remove people.", 403);
+    if (memberId === ownerId) throw new ChallengeError("Use Leave to leave your own challenge.");
+    await db.transaction(async (tx: any) => {
+      await tx.execute(sql`DELETE FROM "challenge_members" WHERE "challenge_id" = ${challengeId} AND "user_id" = ${memberId}`);
+      await dropEmptyDuos(tx, challengeId);
+    });
+  }
+
+  /** After a block: takes the blocked person out of challenges the blocker made. */
+  async function removeFromOwned(ownerId: number, memberId: number): Promise<void> {
+    await ensure();
+    const r = await db.execute(sql`SELECT c."id" FROM "challenges" c JOIN "challenge_members" m ON m."challenge_id" = c."id"
+      WHERE c."owner_id" = ${ownerId} AND m."user_id" = ${memberId}`);
+    for (const row of rowsOf(r)) await removeMember(Number(row.id), ownerId, memberId);
+  }
+
+  /** Member ids of a challenge. */
+  async function memberIds(challengeId: number): Promise<number[]> {
+    await ensure();
+    return rowsOf(await db.execute(sql`SELECT "user_id" FROM "challenge_members" WHERE "challenge_id" = ${challengeId}`)).map(x => Number(x.user_id));
+  }
+
+  /** Ids of the user's challenges that are on today. */
+  async function activeIds(userId: number, today: string): Promise<number[]> {
+    await ensure();
+    const r = await db.execute(sql`SELECT c."id" FROM "challenges" c JOIN "challenge_members" m ON m."challenge_id" = c."id"
+      WHERE m."user_id" = ${userId} AND c."start_date" <= ${today}::date AND c."end_date" >= ${today}::date`);
+    return rowsOf(r).map(x => Number(x.id));
+  }
+
+  /**
+   * Names of people (or pairs) who have moved ahead of `userId` since we last
+   * told them, for "X passed you" notifications. Remembers what it told them.
+   */
+  async function newlyAhead(challengeId: number, userId: number, today: string): Promise<{ challenge: Challenge; who: string[] } | null> {
+    const d = await detail(challengeId, userId, today, false);
+    if (!d || !d.detail.days.length) return null;
+    const named = { ...d.detail, members: d.detail.memberRows.map(m => ({ ...m, avatarUrl: null, initials: "", color: "" })) } as any;
+    const ahead = keysAhead(named);
+    const row = await one(sql`SELECT "notified_ahead", "last_ahead" FROM "challenge_members" WHERE "challenge_id" = ${challengeId} AND "user_id" = ${userId}`);
+    const before: string[] | null = Array.isArray(row?.notified_ahead) ? row.notified_ahead : Array.isArray(row?.last_ahead) ? row.last_ahead : null;
+    await db.execute(sql`UPDATE "challenge_members" SET "notified_ahead" = ${JSON.stringify(ahead)}::jsonb
+      WHERE "challenge_id" = ${challengeId} AND "user_id" = ${userId}`);
+    if (!before) return null;
+    const names = new Map(standings(named, 0).map((s: any) => [s.key, s.name]));
+    const who = ahead.filter(k => !before.includes(k)).map(k => names.get(k)!).filter(Boolean);
+    return { challenge: d.detail.challenge, who };
+  }
+
   /** Owner only: name, description and end date. */
   async function update(challengeId: number, userId: number, values: { name?: string; description?: string | null; endDate?: string }): Promise<void> {
     await ensure();
@@ -344,5 +400,5 @@ export function challengeOps(db: any) {
     await db.execute(sql`DELETE FROM "challenges" WHERE "id" = ${challengeId}`);
   }
 
-  return { create, isMember, detail, listIds, preview, join, switchDuo, renameDuo, leave, update, remove, getChallenge: async (id: number) => { await ensure(); return getChallenge(id); } };
+  return { create, isMember, detail, listIds, removeMember, removeFromOwned, memberIds, activeIds, newlyAhead, preview, join, switchDuo, renameDuo, leave, update, remove, getChallenge: async (id: number) => { await ensure(); return getChallenge(id); } };
 }

@@ -3,14 +3,14 @@ import { useState } from "react";
 import { View, Text, Pressable, Image, ActivityIndicator } from "react-native";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Copy, Dumbbell, Award, Trophy, PenSquare } from "lucide-react-native";
+import { Copy, Dumbbell, Award, Trophy, PenSquare, CalendarCheck } from "lucide-react-native";
 import { C } from "@/lib/theme";
 import { loadMore, sourceParam, useFeed, type FeedSource } from "@/lib/posts";
 import { photoUri } from "@/components/social";
 import { postHeadline, type FeedPost } from "@shared/posts";
 
 const GOLD = "#E5B53A";
-const KIND_ICON = { workout: Dumbbell, badges: Award, challenge: Trophy } as const;
+const KIND_ICON = { workout: Dumbbell, badges: Award, challenge: Trophy, recap: CalendarCheck } as const;
 
 export function PostGrid({ authorId, mine, emptyText }: { authorId: number; mine?: boolean; emptyText: string }) {
   const router = useRouter();

@@ -2,6 +2,7 @@ import { Tabs, Redirect } from "expo-router";
 import { View, ActivityIndicator } from "react-native";
 import { useAuth } from "@/hooks/use-auth";
 import { FloatingTabBar } from "@/components/FloatingTabBar";
+import { InstallPrompt } from "@/components/InstallPrompt";
 import { C } from "@/lib/theme";
 
 export default function TabLayout() {
@@ -19,6 +20,7 @@ export default function TabLayout() {
 
   // Five tabs are shown by FloatingTabBar; the other screens are opened from Home, "+" or the profile button on Home.
   return (
+    <>
     <Tabs
       backBehavior="history"
       tabBar={props => <FloatingTabBar {...props} />}
@@ -33,5 +35,7 @@ export default function TabLayout() {
       <Tabs.Screen name="friends" />
       <Tabs.Screen name="settings" />
     </Tabs>
+    <InstallPrompt />
+    </>
   );
 }

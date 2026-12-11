@@ -11,7 +11,9 @@ export type Audience = "everyone" | "followers";
 /** Which feed: people you follow (any audience), or everyone's public posts */
 export type FeedScope = "following" | "everyone";
 
-export type PostKind = "manual" | "workout" | "badges" | "challenge";
+import type { WeekRecap } from "./recap";
+
+export type PostKind = "manual" | "workout" | "badges" | "challenge" | "recap";
 
 export interface WorkoutPostData {
   workoutId: number;
@@ -31,7 +33,8 @@ export interface ChallengePostData {
   metric: string; total: string; members: number; partner: string | null;
 }
 
-export type PostData = WorkoutPostData | BadgesPostData | ChallengePostData | Record<string, never>;
+export type RecapPostData = WeekRecap;
+export type PostData = WorkoutPostData | BadgesPostData | ChallengePostData | RecapPostData | Record<string, never>;
 
 export interface PostAuthor { id: number; name: string; username: string | null; avatarUrl: string | null; initials: string; color: string }
 
@@ -103,9 +106,19 @@ export function postHeadline(p: Pick<FeedPost, "kind" | "data" | "body">): strin
       const d = p.data as ChallengePostData;
       return d.result === "team" ? `Hit the team goal in ${d.name}` : `Won ${d.name}`;
     }
+    case "recap": {
+      const d = p.data as RecapPostData;
+      return `My week: ${d.workouts} ${d.workouts === 1 ? "workout" : "workouts"}${d.newBests.length ? `, ${d.newBests.length} new ${d.newBests.length === 1 ? "best" : "bests"}` : ""}`;
+    }
     default:
       return p.body ?? "";
   }
+}
+
+/** "Dec 1 – 7" */
+export function weekLabel(start: string, end: string): string {
+  const f = (ymd: string, month: boolean) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", month ? { month: "short", day: "numeric", timeZone: "UTC" } : { day: "numeric", timeZone: "UTC" });
+  return `${f(start, true)} – ${f(end, start.slice(5, 7) !== end.slice(5, 7))}`;
 }
 
 export function timeAgo(iso: string, now = Date.now()): string {

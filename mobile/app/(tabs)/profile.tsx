@@ -3,12 +3,13 @@ import { ScrollView, View, Text, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { Settings, Sparkles, ChevronRight, Pencil, Ban, Flag } from "lucide-react-native";
+import { Settings, Sparkles, ChevronRight, Pencil, Ban, Flag, Camera, CalendarCheck } from "lucide-react-native";
 import { apiRequest } from "@/lib/api";
 import { WebsiteLink, useMe, useFollows } from "@/components/social";
 import { ProfileHeader, FeedRow, DateSquare, ago } from "@/components/profile/ProfileHeader";
 import { BadgeEmblem } from "@/components/badges/BadgeEmblem";
 import { PostGrid } from "@/components/feed/PostGrid";
+import { RecapBanner } from "@/components/feed/RecapBanner";
 import type { BadgeDef } from "@shared/badges";
 import { C, getAppearance, setAppearance, type Appearance } from "@/lib/theme";
 
@@ -55,6 +56,7 @@ export default function ProfileScreen() {
         />
         <View style={{ paddingHorizontal: 20, paddingTop: 6 }}>
           {tab === "Posts" && me?.id && <PostGrid authorId={me.id} mine emptyText="Your posts show up here, along with your shared workouts, badges and challenge wins." />}
+          {tab === "Activity" && <View style={{ paddingHorizontal: 16, paddingTop: 12 }}><RecapBanner /></View>}
           {tab === "Activity" && <ActivityTab />}
           {tab === "Badges" && <BadgesTab />}
           {tab === "About" && <AboutTab me={me} />}
@@ -134,6 +136,7 @@ function AboutTab({ me }: { me: any }) {
 
       {[
         { title: "AI Coach", sub: "Your plan, weekly check-ins and goals", Icon: Sparkles, go: () => router.navigate("/(tabs)/goals") },
+        { title: "Weekly recap", sub: "Your week in numbers, ready to share", Icon: CalendarCheck, go: () => router.push("/recap" as any) },
         { title: "Settings", sub: "Body profile, weigh-ins, sign out", Icon: Settings, go: () => router.navigate("/(tabs)/settings") },
         { title: "Blocked accounts", sub: "People you've blocked", Icon: Ban, go: () => router.push("/blocked" as any) },
         ...(me?.isAdmin ? [{ title: "Reports", sub: "Review reported posts and comments", Icon: Flag, go: () => router.push("/moderation" as any) }] : []),

@@ -246288,6 +246288,7 @@ function challengeOps(db2) {
         PRIMARY KEY ("challenge_id", "user_id")
       )`);
       await db2.execute(sql`CREATE INDEX IF NOT EXISTS "challenge_members_user_idx" ON "challenge_members" ("user_id")`);
+      await db2.execute(sql`ALTER TABLE "challenge_members" ADD COLUMN IF NOT EXISTS "notified_ahead" jsonb`);
     })().catch((err) => {
       ready = null;
       throw err;
@@ -246516,6 +246517,47 @@ function challengeOps(db2) {
       else if (c3.ownerId === userId) await tx.execute(sql`UPDATE "challenges" SET "owner_id" = ${Number(next.user_id)} WHERE "id" = ${challengeId}`);
     });
   }
+  async function removeMember(challengeId, ownerId, memberId) {
+    await ensure();
+    const c3 = await getChallenge(challengeId);
+    if (!c3) throw new ChallengeError("Challenge not found.", 404);
+    if (c3.ownerId !== ownerId) throw new ChallengeError("Only the person who made the challenge can remove people.", 403);
+    if (memberId === ownerId) throw new ChallengeError("Use Leave to leave your own challenge.");
+    await db2.transaction(async (tx) => {
+      await tx.execute(sql`DELETE FROM "challenge_members" WHERE "challenge_id" = ${challengeId} AND "user_id" = ${memberId}`);
+      await dropEmptyDuos(tx, challengeId);
+    });
+  }
+  async function removeFromOwned(ownerId, memberId) {
+    await ensure();
+    const r2 = await db2.execute(sql`SELECT c."id" FROM "challenges" c JOIN "challenge_members" m ON m."challenge_id" = c."id"
+      WHERE c."owner_id" = ${ownerId} AND m."user_id" = ${memberId}`);
+    for (const row of rowsOf2(r2)) await removeMember(Number(row.id), ownerId, memberId);
+  }
+  async function memberIds(challengeId) {
+    await ensure();
+    return rowsOf2(await db2.execute(sql`SELECT "user_id" FROM "challenge_members" WHERE "challenge_id" = ${challengeId}`)).map((x2) => Number(x2.user_id));
+  }
+  async function activeIds(userId, today2) {
+    await ensure();
+    const r2 = await db2.execute(sql`SELECT c."id" FROM "challenges" c JOIN "challenge_members" m ON m."challenge_id" = c."id"
+      WHERE m."user_id" = ${userId} AND c."start_date" <= ${today2}::date AND c."end_date" >= ${today2}::date`);
+    return rowsOf2(r2).map((x2) => Number(x2.id));
+  }
+  async function newlyAhead(challengeId, userId, today2) {
+    const d2 = await detail(challengeId, userId, today2, false);
+    if (!d2 || !d2.detail.days.length) return null;
+    const named = { ...d2.detail, members: d2.detail.memberRows.map((m3) => ({ ...m3, avatarUrl: null, initials: "", color: "" })) };
+    const ahead = keysAhead(named);
+    const row = await one(sql`SELECT "notified_ahead", "last_ahead" FROM "challenge_members" WHERE "challenge_id" = ${challengeId} AND "user_id" = ${userId}`);
+    const before = Array.isArray(row?.notified_ahead) ? row.notified_ahead : Array.isArray(row?.last_ahead) ? row.last_ahead : null;
+    await db2.execute(sql`UPDATE "challenge_members" SET "notified_ahead" = ${JSON.stringify(ahead)}::jsonb
+      WHERE "challenge_id" = ${challengeId} AND "user_id" = ${userId}`);
+    if (!before) return null;
+    const names = new Map(standings(named, 0).map((s2) => [s2.key, s2.name]));
+    const who = ahead.filter((k2) => !before.includes(k2)).map((k2) => names.get(k2)).filter(Boolean);
+    return { challenge: d2.detail.challenge, who };
+  }
   async function update(challengeId, userId, values) {
     await ensure();
     const c3 = await getChallenge(challengeId);
@@ -246534,7 +246576,7 @@ function challengeOps(db2) {
     if (c3.ownerId !== userId) throw new ChallengeError("Only the person who made the challenge can delete it.", 403);
     await db2.execute(sql`DELETE FROM "challenges" WHERE "id" = ${challengeId}`);
   }
-  return { create, isMember, detail, listIds, preview, join, switchDuo, renameDuo, leave, update, remove, getChallenge: async (id) => {
+  return { create, isMember, detail, listIds, removeMember, removeFromOwned, memberIds, activeIds, newlyAhead, preview, join, switchDuo, renameDuo, leave, update, remove, getChallenge: async (id) => {
     await ensure();
     return getChallenge(id);
   } };
@@ -246739,11 +246781,18 @@ function postOps(db2, toAuthor) {
   }
   async function autoPost(userId, kind2, ref, data) {
     const p3 = await prefs(userId);
-    const on = kind2 === "workout" ? p3.workouts : kind2 === "badges" ? p3.badges : p3.challenges;
+    const on = kind2 === "recap" ? true : kind2 === "workout" ? p3.workouts : kind2 === "badges" ? p3.badges : p3.challenges;
     if (!on) return null;
     const r2 = await one(sql`INSERT INTO "posts" ("user_id", "kind", "data", "ref", "audience") VALUES (${userId}, ${kind2}, ${JSON.stringify(data)}::jsonb, ${ref}, ${p3.audience})
       ON CONFLICT ("ref") DO NOTHING RETURNING "id"`);
     return r2 ? Number(r2.id) : null;
+  }
+  async function shareRecap(userId, recap, audience) {
+    await ensure();
+    const ref = `recap:${userId}:${recap.start}`;
+    const r2 = await one(sql`INSERT INTO "posts" ("user_id", "kind", "data", "ref", "audience") VALUES (${userId}, 'recap', ${JSON.stringify(recap)}::jsonb, ${ref}, ${audience})
+      ON CONFLICT ("ref") DO UPDATE SET "data" = EXCLUDED."data", "audience" = EXCLUDED."audience" RETURNING "id"`);
+    return Number(r2.id);
   }
   async function workoutSummary(userId, workoutId) {
     const w2 = await one(sql`SELECT "id", "name", "duration_minutes", "date"::text AS date FROM "workouts" WHERE "id" = ${workoutId} AND "user_id" = ${userId}`);
@@ -246956,6 +247005,7 @@ function postOps(db2, toAuthor) {
     autoPost,
     postWorkout,
     workoutSummary,
+    shareRecap,
     remove,
     setAudience,
     setLike,
@@ -246972,6 +247022,190 @@ function postOps(db2, toAuthor) {
     openReports,
     resolveReport
   };
+}
+
+// server/services/inbox.ts
+var rowsOf4 = (r2) => r2?.rows ?? [];
+function inboxOps(db2, toAuthor, ready) {
+  let made = null;
+  const ensure = () => {
+    made ??= (async () => {
+      await ready();
+      await db2.execute(sql`CREATE TABLE IF NOT EXISTS "notifications" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "user_id" integer NOT NULL REFERENCES "users"("id"),
+        "actor_id" integer REFERENCES "users"("id"),
+        "kind" text NOT NULL,
+        "post_id" integer,
+        "comment_id" integer,
+        "challenge_id" integer,
+        "text" text,
+        "data" jsonb NOT NULL DEFAULT '{}'::jsonb,
+        "ref" text,
+        "created_at" timestamp DEFAULT now() NOT NULL,
+        "read_at" timestamp
+      )`);
+      await db2.execute(sql`CREATE INDEX IF NOT EXISTS "notifications_user_idx" ON "notifications" ("user_id", "id")`);
+      await db2.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "notifications_ref_idx" ON "notifications" ("user_id", "ref") WHERE "ref" IS NOT NULL`);
+    })().catch((err) => {
+      made = null;
+      throw err;
+    });
+    return made;
+  };
+  const one = async (q2) => rowsOf4(await db2.execute(q2))[0];
+  const blocked = (a2, b2) => sql`EXISTS (SELECT 1 FROM "user_blocks" x
+    WHERE (x."blocker_id" = ${a2} AND x."blocked_id" = ${b2}) OR (x."blocker_id" = ${b2} AND x."blocked_id" = ${a2}))`;
+  async function notify(userId, actorId, kind2, n2 = {}) {
+    await ensure();
+    if (actorId === userId) return false;
+    if (actorId && (await one(sql`SELECT ${blocked(userId, sql`${actorId}::int`)} AS b`))?.b) return false;
+    const vals = sql`${userId}, ${actorId}, ${kind2}, ${n2.postId ?? null}, ${n2.commentId ?? null}, ${n2.challengeId ?? null},
+      ${n2.text?.slice(0, 200) ?? null}, ${JSON.stringify(n2.data ?? {})}::jsonb, ${n2.ref ?? null}`;
+    if (n2.ref) {
+      await db2.execute(sql`INSERT INTO "notifications" ("user_id", "actor_id", "kind", "post_id", "comment_id", "challenge_id", "text", "data", "ref")
+        VALUES (${vals}) ON CONFLICT ("user_id", "ref") WHERE "ref" IS NOT NULL
+        DO UPDATE SET "created_at" = now(), "read_at" = NULL, "actor_id" = EXCLUDED."actor_id", "text" = EXCLUDED."text", "data" = EXCLUDED."data"`);
+    } else {
+      await db2.execute(sql`INSERT INTO "notifications" ("user_id", "actor_id", "kind", "post_id", "comment_id", "challenge_id", "text", "data", "ref") VALUES (${vals})`);
+    }
+    return true;
+  }
+  async function retract(userId, ref) {
+    await ensure();
+    await db2.execute(sql`DELETE FROM "notifications" WHERE "user_id" = ${userId} AND "ref" = ${ref}`);
+  }
+  async function list(userId, limit = 60) {
+    await ensure();
+    const r2 = await db2.execute(sql`SELECT n.*, a."name", a."username", a."avatar_updated_at",
+        p."id" AS p_id, p."kind" AS p_kind, p."body" AS p_body,
+        (SELECT f."id" || '?k=' || f."key" FROM "post_photos" f WHERE f."post_id" = p."id" ORDER BY f."idx" LIMIT 1) AS p_photo
+      FROM "notifications" n
+      LEFT JOIN "users" a ON a."id" = n."actor_id"
+      LEFT JOIN "posts" p ON p."id" = n."post_id"
+      WHERE n."user_id" = ${userId}
+        AND (n."actor_id" IS NULL OR NOT ${blocked(userId, sql`n."actor_id"`)})
+        AND (n."post_id" IS NULL OR p."id" IS NOT NULL)
+      ORDER BY n."created_at" DESC, n."id" DESC LIMIT ${limit}`);
+    return rowsOf4(r2).map((x2) => ({
+      id: Number(x2.id),
+      kind: x2.kind,
+      createdAt: new Date(x2.created_at).toISOString(),
+      read: !!x2.read_at,
+      actor: x2.actor_id ? toAuthor({ id: Number(x2.actor_id), name: x2.name, username: x2.username ?? null, avatarUpdatedAt: x2.avatar_updated_at ? new Date(x2.avatar_updated_at) : null }) : null,
+      postId: x2.post_id == null ? null : Number(x2.post_id),
+      challengeId: x2.challenge_id == null ? null : Number(x2.challenge_id),
+      text: x2.text ?? null,
+      data: x2.data ?? {},
+      preview: x2.p_id ? { photoUrl: x2.p_photo ? `/api/post-photos/${x2.p_photo}` : null, text: x2.p_kind === "manual" ? x2.p_body ?? null : null } : null
+    }));
+  }
+  async function unread(userId) {
+    await ensure();
+    const r2 = await one(sql`SELECT count(*)::int AS n FROM "notifications" n
+      WHERE n."user_id" = ${userId} AND n."read_at" IS NULL AND (n."actor_id" IS NULL OR NOT ${blocked(userId, sql`n."actor_id"`)})`);
+    return Number(r2?.n ?? 0);
+  }
+  async function markRead(userId) {
+    await ensure();
+    await db2.execute(sql`UPDATE "notifications" SET "read_at" = now() WHERE "user_id" = ${userId} AND "read_at" IS NULL`);
+  }
+  async function lastNudge(from, to) {
+    await ensure();
+    const r2 = await one(sql`SELECT max("created_at") AS t FROM "notifications" WHERE "user_id" = ${to} AND "actor_id" = ${from} AND "kind" = 'nudge'`);
+    return r2?.t ? new Date(r2.t) : null;
+  }
+  return { ensure, notify, retract, list, unread, markRead, lastNudge };
+}
+
+// shared/recap.ts
+function mondayOf(ymd2) {
+  const d2 = /* @__PURE__ */ new Date(`${ymd2}T12:00:00Z`);
+  const dow = (d2.getUTCDay() + 6) % 7;
+  return shiftYmd(ymd2, -dow);
+}
+var e1rm = (lbs2, reps) => reps === 1 ? lbs2 : lbs2 * (1 + reps / 30);
+function weekBests(sets, start, end) {
+  const before = /* @__PURE__ */ new Map();
+  const during = /* @__PURE__ */ new Map();
+  for (const s2 of sets) {
+    if (s2.lbs <= 0 || s2.reps <= 0 || s2.date > end) continue;
+    const v2 = e1rm(s2.lbs, s2.reps);
+    const m3 = s2.date < start ? before : during;
+    if (v2 > (m3.get(s2.exercise) ?? 0)) m3.set(s2.exercise, v2);
+  }
+  const out = [];
+  for (const [name, v2] of during) {
+    const prev = before.get(name);
+    if (prev && v2 > prev + 0.05) out.push({ name, e1rmLbs: Math.round(v2), previousLbs: Math.round(prev) });
+  }
+  return out.sort((a2, b2) => b2.e1rmLbs - b2.previousLbs - (a2.e1rmLbs - a2.previousLbs)).slice(0, 5);
+}
+function streakAsOf(workoutDates, monday) {
+  const weeks = new Set(workoutDates.map(mondayOf));
+  let w2 = weeks.has(monday) ? monday : shiftYmd(monday, -7);
+  let n2 = 0;
+  while (weeks.has(w2)) {
+    n2++;
+    w2 = shiftYmd(w2, -7);
+  }
+  return n2;
+}
+
+// server/services/recap.ts
+var rowsOf5 = (r2) => r2?.rows ?? [];
+var G_PER_LB = 453.592;
+function recapOps(db2) {
+  const rows = async (q2) => rowsOf5(await db2.execute(q2));
+  const tableExists = async (name) => !!rowsOf5(await db2.execute(sql`SELECT to_regclass(${name}) IS NOT NULL AS ok`))[0]?.ok;
+  async function training(userId, start, end) {
+    const r2 = (await rows(sql`SELECT count(DISTINCT w."id")::int AS workouts,
+        coalesce(sum(DISTINCT w."duration_minutes"), 0)::int AS minutes_unused,
+        count(s."id")::int AS sets, coalesce(sum(s."weight_grams"::float * s."reps"), 0)::float AS volume_g
+      FROM "workouts" w LEFT JOIN "workout_sets" s ON s."workout_id" = w."id" AND NOT coalesce(s."is_warmup", false) AND s."reps" > 0
+      WHERE w."user_id" = ${userId} AND w."date" BETWEEN ${start}::date AND ${end}::date AND w."completed_at" IS NOT NULL`))[0];
+    const mins = (await rows(sql`SELECT coalesce(sum("duration_minutes"), 0)::int AS m FROM "workouts"
+      WHERE "user_id" = ${userId} AND "date" BETWEEN ${start}::date AND ${end}::date AND "completed_at" IS NOT NULL`))[0];
+    return { workouts: Number(r2?.workouts ?? 0), minutes: Number(mins?.m ?? 0), sets: Number(r2?.sets ?? 0), volumeLbs: Math.round(Number(r2?.volume_g ?? 0) / G_PER_LB) };
+  }
+  async function week(userId, day, start) {
+    const monday = mondayOf(start ?? day);
+    const sunday = shiftYmd(monday, 6);
+    const end = sunday < day ? sunday : day;
+    const [now, prev] = await Promise.all([training(userId, monday, sunday), training(userId, shiftYmd(monday, -7), shiftYmd(monday, -1))]);
+    const sets = (await rows(sql`SELECT e."name", w."date"::text AS d, s."weight_grams", s."reps"
+      FROM "workout_sets" s JOIN "workouts" w ON w."id" = s."workout_id" JOIN "exercises" e ON e."id" = s."exercise_id"
+      WHERE w."user_id" = ${userId} AND w."date" <= ${sunday}::date AND NOT coalesce(s."is_warmup", false)
+        AND s."weight_grams" > 0 AND s."reps" > 0`)).map((x2) => ({ exercise: String(x2.name), date: String(x2.d).slice(0, 10), lbs: Number(x2.weight_grams) / G_PER_LB, reps: Number(x2.reps) }));
+    const dates = (await rows(sql`SELECT DISTINCT "date"::text AS d FROM "workouts" WHERE "user_id" = ${userId} AND "completed_at" IS NOT NULL AND "date" <= ${sunday}::date`)).map((x2) => String(x2.d).slice(0, 10));
+    let steps = 0, stepDays = 0;
+    if (await tableExists("daily_activity")) {
+      const a2 = (await rows(sql`SELECT coalesce(sum("steps"), 0)::int AS s, count(*) FILTER (WHERE "steps" > 0)::int AS n
+        FROM "daily_activity" WHERE "user_id" = ${userId} AND "date" BETWEEN ${monday}::date AND ${sunday}::date`))[0];
+      steps = Number(a2?.s ?? 0);
+      stepDays = Number(a2?.n ?? 0);
+    }
+    const t2 = (await rows(sql`SELECT "protein_g" FROM "nutrition_targets" WHERE "user_id" = ${userId}
+      ORDER BY "effective_date" DESC, "id" DESC LIMIT 1`))[0];
+    const proteinTarget = Number(t2?.protein_g ?? 150);
+    const food = await rows(sql`SELECT "date"::text AS d, coalesce(sum("protein_actual"), 0)::float AS p FROM "food_log"
+      WHERE "user_id" = ${userId} AND "date" BETWEEN ${monday}::date AND ${sunday}::date GROUP BY 1`);
+    return {
+      start: monday,
+      end: sunday,
+      partial: end < sunday,
+      ...now,
+      newBests: weekBests(sets, monday, sunday),
+      streakWeeks: streakAsOf(dates, monday),
+      steps,
+      stepDays,
+      foodDays: food.length,
+      proteinDays: food.filter((f3) => Number(f3.p) >= proteinTarget * 0.9).length,
+      proteinTarget,
+      previous: { workouts: prev.workouts, volumeLbs: prev.volumeLbs }
+    };
+  }
+  return { week };
 }
 
 // shared/streak.ts
@@ -247118,6 +247352,8 @@ var storage = {
   challenges,
   // ── Feed posts (see server/services/posts.ts); routes supply how authors are shown ──
   postsWith: (toAuthor) => postOps(db, toAuthor),
+  recap: recapOps(db),
+  inboxWith: (toAuthor, ready) => inboxOps(db, toAuthor, ready),
   // ── Users ──────────────────────────────────────────────────────────────────
   async createUser(data) {
     const [user] = await db.insert(users).values(data).returning();
@@ -247851,7 +248087,7 @@ var storage = {
       const key = toDateStr(r2.date);
       const w2 = r2.weightGrams ?? 0;
       const rep = r2.reps ?? 0;
-      const e1rm = rep > 0 ? w2 * (1 + rep / 30) : w2;
+      const e1rm2 = rep > 0 ? w2 * (1 + rep / 30) : w2;
       const setVol = w2 * rep;
       const cur = byDate.get(key) ?? {
         maxW: 0,
@@ -247864,7 +248100,7 @@ var storage = {
       };
       byDate.set(key, {
         maxW: Math.max(cur.maxW, w2),
-        bestE1rm: Math.max(cur.bestE1rm, e1rm),
+        bestE1rm: Math.max(cur.bestE1rm, e1rm2),
         bestSetVol: Math.max(cur.bestSetVol, setVol),
         sessionVol: cur.sessionVol + setVol,
         totalReps: cur.totalReps + rep,
@@ -259193,6 +259429,15 @@ async function weekProgress(userId, since) {
   };
 }
 
+// shared/notifications.ts
+var NUDGE_EVERY_HOURS = 24;
+var MAX_NUDGE_TEXT = 140;
+function mentionsIn(text2) {
+  const out = /* @__PURE__ */ new Set();
+  for (const m3 of text2.matchAll(/(^|[^a-z0-9._@])@([a-z0-9._]{3,20})/gi)) out.add(m3[2].toLowerCase().replace(/\.+$/, ""));
+  return [...out].slice(0, 10);
+}
+
 // server/routes.ts
 function requireAuth(req, res) {
   if (req.isAuthenticated()) return true;
@@ -260719,7 +260964,10 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       if (typeof data.startedAt === "string") data.startedAt = new Date(data.startedAt);
       const w2 = await storage.updateWorkout(Number(req.params.id), userId, data);
       if (!w2) return res.sendStatus(404);
-      if (req.body?.completedAt && String(w2.date) >= shiftYmd((/* @__PURE__ */ new Date()).toISOString().slice(0, 10), -2)) void posts.postWorkout(userId, w2.id).catch((err) => console.warn("[posts] workout post failed:", err?.message ?? err));
+      if (req.body?.completedAt && String(w2.date) >= shiftYmd((/* @__PURE__ */ new Date()).toISOString().slice(0, 10), -2)) {
+        void posts.postWorkout(userId, w2.id).catch((err) => console.warn("[posts] workout post failed:", err?.message ?? err));
+        void notifyPassed(userId, String(w2.date)).catch((err) => console.warn("[notify] passed failed:", err?.message ?? err));
+      }
       if (req.body?.completedAt && w2.templateId != null) {
         const routine = await storage.getActiveRoutine(userId);
         if (routine) {
@@ -261659,7 +261907,12 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const duo = req.body?.duo == null ? null : duoChoice.safeParse(req.body.duo);
     if (duo && !duo.success) return res.status(400).json({ message: "Pick a pair to join." });
     try {
-      res.json(await storage.challenges.join(code, req.user.id, duo ? duo.data : null, clientToday(req.body?.today)));
+      const me2 = req.user.id;
+      const c3 = await storage.challenges.join(code, me2, duo ? duo.data : null, clientToday(req.body?.today));
+      res.json(c3);
+      for (const other of await storage.challenges.memberIds(c3.id)) {
+        notify(other, me2, "challenge_joined", { challengeId: c3.id, data: { challenge: c3.name }, ref: `joined:${c3.id}:${me2}` });
+      }
     } catch (err) {
       challengeFail(res, err, "Couldn't join the challenge.");
     }
@@ -261721,6 +261974,18 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       challengeFail(res, err, "Couldn't leave the challenge.");
     }
   });
+  app2.delete("/api/challenges/:id/members/:userId", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = challengeIdOf(req.params.id);
+    const member = Number(req.params.userId);
+    if (!id || !Number.isInteger(member)) return res.status(400).json({ message: "Invalid request" });
+    try {
+      await storage.challenges.removeMember(id, req.user.id, member);
+      res.json({ ok: true });
+    } catch (err) {
+      challengeFail(res, err, "Couldn't remove them.");
+    }
+  });
   app2.post("/api/challenges/:id/duo", async (req, res) => {
     if (!requireAuth(req, res)) return;
     const id = challengeIdOf(req.params.id);
@@ -261745,14 +262010,112 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       challengeFail(res, err, "Couldn't rename your pair.");
     }
   });
-  const posts = storage.postsWith((u2) => ({
+  const postAuthor = (u2) => ({
     id: u2.id,
     name: u2.name,
     username: u2.username,
     avatarUrl: avatarUrl(u2),
     initials: (u2.name[0] ?? "?").toUpperCase(),
     color: friendColor(u2.id)
-  }));
+  });
+  const posts = storage.postsWith(postAuthor);
+  const inbox = storage.inboxWith(postAuthor, () => posts.ensure());
+  const notify = (userId, actorId, kind2, n2 = {}) => {
+    inbox.notify(userId, actorId, kind2, n2).catch((err) => console.warn("[notify]", kind2, err?.message ?? err));
+  };
+  const notifyMentions = async (actorId, postId, text2, skip = []) => {
+    for (const name of mentionsIn(text2)) {
+      const u2 = await storage.getUserByUsername(name).catch(() => void 0);
+      if (!u2 || u2.id === actorId || skip.includes(u2.id)) continue;
+      if (!await posts.get(u2.id, postId)) continue;
+      notify(u2.id, actorId, "mention", { postId, text: text2.slice(0, 200) });
+    }
+  };
+  const notifyPassed = async (userId, today2) => {
+    for (const cid of await storage.challenges.activeIds(userId, today2)) {
+      for (const other of await storage.challenges.memberIds(cid)) {
+        if (other === userId) continue;
+        const r2 = await storage.challenges.newlyAhead(cid, other, today2);
+        if (r2?.who.length) notify(other, userId, "challenge_passed", { challengeId: cid, data: { challenge: r2.challenge.name, who: r2.who } });
+      }
+    }
+  };
+  app2.get("/api/notifications", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try {
+      res.json(await inbox.list(req.user.id));
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ message: "Couldn't load notifications." });
+    }
+  });
+  app2.get("/api/notifications/unread", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try {
+      res.json({ count: await inbox.unread(req.user.id) });
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ message: "Couldn't load notifications." });
+    }
+  });
+  app2.post("/api/notifications/read", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try {
+      await inbox.markRead(req.user.id);
+      res.json({ ok: true });
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ message: "Couldn't update notifications." });
+    }
+  });
+  const recaps = storage.recap;
+  const ymdOrNull = (v2) => typeof v2 === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v2) ? v2 : void 0;
+  app2.get("/api/recap", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try {
+      res.json(await recaps.week(req.user.id, clientToday(req.query.today), ymdOrNull(req.query.week)));
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ message: "Couldn't build your recap." });
+    }
+  });
+  app2.post("/api/recap/share", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const me2 = req.user.id;
+    try {
+      const recap = await recaps.week(me2, clientToday(req.body?.today), ymdOrNull(req.body?.week));
+      if (!recap.workouts && !recap.steps && !recap.foodDays) return res.status(400).json({ message: "Nothing to share for this week yet." });
+      const audience = isAudience(req.body?.audience) ? req.body.audience : (await posts.prefs(me2)).audience;
+      const id = await posts.shareRecap(me2, recap, audience);
+      res.json(await posts.get(me2, id));
+    } catch (err) {
+      postFail(res, err, "Couldn't share your recap.");
+    }
+  });
+  app2.post("/api/nudges/:userId", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const me2 = req.user.id;
+    const to = Number(req.params.userId);
+    if (!Number.isInteger(to) || to === me2) return res.status(400).json({ message: "Invalid person" });
+    const text2 = typeof req.body?.text === "string" ? req.body.text.trim().slice(0, MAX_NUDGE_TEXT) || null : null;
+    try {
+      if (await posts.isBlocked(me2, to)) return res.status(404).json({ message: "User not found" });
+      const shareChallenge = async () => {
+        for (const cid of await storage.challenges.listIds(me2)) if ((await storage.challenges.memberIds(cid)).includes(to)) return true;
+        return false;
+      };
+      if (!await storage.canInteract(me2, to) && !await shareChallenge()) return res.status(403).json({ message: "You can nudge people you follow, who follow you, or who are in a challenge with you." });
+      const last = await inbox.lastNudge(me2, to);
+      if (last && Date.now() - last.getTime() < NUDGE_EVERY_HOURS * 36e5) {
+        return res.status(429).json({ message: "You've already nudged them today." });
+      }
+      await inbox.notify(to, me2, "nudge", { text: text2 });
+      res.json({ ok: true });
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ message: "Couldn't send the nudge." });
+    }
+  });
   const postIdOf = (raw) => {
     const id = Number(raw);
     return Number.isInteger(id) && id > 0 ? id : null;
@@ -261832,13 +262195,11 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     if (!requireAuth(req, res)) return;
     const photos = Array.isArray(req.body?.photos) ? req.body.photos : [];
     try {
-      const id = await posts.create(
-        req.user.id,
-        typeof req.body?.body === "string" ? req.body.body : null,
-        photos,
-        isAudience(req.body?.audience) ? req.body.audience : "followers"
-      );
+      const body = typeof req.body?.body === "string" ? req.body.body : null;
+      const id = await posts.create(req.user.id, body, photos, isAudience(req.body?.audience) ? req.body.audience : "followers");
       res.json(await posts.get(req.user.id, id));
+      if (body) void notifyMentions(req.user.id, id, body).catch(() => {
+      });
     } catch (err) {
       postFail(res, err, "Couldn't share your post.");
     }
@@ -261899,6 +262260,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     if (!target || !await storage.getUserById(target)) return res.status(404).json({ message: "User not found" });
     try {
       await posts.block(req.user.id, target);
+      await storage.challenges.removeFromOwned(req.user.id, target);
       res.json({ ok: true });
     } catch (err) {
       postFail(res, err, "Couldn't block them.");
@@ -261962,8 +262324,17 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     if (!requireAuth(req, res)) return;
     const id = postIdOf(req.params.id);
     if (!id) return res.status(400).json({ message: "Invalid post" });
+    const me2 = req.user.id;
     try {
-      res.json(await posts.setLike(req.user.id, id, req.body?.liked !== false));
+      const on = req.body?.liked !== false;
+      const r2 = await posts.setLike(me2, id, on);
+      res.json(r2);
+      const p3 = await posts.get(me2, id);
+      if (p3 && !p3.mine) {
+        if (on) notify(p3.author.id, me2, "like", { postId: id, ref: `like:${id}:${me2}` });
+        else inbox.retract(p3.author.id, `like:${id}:${me2}`).catch(() => {
+        });
+      }
     } catch (err) {
       postFail(res, err, "Couldn't update the like.");
     }
@@ -261985,8 +262356,16 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const id = postIdOf(req.params.id);
     if (!id) return res.status(400).json({ message: "Invalid post" });
     try {
-      await posts.addComment(req.user.id, id, String(req.body?.body ?? ""));
-      res.json(await posts.comments(req.user.id, id));
+      const me2 = req.user.id;
+      const body = String(req.body?.body ?? "");
+      await posts.addComment(me2, id, body);
+      res.json(await posts.comments(me2, id));
+      const p3 = await posts.get(me2, id);
+      if (p3) {
+        if (!p3.mine) notify(p3.author.id, me2, "comment", { postId: id, text: body.trim() });
+        void notifyMentions(me2, id, body, [p3.author.id]).catch(() => {
+        });
+      }
     } catch (err) {
       postFail(res, err, "Couldn't post your comment.");
     }
@@ -262124,6 +262503,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const target = await storage.getUserById(targetId);
     if (!target) return res.status(404).json({ message: "User not found" });
     const f3 = await storage.sendFriendRequest(userId, targetId);
+    notify(targetId, userId, "follow_request", { ref: `follow:${userId}` });
     res.status(201).json(f3);
   });
   app2.get("/api/friends", async (req, res) => {
@@ -262639,6 +263019,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const existing = await storage.getFriendship(userId, target.id);
     if (existing) return res.status(409).json({ message: existing.status === "accepted" ? "You already follow them" : "Follow request already sent" });
     const f3 = await storage.sendFriendRequest(userId, target.id);
+    notify(target.id, userId, "follow_request", { ref: `follow:${userId}` });
     res.status(201).json(f3);
   });
   app2.patch("/api/friends/:id/accept", async (req, res) => {
@@ -262646,6 +263027,9 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const userId = req.user.id;
     const f3 = await storage.acceptFriendRequest(Number(req.params.id), userId);
     if (!f3) return res.status(404).json({ message: "Request not found" });
+    notify(f3.userId, userId, "follow_accepted", { ref: `accepted:${userId}` });
+    inbox.retract(userId, `follow:${f3.userId}`).catch(() => {
+    });
     res.json(f3);
   });
   app2.delete("/api/friends/:friendId", async (req, res) => {
@@ -262788,8 +263172,46 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     res.json({
       followers: list((r2) => r2.friendId === userId && r2.status === "accepted" ? r2.userId : null),
       following: list((r2) => r2.userId === userId && r2.status === "accepted" ? r2.friendId : null),
-      requests: list((r2) => r2.friendId === userId && r2.status === "pending" ? r2.userId : null)
+      requests: list((r2) => r2.friendId === userId && r2.status === "pending" ? r2.userId : null),
+      // Ids of people I've asked to follow who haven't answered yet
+      sent: rows.filter((r2) => r2.userId === userId && r2.status === "pending").map((r2) => r2.friendId)
     });
+  });
+  app2.get("/api/users/:id/profile", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const me2 = req.user.id;
+    const raw = String(req.params.id);
+    let id = Number(raw);
+    try {
+      if (raw.startsWith("@")) id = (await storage.getUserByUsername(raw.slice(1).toLowerCase()))?.id ?? 0;
+      if (!Number.isInteger(id) || id <= 0) return res.status(404).json({ message: "User not found" });
+      if (id !== me2 && await posts.isBlocked(me2, id)) return res.status(404).json({ message: "User not found" });
+      const user = await storage.getUserById(id);
+      if (!user) return res.status(404).json({ message: "User not found" });
+      const rows = await storage.getFollowRows(id);
+      const mine = rows.find((r2) => r2.userId === me2 && r2.friendId === id);
+      const theirs = rows.find((r2) => r2.userId === id && r2.friendId === me2);
+      const earned = await storage.getUserBadges(id);
+      res.json({
+        id: user.id,
+        name: user.name,
+        username: user.username ?? null,
+        bio: user.bio ?? null,
+        website: user.website ?? null,
+        avatarUrl: avatarUrl(user),
+        coverUrl: coverUrl(user),
+        initials: (user.name[0] ?? "?").toUpperCase(),
+        color: friendColor(user.id),
+        followers: rows.filter((r2) => r2.friendId === id && r2.status === "accepted").length,
+        following: rows.filter((r2) => r2.userId === id && r2.status === "accepted").length,
+        badges: earned.length,
+        iFollow: id === me2 ? "self" : mine?.status === "accepted" ? "following" : mine ? "requested" : "none",
+        followsMe: theirs?.status === "accepted"
+      });
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ message: "Couldn't load this profile." });
+    }
   });
   app2.post("/api/follows/:userId", async (req, res) => {
     if (!requireAuth(req, res)) return;
@@ -262799,16 +263221,23 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     if (!await storage.getUserById(targetId)) return res.status(404).json({ message: "User not found" });
     if (await posts.isBlocked(userId, targetId)) return res.status(403).json({ message: "You can't follow this person." });
     const existing = await storage.getFriendship(userId, targetId);
-    res.status(existing ? 200 : 201).json(existing ?? await storage.sendFriendRequest(userId, targetId));
+    if (existing) return res.json(existing);
+    const f3 = await storage.sendFriendRequest(userId, targetId);
+    notify(targetId, userId, "follow_request", { ref: `follow:${userId}` });
+    res.status(201).json(f3);
   });
   app2.delete("/api/follows/:userId", async (req, res) => {
     if (!requireAuth(req, res)) return;
     await storage.removeFriendship(req.user.id, Number(req.params.userId));
+    inbox.retract(Number(req.params.userId), `follow:${req.user.id}`).catch(() => {
+    });
     res.sendStatus(204);
   });
   app2.delete("/api/followers/:userId", async (req, res) => {
     if (!requireAuth(req, res)) return;
     await storage.removeFriendship(Number(req.params.userId), req.user.id);
+    inbox.retract(req.user.id, `follow:${Number(req.params.userId)}`).catch(() => {
+    });
     res.sendStatus(204);
   });
   app2.get("/api/messages", async (req, res) => {

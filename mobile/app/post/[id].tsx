@@ -11,12 +11,14 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { X, Heart, MessageCircle, Send, MoreHorizontal, Trash2, ArrowUp, Globe, Users, Flag, Ban } from "lucide-react-native";
+import { X, Heart, MessageCircle, Send, MoreHorizontal, Trash2, ArrowUp, Globe, Users, Flag, Ban, ImageDown, Type } from "lucide-react-native";
+import { canMakeStory, shareStory } from "@/lib/storyCard";
 import { apiRequest } from "@/lib/api";
 import { dropPost, loadMore, setCommentCount, sharePost, sourceFromParam, useFeed, useLike, useSetAudience } from "@/lib/posts";
 import { PersonAvatar } from "@/components/social";
 import { SlideView, slidesFor } from "@/components/feed/PostSlides";
 import { ReportSheet, SheetRow, SHEET_BG, confirmBlock, useBlock } from "@/components/feed/Moderation";
+import { Mentioned, MentionSuggest } from "@/components/feed/Mentions";
 import { postHeadline, timeAgo, MAX_COMMENT, type Audience, type FeedPost, type PostComment } from "@shared/posts";
 
 const WHITE = "#FFFFFF";
@@ -115,6 +117,8 @@ export default function PostViewer() {
 function PostPage({ post, active, onClose, onComments, hint }: {
   post: FeedPost; active: boolean; onClose: () => void; onComments: () => void; hint: boolean;
 }) {
+  const router = useRouter();
+  const openAuthor = () => { onClose?.(); router.push((post.mine ? "/(tabs)/profile" : `/user/${post.author.id}`) as any); };
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
   const like = useLike();
@@ -131,6 +135,7 @@ function PostPage({ post, active, onClose, onComments, hint }: {
     qc.removeQueries({ queryKey: ["/api/posts", post.id], exact: true });
   };
   const [note, setNote] = useState("");
+  const [shareMenu, setShareMenu] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const go = (d: number) => setIndex(i => Math.max(0, Math.min(slides.length - 1, i + d)));
 
@@ -161,10 +166,19 @@ function PostPage({ post, active, onClose, onComments, hint }: {
     return () => document.removeEventListener("keydown", onKey);
   }, [active, slides.length]);
 
-  const share = async () => {
+  const flash = (t: string) => { setNote(t); setTimeout(() => setNote(""), 2000); };
+  const shareText = async () => {
+    setShareMenu(false);
     const r = await sharePost(post);
-    if (r !== "shared") { setNote(r === "copied" ? "Copied to clipboard" : "Couldn't share"); setTimeout(() => setNote(""), 2000); }
+    if (r !== "shared") flash(r === "copied" ? "Copied to clipboard" : "Couldn't share");
   };
+  const story = async () => {
+    setShareMenu(false);
+    const r = await shareStory(post);
+    if (r !== "shared") flash(r === "downloaded" ? "Saved the image" : "Couldn't make the image");
+  };
+  // Automatic posts can go out as a story image too
+  const share = () => (canMakeStory(post) ? setShareMenu(true) : shareText());
 
   // A text-only post already shows its words on the slide
   const caption = post.kind !== "manual" ? postHeadline(post) : post.photos.length ? post.body : null;
@@ -191,7 +205,9 @@ function PostPage({ post, active, onClose, onComments, hint }: {
           </View>
         )}
         <View pointerEvents="box-none" style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <PersonAvatar person={post.author} size={34} />
+          <Pressable onPress={openAuthor} hitSlop={6} accessibilityLabel={`${post.author.name}'s profile`}>
+            <PersonAvatar person={post.author} size={34} />
+          </Pressable>
           <View pointerEvents="none" style={{ flex: 1 }}>
             <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: WHITE }} numberOfLines={1}>{post.author.name}</Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
@@ -224,8 +240,8 @@ function PostPage({ post, active, onClose, onComments, hint }: {
       {/* Bottom: caption */}
       <Pressable onPress={() => setExpanded(e => !e)}
         style={{ position: "absolute", left: 0, right: 70, bottom: 0, paddingLeft: 16, paddingRight: 8, paddingTop: 18, paddingBottom: insets.bottom + 26, backgroundColor: "rgba(0,0,0,0.35)" }}>
-        <Text style={{ fontFamily: "Sora-Bold", fontSize: 14, color: WHITE, marginBottom: 4 }}>{post.author.name}</Text>
-        {caption ? <Text style={{ fontFamily: "Sora", fontSize: 14, color: WHITE, lineHeight: 20 }} numberOfLines={expanded ? 12 : 2}>{caption}</Text> : null}
+        <Text onPress={openAuthor} style={{ fontFamily: "Sora-Bold", fontSize: 14, color: WHITE, marginBottom: 4, alignSelf: "flex-start" }}>{post.author.name}</Text>
+        {caption ? <Text style={{ fontFamily: "Sora", fontSize: 14, color: WHITE, lineHeight: 20 }} numberOfLines={expanded ? 12 : 2}>{post.kind === "manual" ? <Mentioned text={caption} /> : caption}</Text> : null}
         {hint && (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 }}>
             <ArrowUp size={13} color={DIM} />
@@ -239,6 +255,17 @@ function PostPage({ post, active, onClose, onComments, hint }: {
           <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: WHITE }}>{note}</Text>
         </View>
       ) : null}
+
+      <Modal visible={shareMenu} transparent animationType="fade" onRequestClose={() => setShareMenu(false)}>
+        <Pressable onPress={() => setShareMenu(false)} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)" }} />
+        <View style={{ backgroundColor: SHEET_BG, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: insets.bottom + 28, gap: 14 }}>
+          <Text style={{ fontFamily: "Sora-Bold", fontSize: 16, color: WHITE }}>Share</Text>
+          <View>
+            <SheetRow Icon={ImageDown} label="Story image (Instagram, TikTok…)" onPress={story} />
+            <SheetRow Icon={Type} label="Text" onPress={shareText} />
+          </View>
+        </View>
+      </Modal>
 
       <Modal visible={menu} transparent animationType="fade" onRequestClose={() => { setMenu(false); setConfirmDelete(false); }}>
         <Pressable onPress={() => { setMenu(false); setConfirmDelete(false); }} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)" }} />
@@ -373,7 +400,7 @@ function CommentsSheet({ post, onClose }: { post: FeedPost; onClose: () => void 
                   <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: WHITE }}>
                     {c.author.name} <Text style={{ fontFamily: "Sora", fontSize: 11, color: DIM }}>{timeAgo(c.createdAt)}</Text>
                   </Text>
-                  <Text style={{ fontFamily: "Sora", fontSize: 14, color: WHITE, lineHeight: 20, marginTop: 2 }}>{c.body}</Text>
+                  <Text style={{ fontFamily: "Sora", fontSize: 14, color: WHITE, lineHeight: 20, marginTop: 2 }}><Mentioned text={c.body} /></Text>
                 </View>
                 {(c.mine || post.mine) && (
                   <Pressable onPress={() => remove.mutate(c)} hitSlop={8} accessibilityLabel="Delete comment"><Trash2 size={15} color={DIM} /></Pressable>
@@ -385,6 +412,7 @@ function CommentsSheet({ post, onClose }: { post: FeedPost; onClose: () => void 
             ))}
           </ScrollView>
           {add.isError && <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: LIKE_RED, paddingHorizontal: 20 }}>{(add.error as Error).message}</Text>}
+          <MentionSuggest text={text} onPick={setText} dark />
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingTop: 10, paddingBottom: insets.bottom + 14, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" }}>
             <TextInput value={text} onChangeText={setText} placeholder="Add a comment…" placeholderTextColor={DIM} maxLength={MAX_COMMENT}
               onSubmitEditing={() => text.trim() && add.mutate()} returnKeyType="send"

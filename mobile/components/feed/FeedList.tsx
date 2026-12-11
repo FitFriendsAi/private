@@ -6,12 +6,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Heart, MessageCircle, PenSquare, Images, Globe, Users } from "lucide-react-native";
 import { C } from "@/lib/theme";
 import { loadMore, sourceParam, useFeed, useLike, type FeedSource } from "@/lib/posts";
-import { PersonAvatar, photoUri } from "@/components/social";
+import { PersonAvatar, photoUri, useFollowActions, useFollows } from "@/components/social";
 import { SlideView, slidesFor } from "@/components/feed/PostSlides";
+import { Mentioned } from "@/components/feed/Mentions";
 import { postHeadline, timeAgo, type FeedPost } from "@shared/posts";
 
 const LIKE_RED = "#FF3B5C";
-const KIND_LABEL: Record<string, string> = { workout: "Workout", badges: "Badge", challenge: "Challenge" };
+const KIND_LABEL: Record<string, string> = { workout: "Workout", badges: "Badge", challenge: "Challenge", recap: "Weekly recap" };
 
 export function NewPostButton() {
   const router = useRouter();
@@ -73,9 +74,21 @@ export function FeedList({ emptyHint, src = "following" }: { emptyHint: string |
   );
 }
 
+/** Follow state for someone in the feed: following, requested or neither. */
+function useFollowState(authorId: number) {
+  const { data } = useFollows();
+  if (!data) return "unknown" as const;
+  if (data.following.some(p => p.id === authorId)) return "following" as const;
+  if (data.sent?.includes(authorId)) return "requested" as const;
+  return "none" as const;
+}
+
 function FeedCard({ post, src }: { post: FeedPost; src: FeedSource }) {
   const router = useRouter();
   const like = useLike();
+  const followState = useFollowState(post.author.id);
+  const { follow } = useFollowActions();
+  const openAuthor = () => router.push((post.mine ? "/(tabs)/profile" : `/user/${post.author.id}`) as any);
   const open = () => router.push(`/post/${post.id}?from=${sourceParam(src)}` as any);
   const slides = slidesFor(post);
   const text = post.kind === "manual" ? post.body : postHeadline(post);
@@ -84,9 +97,11 @@ function FeedCard({ post, src }: { post: FeedPost; src: FeedSource }) {
   return (
     <Pressable onPress={open} style={({ pressed }) => ({ backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line, overflow: "hidden", opacity: pressed ? 0.92 : 1 })}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 14, paddingBottom: 10 }}>
-        <PersonAvatar person={post.author} size={38} />
+        <Pressable onPress={openAuthor} hitSlop={4} accessibilityLabel={`${post.author.name}'s profile`}>
+          <PersonAvatar person={post.author} size={38} />
+        </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text }} numberOfLines={1}>{post.mine ? `${post.author.name} (you)` : post.author.name}</Text>
+          <Text onPress={openAuthor} style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text }} numberOfLines={1}>{post.mine ? `${post.author.name} (you)` : post.author.name}</Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
             <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted }}>
               {timeAgo(post.createdAt)}{KIND_LABEL[post.kind] ? ` · ${KIND_LABEL[post.kind]}` : ""}{post.mine ? " ·" : ""}
@@ -96,11 +111,18 @@ function FeedCard({ post, src }: { post: FeedPost; src: FeedSource }) {
               : <Users size={11} color={C.muted} accessibilityLabel="Followers can see this" />)}
           </View>
         </View>
+        {!post.mine && (followState === "none" || followState === "requested") ? (
+          <Pressable onPress={() => followState === "none" && follow.mutate(post.author.id)} disabled={followState !== "none" || follow.isPending}
+            accessibilityLabel={followState === "none" ? `Follow ${post.author.name}` : "Follow requested"}
+            style={({ pressed }) => ({ borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, backgroundColor: followState === "none" ? C.text : "transparent", borderWidth: 1, borderColor: followState === "none" ? C.text : C.line, opacity: pressed ? 0.8 : 1 })}>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: followState === "none" ? C.bg : C.muted }}>{followState === "none" ? "Follow" : "Requested"}</Text>
+          </Pressable>
+        ) : null}
       </View>
 
       {text ? (
         <Text style={{ fontFamily: post.kind === "manual" ? "Sora" : "Sora-SemiBold", fontSize: 14, color: C.text, lineHeight: 20, paddingHorizontal: 14, paddingBottom: showMedia ? 12 : 4 }} numberOfLines={5}>
-          {text}
+          {post.kind === "manual" ? <Mentioned text={text} /> : text}
         </Text>
       ) : null}
 

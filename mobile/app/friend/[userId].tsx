@@ -10,11 +10,12 @@ import { gramsToLbs } from "@/lib/utils";
 import Svg, { Circle, Polyline, Rect, Line } from "react-native-svg";
 import {
   ArrowLeft, Scale, Dumbbell, ChevronDown, X, Flame, BarChart2,
-  GitCompareArrows, MessageCircle, ChevronRight, MoreHorizontal,
+  GitCompareArrows, MessageCircle, ChevronRight, MoreHorizontal, Hand,
 } from "lucide-react-native";
 import { ProfileHeader } from "@/components/profile/ProfileHeader";
 import { PostGrid } from "@/components/feed/PostGrid";
 import { confirmBlock, useBlock } from "@/components/feed/Moderation";
+import { NudgeSheet } from "@/components/social/Nudge";
 import { C } from "@/lib/theme";
 import { PersonAvatar, WebsiteLink, confirmUnfollow, photoUri, useFollowActions } from "@/components/social";
 
@@ -244,6 +245,7 @@ export default function FriendProfileScreen() {
   const [compareMode, setCompareMode]   = useState(false);
   const [postsTab, setPostsTab]         = useState(false);
   const blockUser = useBlock();
+  const [nudging, setNudging] = useState(false);
   const [showExPicker, setShowExPicker] = useState(false);
   const [selectedEx, setSelectedEx]     = useState<any>(null);
   const [weightW, setWeightW]           = useState(0);
@@ -389,14 +391,17 @@ export default function FriendProfileScreen() {
             </View>
           ) : null}
           onBack={() => (router.canGoBack() ? router.back() : router.navigate("/(tabs)/friends"))}
-          right={friendCard && friendCard.id !== user?.id ? (
+          right={friendCard && friendCard.id !== user?.id ? (<>
+            <Pressable hitSlop={10} accessibilityLabel={`Nudge ${friendCard.name}`} onPress={() => setNudging(true)}>
+              <Hand size={21} color={C.text} />
+            </Pressable>
             <Pressable hitSlop={10} accessibilityLabel={`Block ${friendCard.name}`}
               onPress={() => confirmBlock(friendCard.name, () => blockUser.mutate(friendCard.id, {
                 onSuccess: () => (router.canGoBack() ? router.back() : router.navigate("/(tabs)/friends")),
               }))}>
               <MoreHorizontal size={23} color={C.text} />
             </Pressable>
-          ) : undefined}
+          </>) : undefined}
           primary={friendCard && friendCard.id !== user?.id
             ? { label: "Message", Icon: MessageCircle, onPress: () => router.push(`/messages/${friendCard.id}` as any) }
             : { label: "Edit profile", onPress: () => router.push("/edit-profile" as any) }}
@@ -816,6 +821,7 @@ export default function FriendProfileScreen() {
           </ScrollView>
         </View>
       </Modal>
+      {nudging && friendCard ? <NudgeSheet person={friendCard} onClose={() => setNudging(false)} /> : null}
     </SafeAreaView>
   );
 }

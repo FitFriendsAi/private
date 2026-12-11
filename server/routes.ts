@@ -31,6 +31,7 @@ import { clientToday, getUserBreak } from "./services/comeback.js";
 import { ChallengeError, type MemberRow } from "./services/challenges.js";
 import { PostError } from "./services/posts.js";
 import { isAudience, REPORT_REASONS, REPORT_HIDE_AT, reasonLabel } from "../shared/posts.js";
+import { mentionsIn, NUDGE_EVERY_HOURS, MAX_NUDGE_TEXT, type NoticeKind } from "../shared/notifications.js";
 import type { BadgeDef } from "../shared/badges.js";
 import { validateChallenge, summarize as summarizeChallenge, MAX_DAYS as MAX_CHALLENGE_DAYS, shiftYmd, challengeStatus, daysBetween, standings as challengeStandings, metricLabel, fmtValue as fmtChallengeValue, metricUnit as challengeMetricUnit, type ChallengeDetail, type ChallengeMember } from "../shared/challenges.js";
 import { z } from "zod";
@@ -1958,7 +1959,10 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       if (!w) return res.sendStatus(404);
       // Share the finished workout to the feed (once; in the background)
       // (not old workouts edited from history)
-      if (req.body?.completedAt && String(w.date) >= shiftYmd(new Date().toISOString().slice(0, 10), -2)) void posts.postWorkout(userId, w.id).catch(err => console.warn("[posts] workout post failed:", err?.message ?? err));
+      if (req.body?.completedAt && String(w.date) >= shiftYmd(new Date().toISOString().slice(0, 10), -2)) {
+        void posts.postWorkout(userId, w.id).catch(err => console.warn("[posts] workout post failed:", err?.message ?? err));
+        void notifyPassed(userId, String(w.date)).catch(err => console.warn("[notify] passed failed:", err?.message ?? err));
+      }
 
       // If this workout was just completed and matches the active routine's
       // "next up" day, advance the routine to the following day.
@@ -3041,7 +3045,12 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const duo = req.body?.duo == null ? null : duoChoice.safeParse(req.body.duo);
     if (duo && !duo.success) return res.status(400).json({ message: "Pick a pair to join." });
     try {
-      res.json(await storage.challenges.join(code, (req.user as any).id, duo ? duo.data : null, clientToday(req.body?.today)));
+      const me = (req.user as any).id;
+      const c = await storage.challenges.join(code, me, duo ? duo.data : null, clientToday(req.body?.today));
+      res.json(c);
+      for (const other of await storage.challenges.memberIds(c.id)) {
+        notify(other, me, "challenge_joined", { challengeId: c.id, data: { challenge: c.name }, ref: `joined:${c.id}:${me}` });
+      }
     } catch (err) { challengeFail(res, err, "Couldn't join the challenge."); }
   });
 
@@ -3100,6 +3109,18 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     } catch (err) { challengeFail(res, err, "Couldn't leave the challenge."); }
   });
 
+  /** DELETE /api/challenges/:id/members/:userId — the owner takes someone out. */
+  app.delete("/api/challenges/:id/members/:userId", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = challengeIdOf(req.params.id);
+    const member = Number(req.params.userId);
+    if (!id || !Number.isInteger(member)) return res.status(400).json({ message: "Invalid request" });
+    try {
+      await storage.challenges.removeMember(id, (req.user as any).id, member);
+      res.json({ ok: true });
+    } catch (err) { challengeFail(res, err, "Couldn't remove them."); }
+  });
+
   /** POST /api/challenges/:id/duo { duo } — move to a new or open pair. */
   app.post("/api/challenges/:id/duo", async (req, res) => {
     if (!requireAuth(req, res)) return;
@@ -3127,10 +3148,98 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
   // ── Feed posts ─────────────────────────────────────────────────────────────
   // Text + photos, plus automatic posts for finished workouts, new badges and
   // challenge wins (see shared/posts.ts). Seen by the author and their followers.
-  const posts = storage.postsWith((u) => ({
+  const postAuthor = (u: { id: number; name: string; username: string | null; avatarUpdatedAt: Date | null }) => ({
     id: u.id, name: u.name, username: u.username, avatarUrl: avatarUrl(u),
     initials: (u.name[0] ?? "?").toUpperCase(), color: friendColor(u.id),
-  }));
+  });
+  const posts = storage.postsWith(postAuthor);
+
+  // ── Notifications ───────────────────────────────────────────────────────────
+  const inbox = storage.inboxWith(postAuthor, () => posts.ensure());
+  /** Fire-and-forget: a failed notification never fails the request. */
+  const notify = (userId: number, actorId: number | null, kind: NoticeKind, n: Parameters<typeof inbox.notify>[3] = {}) => {
+    inbox.notify(userId, actorId, kind, n).catch(err => console.warn("[notify]", kind, err?.message ?? err));
+  };
+  /** Tells people @mentioned in `text` who can see the post. */
+  const notifyMentions = async (actorId: number, postId: number, text: string, skip: number[] = []) => {
+    for (const name of mentionsIn(text)) {
+      const u = await storage.getUserByUsername(name).catch(() => undefined);
+      if (!u || u.id === actorId || skip.includes(u.id)) continue;
+      if (!(await posts.get(u.id, postId))) continue;
+      notify(u.id, actorId, "mention", { postId, text: text.slice(0, 200) });
+    }
+  };
+  /** After someone logs activity: tell challenge-mates they've been passed. */
+  const notifyPassed = async (userId: number, today: string) => {
+    for (const cid of await storage.challenges.activeIds(userId, today)) {
+      for (const other of await storage.challenges.memberIds(cid)) {
+        if (other === userId) continue;
+        const r = await storage.challenges.newlyAhead(cid, other, today);
+        if (r?.who.length) notify(other, userId, "challenge_passed", { challengeId: cid, data: { challenge: r.challenge.name, who: r.who } });
+      }
+    }
+  };
+
+  app.get("/api/notifications", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try { res.json(await inbox.list((req.user as any).id)); }
+    catch (err) { console.error(err); res.status(500).json({ message: "Couldn't load notifications." }); }
+  });
+  app.get("/api/notifications/unread", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try { res.json({ count: await inbox.unread((req.user as any).id) }); }
+    catch (err) { console.error(err); res.status(500).json({ message: "Couldn't load notifications." }); }
+  });
+  app.post("/api/notifications/read", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try { await inbox.markRead((req.user as any).id); res.json({ ok: true }); }
+    catch (err) { console.error(err); res.status(500).json({ message: "Couldn't update notifications." }); }
+  });
+
+  // ── Weekly recap ────────────────────────────────────────────────────────────
+  const recaps = storage.recap;
+  const ymdOrNull = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
+  /** GET /api/recap?today=&week= (any day in the week; default this week) */
+  app.get("/api/recap", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try { res.json(await recaps.week((req.user as any).id, clientToday(req.query.today), ymdOrNull(req.query.week))); }
+    catch (err) { console.error(err); res.status(500).json({ message: "Couldn't build your recap." }); }
+  });
+  /** POST /api/recap/share { today, week, audience } — posts the recap to the feed */
+  app.post("/api/recap/share", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const me = (req.user as any).id;
+    try {
+      const recap = await recaps.week(me, clientToday(req.body?.today), ymdOrNull(req.body?.week));
+      if (!recap.workouts && !recap.steps && !recap.foodDays) return res.status(400).json({ message: "Nothing to share for this week yet." });
+      const audience = isAudience(req.body?.audience) ? req.body.audience : (await posts.prefs(me)).audience;
+      const id = await posts.shareRecap(me, recap, audience);
+      res.json(await posts.get(me, id));
+    } catch (err) { postFail(res, err, "Couldn't share your recap."); }
+  });
+
+  /** POST /api/nudges/:userId { text? } — once a day per person, to people you follow, who follow you, or share a challenge with */
+  app.post("/api/nudges/:userId", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const me = (req.user as any).id;
+    const to = Number(req.params.userId);
+    if (!Number.isInteger(to) || to === me) return res.status(400).json({ message: "Invalid person" });
+    const text = typeof req.body?.text === "string" ? req.body.text.trim().slice(0, MAX_NUDGE_TEXT) || null : null;
+    try {
+      if (await posts.isBlocked(me, to)) return res.status(404).json({ message: "User not found" });
+      const shareChallenge = async () => {
+        for (const cid of await storage.challenges.listIds(me)) if ((await storage.challenges.memberIds(cid)).includes(to)) return true;
+        return false;
+      };
+      if (!(await storage.canInteract(me, to)) && !(await shareChallenge())) return res.status(403).json({ message: "You can nudge people you follow, who follow you, or who are in a challenge with you." });
+      const last = await inbox.lastNudge(me, to);
+      if (last && Date.now() - last.getTime() < NUDGE_EVERY_HOURS * 3600_000) {
+        return res.status(429).json({ message: "You've already nudged them today." });
+      }
+      await inbox.notify(to, me, "nudge", { text });
+      res.json({ ok: true });
+    } catch (err) { console.error(err); res.status(500).json({ message: "Couldn't send the nudge." }); }
+  });
   const postIdOf = (raw: string) => { const id = Number(raw); return Number.isInteger(id) && id > 0 ? id : null; };
   const postFail = (res: Response, err: unknown, fallback: string) => {
     if (err instanceof PostError) return res.status(err.status).json({ message: err.message });
@@ -3200,9 +3309,10 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     if (!requireAuth(req, res)) return;
     const photos = Array.isArray(req.body?.photos) ? req.body.photos : [];
     try {
-      const id = await posts.create((req.user as any).id, typeof req.body?.body === "string" ? req.body.body : null, photos,
-        isAudience(req.body?.audience) ? req.body.audience : "followers");
+      const body = typeof req.body?.body === "string" ? req.body.body : null;
+      const id = await posts.create((req.user as any).id, body, photos, isAudience(req.body?.audience) ? req.body.audience : "followers");
       res.json(await posts.get((req.user as any).id, id));
+      if (body) void notifyMentions((req.user as any).id, id, body).catch(() => {});
     } catch (err) { postFail(res, err, "Couldn't share your post."); }
   });
 
@@ -3252,7 +3362,11 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     if (!requireAuth(req, res)) return;
     const target = postIdOf(req.params.userId);
     if (!target || !(await storage.getUserById(target))) return res.status(404).json({ message: "User not found" });
-    try { await posts.block((req.user as any).id, target); res.json({ ok: true }); }
+    try {
+      await posts.block((req.user as any).id, target);
+      await storage.challenges.removeFromOwned((req.user as any).id, target);
+      res.json({ ok: true });
+    }
     catch (err) { postFail(res, err, "Couldn't block them."); }
   });
   app.delete("/api/blocks/:userId", async (req, res) => {
@@ -3304,8 +3418,17 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     if (!requireAuth(req, res)) return;
     const id = postIdOf(req.params.id);
     if (!id) return res.status(400).json({ message: "Invalid post" });
-    try { res.json(await posts.setLike((req.user as any).id, id, req.body?.liked !== false)); }
-    catch (err) { postFail(res, err, "Couldn't update the like."); }
+    const me = (req.user as any).id;
+    try {
+      const on = req.body?.liked !== false;
+      const r = await posts.setLike(me, id, on);
+      res.json(r);
+      const p = await posts.get(me, id);
+      if (p && !p.mine) {
+        if (on) notify(p.author.id, me, "like", { postId: id, ref: `like:${id}:${me}` });
+        else inbox.retract(p.author.id, `like:${id}:${me}`).catch(() => {});
+      }
+    } catch (err) { postFail(res, err, "Couldn't update the like."); }
   });
 
   app.get("/api/posts/:id/comments", async (req, res) => {
@@ -3324,8 +3447,15 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const id = postIdOf(req.params.id);
     if (!id) return res.status(400).json({ message: "Invalid post" });
     try {
-      await posts.addComment((req.user as any).id, id, String(req.body?.body ?? ""));
-      res.json(await posts.comments((req.user as any).id, id));
+      const me = (req.user as any).id;
+      const body = String(req.body?.body ?? "");
+      await posts.addComment(me, id, body);
+      res.json(await posts.comments(me, id));
+      const p = await posts.get(me, id);
+      if (p) {
+        if (!p.mine) notify(p.author.id, me, "comment", { postId: id, text: body.trim() });
+        void notifyMentions(me, id, body, [p.author.id]).catch(() => {});
+      }
     } catch (err) { postFail(res, err, "Couldn't post your comment."); }
   });
 
@@ -3469,6 +3599,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const target = await storage.getUserById(targetId);
     if (!target) return res.status(404).json({ message: "User not found" });
     const f = await storage.sendFriendRequest(userId, targetId);
+    notify(targetId, userId, "follow_request", { ref: `follow:${userId}` });
     res.status(201).json(f);
   });
 
@@ -4012,6 +4143,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const existing = await storage.getFriendship(userId, target.id);
     if (existing) return res.status(409).json({ message: existing.status === "accepted" ? "You already follow them" : "Follow request already sent" });
     const f = await storage.sendFriendRequest(userId, target.id);
+    notify(target.id, userId, "follow_request", { ref: `follow:${userId}` });
     res.status(201).json(f);
   });
 
@@ -4021,6 +4153,8 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const userId = (req.user as any).id;
     const f = await storage.acceptFriendRequest(Number(req.params.id), userId);
     if (!f) return res.status(404).json({ message: "Request not found" });
+    notify(f.userId, userId, "follow_accepted", { ref: `accepted:${userId}` });
+    inbox.retract(userId, `follow:${f.userId}`).catch(() => {});
     res.json(f);
   });
 
@@ -4184,7 +4318,43 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       followers: list(r => (r.friendId === userId && r.status === "accepted" ? r.userId : null)),
       following: list(r => (r.userId === userId && r.status === "accepted" ? r.friendId : null)),
       requests:  list(r => (r.friendId === userId && r.status === "pending" ? r.userId : null)),
+      // Ids of people I've asked to follow who haven't answered yet
+      sent:      rows.filter(r => r.userId === userId && r.status === "pending").map(r => r.friendId),
     });
+  });
+
+  /**
+   * GET /api/users/:id/profile — what anyone can see about a person: name, bio,
+   * photo, follower counts, badges and (on the app) their public posts.
+   * Stats stay for followers (see /api/friends/:id).
+   */
+  app.get("/api/users/:id/profile", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const me = (req.user as any).id;
+    // An id, or @username (from a mention)
+    const raw = String(req.params.id);
+    let id = Number(raw);
+    try {
+      if (raw.startsWith("@")) id = (await storage.getUserByUsername(raw.slice(1).toLowerCase()))?.id ?? 0;
+      if (!Number.isInteger(id) || id <= 0) return res.status(404).json({ message: "User not found" });
+      if (id !== me && await posts.isBlocked(me, id)) return res.status(404).json({ message: "User not found" });
+      const user = await storage.getUserById(id);
+      if (!user) return res.status(404).json({ message: "User not found" });
+      const rows = await storage.getFollowRows(id);
+      const mine = rows.find(r => r.userId === me && r.friendId === id);
+      const theirs = rows.find(r => r.userId === id && r.friendId === me);
+      const earned = await storage.getUserBadges(id);
+      res.json({
+        id: user.id, name: user.name, username: user.username ?? null, bio: user.bio ?? null, website: user.website ?? null,
+        avatarUrl: avatarUrl(user), coverUrl: coverUrl(user),
+        initials: (user.name[0] ?? "?").toUpperCase(), color: friendColor(user.id),
+        followers: rows.filter(r => r.friendId === id && r.status === "accepted").length,
+        following: rows.filter(r => r.userId === id && r.status === "accepted").length,
+        badges: earned.length,
+        iFollow: id === me ? "self" : mine?.status === "accepted" ? "following" : mine ? "requested" : "none",
+        followsMe: theirs?.status === "accepted",
+      });
+    } catch (err) { console.error(err); res.status(500).json({ message: "Couldn't load this profile." }); }
   });
 
   app.post("/api/follows/:userId", async (req, res) => {
@@ -4195,13 +4365,17 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     if (!(await storage.getUserById(targetId))) return res.status(404).json({ message: "User not found" });
     if (await posts.isBlocked(userId, targetId)) return res.status(403).json({ message: "You can't follow this person." });
     const existing = await storage.getFriendship(userId, targetId);
-    res.status(existing ? 200 : 201).json(existing ?? await storage.sendFriendRequest(userId, targetId));
+    if (existing) return res.json(existing);
+    const f = await storage.sendFriendRequest(userId, targetId);
+    notify(targetId, userId, "follow_request", { ref: `follow:${userId}` });
+    res.status(201).json(f);
   });
 
   /** Unfollow, or cancel a request I sent */
   app.delete("/api/follows/:userId", async (req, res) => {
     if (!requireAuth(req, res)) return;
     await storage.removeFriendship((req.user as any).id, Number(req.params.userId));
+    inbox.retract(Number(req.params.userId), `follow:${(req.user as any).id}`).catch(() => {});
     res.sendStatus(204);
   });
 
@@ -4209,6 +4383,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
   app.delete("/api/followers/:userId", async (req, res) => {
     if (!requireAuth(req, res)) return;
     await storage.removeFriendship(Number(req.params.userId), (req.user as any).id);
+    inbox.retract((req.user as any).id, `follow:${Number(req.params.userId)}`).catch(() => {});
     res.sendStatus(204);
   });
 

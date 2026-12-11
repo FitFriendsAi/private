@@ -74,6 +74,9 @@ export default function RootLayout() {
               options={{ headerShown: false, animation: "slide_from_right" }}
             />
             <Stack.Screen name="blocked" options={{ headerShown: false }} />
+            <Stack.Screen name="notifications" options={{ headerShown: false, animation: "slide_from_right" }} />
+            <Stack.Screen name="recap" options={{ headerShown: false, animation: "slide_from_right" }} />
+            <Stack.Screen name="user/[userId]" options={{ headerShown: false, animation: "slide_from_right" }} />
             <Stack.Screen name="moderation" options={{ headerShown: false }} />
             <Stack.Screen name="post/new" options={{ headerShown: false, animation: "slide_from_bottom" }} />
             <Stack.Screen name="post/[id]" options={{ headerShown: false, animation: "fade" }} />

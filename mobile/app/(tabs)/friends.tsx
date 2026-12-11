@@ -11,12 +11,14 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
 import {
   Plus, Heart, MessageCircle, Flame, Dumbbell,
-  Target, Zap, Check, UserPlus, Trophy, X, Mail, Smartphone, Send, Search,
+  Target, Zap, Check, UserPlus, Trophy, X, Mail, Smartphone, Send, Search, Bell,
 } from "lucide-react-native";
 import { C, inkA, paperA } from "@/lib/theme";
 import { DistanceLeaderboard } from "@/components/activity/DistanceLeaderboard";
 import { ChallengesTab } from "@/components/challenges/ChallengesTab";
 import { FeedList, FeedScopeToggle, NewPostButton } from "@/components/feed/FeedList";
+import { useUnreadNotices } from "@/lib/notifications";
+import { RecapBanner } from "@/components/feed/RecapBanner";
 import { Image } from "react-native";
 import {
   PersonAvatar, FollowButton, confirmUnfollow, photoUri, useFollowActions, useUnreadCount,
@@ -69,6 +71,7 @@ export default function FriendsScreen() {
   const qc          = useQueryClient();
   const followActions = useFollowActions();
   const unread      = useUnreadCount();
+  const notices     = useUnreadNotices();
   const { card, cardBorder: border, text, muted, bg } = palette;
   const [tab, setTab]               = useState<Tab>("Feed");
   const [board, setBoard]           = useState<"points" | "distance">("points");
@@ -209,6 +212,22 @@ export default function FriendsScreen() {
         </View>
         <View style={{ flexDirection: "row", gap: 8 }}>
         <Pressable
+          onPress={() => router.push("/notifications" as any)}
+          accessibilityLabel={notices ? `Notifications, ${notices} new` : "Notifications"}
+          style={({ pressed }) => ({
+            width: 40, height: 40, borderRadius: 20,
+            backgroundColor: C.card, borderWidth: 1, borderColor: border,
+            alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1,
+          })}
+        >
+          <Bell size={18} color={text} />
+          {notices > 0 ? (
+            <View style={{ position: "absolute", top: -3, right: -3, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: C.danger, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: bg }}>
+              <Text style={{ fontFamily: "Sora-Bold", fontSize: 9, color: "#fff" }}>{notices > 9 ? "9+" : notices}</Text>
+            </View>
+          ) : null}
+        </Pressable>
+        <Pressable
           onPress={() => router.push("/messages" as any)}
           accessibilityLabel={unread ? `Chats, ${unread} unread` : "Chats"}
           style={({ pressed }) => ({
@@ -342,6 +361,7 @@ export default function FriendsScreen() {
 
             {/* Posts */}
             <View style={{ paddingHorizontal: 16, gap: 12 }}>
+              <RecapBanner weekendOnly />
               <NewPostButton />
               <FeedScopeToggle value={feedScope} onChange={setFeedScope} />
               {feedScope === "following" && friends.length === 0 && !loadingFriends ? (

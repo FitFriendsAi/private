@@ -10,6 +10,8 @@ import { apiRequest } from "@/lib/api";
 import { C, inkA } from "@/lib/theme";
 import { FEED_KEY } from "@/lib/posts";
 import { shrink, useMe, PersonAvatar } from "@/components/social";
+import { MentionSuggest } from "@/components/feed/Mentions";
+import { AudienceToggle } from "@/components/feed/AudienceToggle";
 import { MAX_BODY, MAX_PHOTOS, type Audience, type AutoPostPrefs, type FeedPost } from "@shared/posts";
 
 async function pickPhotos(room: number): Promise<string[]> {
@@ -94,6 +96,7 @@ export default function NewPost() {
               multiline maxLength={MAX_BODY} autoFocus
               style={{ flex: 1, minHeight: 110, fontFamily: "Sora", fontSize: 16, lineHeight: 23, color: C.text, textAlignVertical: "top", paddingTop: 8 }} />
           </View>
+          <View style={{ marginHorizontal: -16, marginTop: -10 }}><MentionSuggest text={body} onPick={setBody} /></View>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
             {photos.map((p, i) => (
@@ -153,19 +156,3 @@ export default function NewPost() {
   );
 }
 
-function AudienceToggle({ value, onChange, disabled }: { value: Audience; onChange: (a: Audience) => void; disabled?: boolean }) {
-  return (
-    <View style={{ flexDirection: "row", backgroundColor: inkA(0.06), borderRadius: 12, padding: 3, opacity: disabled ? 0.5 : 1 }}>
-      {([["everyone", "Everyone", Globe], ["followers", "Followers", Users]] as const).map(([key, label, Icon]) => {
-        const on = value === key;
-        return (
-          <Pressable key={key} onPress={() => onChange(key)} disabled={disabled} accessibilityRole="radio" accessibilityState={{ selected: on }}
-            style={{ flex: 1, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center", paddingVertical: 9, borderRadius: 9, backgroundColor: on ? C.text : "transparent" }}>
-            <Icon size={14} color={on ? C.bg : C.muted} />
-            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: on ? C.bg : C.muted }}>{label}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}

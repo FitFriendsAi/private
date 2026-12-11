@@ -44,7 +44,7 @@ export function useMe() {
 }
 
 export function useFollows() {
-  return useQuery<{ followers: FollowPerson[]; following: FollowPerson[]; requests: FollowPerson[] }>({
+  return useQuery<{ followers: FollowPerson[]; following: FollowPerson[]; requests: FollowPerson[]; sent?: number[] }>({
     queryKey: ["/api/follows"],
     queryFn: () => apiRequest("GET", "/api/follows"),
   });

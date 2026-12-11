@@ -4,13 +4,14 @@ import { View, Text, Pressable, ScrollView, ActivityIndicator, Modal, RefreshCon
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, Share2, MoreHorizontal, Zap, X, LogOut, Trash2, Copy, CalendarClock, Info } from "lucide-react-native";
+import { ChevronLeft, Share2, MoreHorizontal, Zap, X, LogOut, Trash2, Copy, CalendarClock, Info, Users, Hand, UserMinus } from "lucide-react-native";
 import { apiRequest } from "@/lib/api";
 import { C, inkA, paperA } from "@/lib/theme";
 import { useUnits } from "@/lib/weather";
 import { CHALLENGES_KEY, fmtShortDate, shareChallenge, useChallenge } from "@/lib/challenges";
 import { Chip, Pill, Podium, ProgressBar, Segmented, StandingAvatar, TierStrip } from "@/components/challenges/parts";
 import { PersonAvatar } from "@/components/social";
+import { NudgeSheet } from "@/components/social/Nudge";
 import {
   FORMAT_LABELS, challengeStatus, fmtValue, goalWindow, metricLabel, metricShort, metricUnit, standings, timeLabel, totalIn,
   type ChallengeDetail, type ChallengeMetric, type Units,
@@ -28,7 +29,9 @@ export default function ChallengeScreen() {
   const [metric, setMetric] = useState(0);
   const [view, setView] = useState<View_ | null>(null);
   const [menu, setMenu] = useState(false);
-  const [confirm, setConfirm] = useState<"leave" | "delete" | null>(null);
+  const [confirm, setConfirm] = useState<"leave" | "delete" | "people" | null>(null);
+  const [kick, setKick] = useState<{ id: number; name: string } | null>(null);
+  const [nudge, setNudge] = useState<{ id: number; name: string } | null>(null);
   const [shareNote, setShareNote] = useState("");
   const [showCreated, setShowCreated] = useState(params.created === "1");
   const [passedDismissed, setPassedDismissed] = useState(false);
@@ -38,6 +41,10 @@ export default function ChallengeScreen() {
   const leave = useMutation({
     mutationFn: () => apiRequest("POST", `/api/challenges/${id}/leave`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: [CHALLENGES_KEY] }); setMenu(false); back(); },
+  });
+  const removeMember = useMutation({
+    mutationFn: (userId: number) => apiRequest("DELETE", `/api/challenges/${id}/members/${userId}`),
+    onSuccess: () => { setKick(null); refetch(); qc.invalidateQueries({ queryKey: [CHALLENGES_KEY] }); },
   });
   const remove = useMutation({
     mutationFn: () => apiRequest("DELETE", `/api/challenges/${id}`),
@@ -144,7 +151,49 @@ export default function ChallengeScreen() {
       <Modal visible={menu} transparent animationType="fade" onRequestClose={() => setMenu(false)}>
         <Pressable onPress={() => setMenu(false)} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)" }} />
         <View style={{ backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, paddingBottom: 36, gap: 4 }}>
-          {confirm ? (
+          {confirm === "people" ? (
+            <View style={{ gap: 4 }}>
+              <Text style={{ fontFamily: "Sora-Bold", fontSize: 18, color: C.text, padding: 4, paddingBottom: 8 }}>
+                {kick ? `Remove ${kick.name.split(" ")[0]}?` : "People"}
+              </Text>
+              {kick ? (
+                <View style={{ gap: 14, padding: 4 }}>
+                  <Text style={{ fontFamily: "Sora", fontSize: 14, color: C.text2, lineHeight: 20 }}>
+                    They'll drop off the leaderboard. They could rejoin with the code, so make a new challenge if you need to keep someone out.
+                  </Text>
+                  {removeMember.isError && <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: C.danger }}>{(removeMember.error as Error).message}</Text>}
+                  <View style={{ flexDirection: "row", gap: 10 }}>
+                    <Pressable onPress={() => setKick(null)} style={{ flex: 1, borderRadius: 999, borderWidth: 1, borderColor: C.line, paddingVertical: 13, alignItems: "center" }}>
+                      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text }}>Cancel</Text>
+                    </Pressable>
+                    <Pressable onPress={() => removeMember.mutate(kick.id)} disabled={removeMember.isPending}
+                      style={{ flex: 1, borderRadius: 999, backgroundColor: C.danger, paddingVertical: 13, alignItems: "center" }}>
+                      {removeMember.isPending ? <ActivityIndicator color="#fff" /> : <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: "#fff" }}>Remove</Text>}
+                    </Pressable>
+                  </View>
+                </View>
+              ) : (
+                <ScrollView style={{ maxHeight: 420 }}>
+                  {d.members.filter(p => p.id !== d.me).map(p => (
+                    <View key={p.id} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, paddingHorizontal: 4 }}>
+                      <PersonAvatar person={p} size={38} />
+                      <Text style={{ flex: 1, fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text }} numberOfLines={1}>{p.name}</Text>
+                      <Pressable onPress={() => { setMenu(false); setConfirm(null); setNudge(p); }} accessibilityLabel={`Nudge ${p.name}`}
+                        style={{ flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 999, borderWidth: 1, borderColor: C.line, paddingHorizontal: 12, paddingVertical: 7 }}>
+                        <Hand size={14} color={C.text} />
+                        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.text }}>Nudge</Text>
+                      </Pressable>
+                      {isOwner && (
+                        <Pressable onPress={() => setKick(p)} hitSlop={6} accessibilityLabel={`Remove ${p.name}`} style={{ padding: 6 }}>
+                          <UserMinus size={18} color={C.danger} />
+                        </Pressable>
+                      )}
+                    </View>
+                  ))}
+                </ScrollView>
+              )}
+            </View>
+          ) : confirm ? (
             <View style={{ gap: 14, padding: 4 }}>
               <Text style={{ fontFamily: "Sora-Bold", fontSize: 18, color: C.text }}>{confirm === "delete" ? "Delete this challenge?" : "Leave this challenge?"}</Text>
               <Text style={{ fontFamily: "Sora", fontSize: 14, color: C.text2, lineHeight: 20 }}>
@@ -169,12 +218,14 @@ export default function ChallengeScreen() {
           ) : (
             <>
               <MenuRow icon={Copy} label={`Share code ${c.code}`} onPress={() => { setMenu(false); share(); }} />
+              {d.members.length > 1 && <MenuRow icon={Users} label={isOwner ? "People · nudge or remove" : "People · nudge"} onPress={() => setConfirm("people")} />}
               <MenuRow icon={LogOut} label="Leave challenge" danger onPress={() => setConfirm("leave")} />
               {isOwner && <MenuRow icon={Trash2} label="Delete challenge" danger onPress={() => setConfirm("delete")} />}
             </>
           )}
         </View>
       </Modal>
+      {nudge ? <NudgeSheet person={nudge} onClose={() => setNudge(null)} /> : null}
     </SafeAreaView>
   );
 }

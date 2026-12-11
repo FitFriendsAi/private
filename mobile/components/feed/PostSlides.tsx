@@ -4,7 +4,7 @@ import { Dumbbell, Timer, Layers, TrendingUp, Trophy, Users } from "lucide-react
 import { photoUri } from "@/components/social";
 import { BadgeEmblem, BADGE_GOLD } from "@/components/badges/BadgeEmblem";
 import type { BadgeTier } from "@shared/badges";
-import type { BadgesPostData, ChallengePostData, FeedPost, WorkoutPostData } from "@shared/posts";
+import { weekLabel, type BadgesPostData, type ChallengePostData, type FeedPost, type RecapPostData, type WorkoutPostData } from "@shared/posts";
 
 export type Slide =
   | { type: "photo"; url: string }
@@ -13,7 +13,8 @@ export type Slide =
   | { type: "prs" }
   | { type: "exercises" }
   | { type: "badge"; index: number }
-  | { type: "challenge" };
+  | { type: "challenge" }
+  | { type: "recap" };
 
 export function slidesFor(p: FeedPost): Slide[] {
   const out: Slide[] = p.photos.map(ph => ({ type: "photo" as const, url: ph.url }));
@@ -26,6 +27,8 @@ export function slidesFor(p: FeedPost): Slide[] {
     (p.data as BadgesPostData).badges.forEach((_, index) => out.push({ type: "badge", index }));
   } else if (p.kind === "challenge") {
     out.push({ type: "challenge" });
+  } else if (p.kind === "recap") {
+    out.push({ type: "recap" });
   } else if (!out.length) {
     out.push({ type: "text" });
   }
@@ -136,6 +139,9 @@ export function SlideView({ slide, post, compact }: { slide: Slide; post: FeedPo
       );
     }
 
+    case "recap":
+      return <RecapCard d={post.data as RecapPostData} compact={compact} pad={pad} />;
+
     case "challenge": {
       const d = post.data as ChallengePostData;
       const team = d.result === "team";
@@ -154,4 +160,34 @@ export function SlideView({ slide, post, compact }: { slide: Slide; post: FeedPo
       );
     }
   }
+}
+
+/** A week in numbers. Also used on the recap screen and story cards. */
+export function RecapCard({ d, compact, pad = 24 }: { d: RecapPostData; compact?: boolean; pad?: number }) {
+  const big = compact ? 26 : 34;
+  const Stat = ({ value, label }: { value: string; label: string }) => (
+    <View style={{ width: "50%", paddingVertical: compact ? 8 : 12, alignItems: "center", gap: 2 }}>
+      <Text style={{ fontFamily: "Sora-Bold", fontSize: big, color: WHITE, letterSpacing: -0.5 }}>{value}</Text>
+      <Text style={{ fontFamily: "Sora", fontSize: 12, color: DIM }}>{label}</Text>
+    </View>
+  );
+  return (
+    <View style={{ flex: 1, justifyContent: "center", padding: pad, gap: compact ? 8 : 14 }}>
+      <Label>{`WEEK OF ${weekLabel(d.start, d.end).toUpperCase()}`}</Label>
+      <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+        <Stat value={`${d.workouts}`} label={d.workouts === 1 ? "workout" : "workouts"} />
+        <Stat value={d.volumeLbs >= 10000 ? `${Math.round(d.volumeLbs / 1000)}k` : d.volumeLbs.toLocaleString()} label="lb lifted" />
+        <Stat value={`${d.newBests.length}`} label={d.newBests.length === 1 ? "new best" : "new bests"} />
+        <Stat value={`${d.streakWeeks}`} label="week streak" />
+        {d.steps > 0 && <Stat value={d.steps >= 10000 ? `${Math.round(d.steps / 1000)}k` : d.steps.toLocaleString()} label="steps" />}
+        {d.foodDays > 0 && <Stat value={`${d.proteinDays}/${d.foodDays}`} label="days hit protein" />}
+      </View>
+      {!compact && d.newBests.slice(0, 3).map(b => (
+        <View key={b.name} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, paddingRight: 36, borderTopWidth: 1, borderTopColor: FAINT }}>
+          <Text style={{ flex: 1, fontFamily: "Sora-SemiBold", fontSize: 14, color: WHITE }} numberOfLines={1}>{b.name}</Text>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: BADGE_GOLD }}>{b.previousLbs} → {b.e1rmLbs} lb</Text>
+        </View>
+      ))}
+    </View>
+  );
 }
