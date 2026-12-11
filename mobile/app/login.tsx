@@ -7,7 +7,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest, ApiError } from "@/lib/api";
-import { BalunceWordmark } from "@/components/brand/BalunceLogo";
+import { BrandFooter, BRAND_FOOTER_BOTTOM } from "@/components/brand/BrandSplash";
+import { BRAND } from "@/components/brand/tokens";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -60,27 +61,24 @@ export default function LoginScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: BRAND.paper }} edges={["top", "left", "right"]}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         keyboardVerticalOffset={0}
       >
         <ScrollView
-          contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 28, paddingBottom: 12, width: "100%", maxWidth: 440, alignSelf: "center" }}
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: BRAND_FOOTER_BOTTOM }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Logo */}
-          <View style={{ marginBottom: 44 }}>
-            <BalunceWordmark width={230} />
-            <Text style={{ fontFamily: "Sora", fontSize: 13, color: "#8A8A8A", marginTop: 14 }}>
-              Train smarter. Eat better.
-            </Text>
-          </View>
+          <View style={{ padding: 28, paddingTop: 40, width: "100%", maxWidth: 440, alignSelf: "center" }}>
+          <Text style={{ fontFamily: "Sora-Bold", fontSize: 26, color: BRAND.black, marginBottom: 24 }}>
+            {tab === "login" ? "Welcome back" : "Create your account"}
+          </Text>
 
           {/* Tab toggle */}
-          <View style={{ flexDirection: "row", backgroundColor: "#F0F0F0", borderRadius: 14, padding: 4, marginBottom: 28 }}>
+          <View style={{ flexDirection: "row", backgroundColor: BRAND.white, borderWidth: 1, borderColor: BRAND.line, borderRadius: 14, padding: 4, marginBottom: 28 }}>
             {(["login", "register"] as const).map((t) => (
               <Pressable
                 key={t}
@@ -121,9 +119,9 @@ export default function LoginScreen() {
                 autoCapitalize="words"
                 returnKeyType="next"
                 style={{
-                  backgroundColor: "#F0F0F0", borderRadius: 12, padding: 14,
+                  backgroundColor: BRAND.white, borderRadius: 12, padding: 14,
                   color: "#000000", fontFamily: "Sora", fontSize: 15,
-                  borderWidth: 1, borderColor: "#F0F0F0",
+                  borderWidth: 1, borderColor: BRAND.line,
                 }}
               />
             </View>
@@ -142,9 +140,9 @@ export default function LoginScreen() {
               autoCorrect={false}
               returnKeyType="next"
               style={{
-                backgroundColor: "#F0F0F0", borderRadius: 12, padding: 14,
+                backgroundColor: BRAND.white, borderRadius: 12, padding: 14,
                 color: "#000000", fontFamily: "Sora", fontSize: 15,
-                borderWidth: 1, borderColor: "#F0F0F0",
+                borderWidth: 1, borderColor: BRAND.line,
               }}
             />
           </View>
@@ -163,31 +161,20 @@ export default function LoginScreen() {
               returnKeyType="go"
               onSubmitEditing={handleSubmit}
               style={{
-                backgroundColor: "#F0F0F0", borderRadius: 12, padding: 14,
+                backgroundColor: BRAND.white, borderRadius: 12, padding: 14,
                 color: "#000000", fontFamily: "Sora", fontSize: 15,
-                borderWidth: 1, borderColor: "#F0F0F0",
+                borderWidth: 1, borderColor: BRAND.line,
               }}
             />
           </View>
-          {tab === "login" && (
-            <Pressable
-              onPress={() => router.push({ pathname: "/forgot-password", params: email.trim() ? { email: email.trim() } : {} })}
-              hitSlop={8}
-              style={{ alignSelf: "flex-end", marginTop: 12 }}
-            >
-              <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: "#6A6A6A" }}>Forgot password?</Text>
-            </Pressable>
-          )}
-        </ScrollView>
 
-        {/* Submit button */}
-        <View style={{ paddingHorizontal: 28, paddingBottom: 16, paddingTop: 12, width: "100%", maxWidth: 440, alignSelf: "center" }}>
+          {/* Submit button, right under the fields */}
           <Pressable
             onPress={handleSubmit}
             disabled={submitting}
             style={({ pressed }) => ({
               backgroundColor: "#000000",
-              borderRadius: 12, paddingVertical: 16,
+              borderRadius: 12, paddingVertical: 16, marginTop: 20,
               alignItems: "center",
               opacity: pressed || submitting ? 0.7 : 1,
             })}
@@ -204,7 +191,22 @@ export default function LoginScreen() {
                 </Text>
             }
           </Pressable>
-        </View>
+          {tab === "login" && (
+            <Pressable
+              onPress={() => router.push({ pathname: "/forgot-password", params: email.trim() ? { email: email.trim() } : {} })}
+              hitSlop={8}
+              style={{ alignSelf: "center", marginTop: 16 }}
+            >
+              <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: "#6A6A6A" }}>Forgot password?</Text>
+            </Pressable>
+          )}
+          </View>
+
+          {/* Same brand footer as the opening splash */}
+          <View style={{ flex: 1, minHeight: 32 }} />
+          <BrandFooter />
+        </ScrollView>
+
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

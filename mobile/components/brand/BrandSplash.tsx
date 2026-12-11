@@ -18,11 +18,30 @@ const CAPTIONS = [
   { label: "Wellness", value: "Balunce." },
 ];
 
-export function BrandSplash() {
+/** Three captions over the oversized wordmark; the splash and the sign-in screen share it. */
+export function BrandFooter() {
   const { width } = useWindowDimensions();
+  const contentW = Math.min(width, MAX_CONTENT_W) - PAD * 2;
+  return (
+    <View style={{ width: contentW, alignSelf: "center" }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 20 }}>
+        {CAPTIONS.map(c => (
+          <View key={c.label}>
+            <Text style={{ fontFamily: "Sora", fontSize: 11, color: BRAND.muted }}>{c.label}</Text>
+            <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: BRAND.black, marginTop: 2 }}>{c.value}</Text>
+          </View>
+        ))}
+      </View>
+      <BalunceWordmark width={contentW} />
+    </View>
+  );
+}
+/** Space below the footer, the same on the splash and the sign-in screen */
+export const BRAND_FOOTER_BOTTOM = 36;
+
+export function BrandSplash() {
   const opacity = useRef(new Animated.Value(1)).current;
   const [done, setDone] = useState(false);
-  const contentW = Math.min(width, MAX_CONTENT_W) - PAD * 2;
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -42,20 +61,10 @@ export function BrandSplash() {
       style={{
         position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 100,
         backgroundColor: BRAND.paper, opacity,
-        justifyContent: "flex-end", alignItems: "center", paddingBottom: 36,
+        justifyContent: "flex-end", alignItems: "center", paddingBottom: BRAND_FOOTER_BOTTOM,
       }}
     >
-      <View style={{ width: contentW }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 20 }}>
-          {CAPTIONS.map(c => (
-            <View key={c.label}>
-              <Text style={{ fontFamily: "Sora", fontSize: 11, color: BRAND.muted }}>{c.label}</Text>
-              <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: BRAND.black, marginTop: 2 }}>{c.value}</Text>
-            </View>
-          ))}
-        </View>
-        <BalunceWordmark width={contentW} />
-      </View>
+      <BrandFooter />
     </Animated.View>
   );
 }
