@@ -247,9 +247,12 @@ function PeriodBars({
   // Y-axis ticks
   const ticks: number[] = showAxis ? (() => {
     if (minV > 0) {
-      const tickCount = 4;
+      // Round steps (1, 2, 5, 10…) so labels are evenly spaced and none are skipped
+      const raw = range / 6;
+      const mag = 10 ** Math.floor(Math.log10(raw));
+      const step = [1, 2, 2.5, 5, 10].map(f => f * mag).find(st => st >= raw) ?? 10 * mag;
       const out: number[] = [];
-      for (let i = 0; i <= tickCount; i++) out.push(Math.round(minV + (range / tickCount) * i));
+      for (let t = Math.ceil(minV / step) * step; t <= maxV + 1e-9; t += step) out.push(Math.round(t * 100) / 100);
       return out;
     }
     const step = Math.ceil(maxV / 4 / 50) * 50 || 50;
@@ -302,7 +305,7 @@ function PeriodBars({
         return (
           <Svg key={`t${i}`}>
             <Line x1={yAxisW} y1={y} x2={w} y2={y} stroke={C.card} strokeWidth={1} />
-            <SvgText x={yAxisW - 4} y={y + 4} fontSize={8} fontWeight="600"
+            <SvgText x={yAxisW - 4} y={Math.max(8, y + 4)} fontSize={8} fontWeight="600"
               fill={C.faint} textAnchor="end">{t}</SvgText>
           </Svg>
         );
@@ -347,16 +350,15 @@ function PeriodLine({
 
   // Y-axis ticks
   const tickCount = 4;
-  const rawStep = range / tickCount;
+  const rawStep = minV > 0 ? range / 6 : range / tickCount;
+  const mag = 10 ** Math.floor(Math.log10(rawStep));
   const step = minV > 0
-    ? (rawStep < 1 ? 0.5 : rawStep < 5 ? Math.ceil(rawStep) : Math.ceil(rawStep / 5) * 5)
+    ? ([1, 2, 2.5, 5, 10].map(f => f * mag).find(st => st >= rawStep) ?? 10 * mag)
     : (Math.ceil(maxV / 4 / 50) * 50 || 50);
   const ticks: number[] = [];
   if (minV > 0) {
-    for (let i = 0; i <= tickCount; i++) {
-      const t = Math.round(minV + (range / tickCount) * i);
-      ticks.push(t);
-    }
+    // Round steps so labels are evenly spaced and none are skipped
+    for (let t = Math.ceil(minV / step) * step; t <= maxV + 1e-9; t += step) ticks.push(Math.round(t * 100) / 100);
   } else {
     for (let t = 0; t <= maxV + step; t += step) ticks.push(t);
   }
@@ -394,7 +396,7 @@ function PeriodLine({
         return (
           <Svg key={`t${i}`}>
             <Line x1={yAxisW} y1={y} x2={w} y2={y} stroke={C.card} strokeWidth={1} />
-            <SvgText x={yAxisW - 4} y={y + 4} fontSize={8} fontWeight="600"
+            <SvgText x={yAxisW - 4} y={Math.max(8, y + 4)} fontSize={8} fontWeight="600"
               fill={C.faint} textAnchor="end">{t}</SvgText>
           </Svg>
         );

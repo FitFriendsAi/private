@@ -1,6 +1,7 @@
 /**
- * Profile page header: back arrow and icons on top, a large round photo with
- * name and follower line beside it, two buttons, then underline tabs.
+ * Profile page header: back arrow and icons on top, a large rounded-square
+ * photo with the name and a strip of stats beside it, two buttons, then
+ * underline tabs.
  */
 import type { ReactNode } from "react";
 import { View, Text, Pressable } from "react-native";
@@ -9,10 +10,15 @@ import { C } from "@/lib/theme";
 import { PersonAvatar } from "@/components/social";
 
 export interface HeaderButton { label: string; onPress: () => void; Icon?: any }
+export interface HeaderStat { value: string | number; label: string; onPress?: () => void }
 
-export function ProfileHeader({ person, subtitle, meta, onBack, right, primary, secondary, tabs, tab, onTab }: {
+const PHOTO = 104;
+
+export function ProfileHeader({ person, subtitle, stats, meta, onBack, right, primary, secondary, tabs, tab, onTab }: {
   person: any;
   subtitle?: string | null;
+  /** Up to three numbers shown in a strip beside the photo */
+  stats?: HeaderStat[];
   meta?: ReactNode;
   onBack?: () => void;
   right?: ReactNode;
@@ -33,14 +39,25 @@ export function ProfileHeader({ person, subtitle, meta, onBack, right, primary, 
         <View style={{ flexDirection: "row", alignItems: "center", gap: 18 }}>{right}</View>
       </View>
 
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 18, paddingHorizontal: 20, marginTop: 14 }}>
-        {person ? <PersonAvatar person={{ ...person, color: person.color ?? C.text }} size={96} />
-          : <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: C.card }} />}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 20, marginTop: 10 }}>
+        {person ? <PersonAvatar person={{ ...person, color: person.color ?? C.text }} size={PHOTO} square />
+          : <View style={{ width: PHOTO, height: PHOTO, borderRadius: Math.round(PHOTO * 0.16), backgroundColor: C.card }} />}
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ fontFamily: "Sora-Bold", fontSize: 28, color: C.text, letterSpacing: -0.8, lineHeight: 34 }} numberOfLines={2}>
+          <Text style={{ fontFamily: "Sora-Bold", fontSize: 24, color: C.text, letterSpacing: -0.6, lineHeight: 29 }} numberOfLines={2}>
             {person?.name ?? ""}
           </Text>
-          {subtitle ? <Text style={{ fontFamily: "Sora", fontSize: 14, color: C.text2, marginTop: 2 }} numberOfLines={1}>{subtitle}</Text> : null}
+          {subtitle ? <Text style={{ fontFamily: "Sora", fontSize: 14, color: C.text2, marginTop: 1 }} numberOfLines={1}>{subtitle}</Text> : null}
+          {stats?.length ? (
+            <View style={{ flexDirection: "row", backgroundColor: C.card, borderRadius: 12, marginTop: 10, paddingVertical: 9, paddingHorizontal: 3 }}>
+              {stats.slice(0, 3).map(st => (
+                <Pressable key={st.label} onPress={st.onPress} disabled={!st.onPress} hitSlop={4}
+                  style={({ pressed }) => ({ flex: 1, paddingHorizontal: 6, opacity: pressed ? 0.6 : 1 })}>
+                  <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted }} numberOfLines={1}>{st.label}</Text>
+                  <Text style={{ fontFamily: "Sora-Bold", fontSize: 17, color: C.text, marginTop: 2 }} numberOfLines={1}>{st.value}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
           {meta}
         </View>
       </View>

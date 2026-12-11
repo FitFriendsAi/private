@@ -382,14 +382,11 @@ export default function FriendProfileScreen() {
         <ProfileHeader
           person={friendCard}
           subtitle={friendCard?.username ? `@${friendCard.username}` : null}
-          meta={friendCard ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 4 }}>
-              <Flame size={14} color={C.text2} />
-              <Text style={{ fontFamily: "Sora", fontSize: 14, color: C.text2 }}>
-                {friendCard.streak ?? 0} week streak · {(friendCard.points ?? 0).toLocaleString()} pts
-              </Text>
-            </View>
-          ) : null}
+          stats={friendCard ? [
+            { label: "Workouts", value: friendCard.workouts ?? 0 },
+            { label: "Streak", value: `${friendCard.streak ?? 0} wk` },
+            { label: "Points", value: (friendCard.points ?? 0).toLocaleString() },
+          ] : undefined}
           onBack={() => (router.canGoBack() ? router.back() : router.navigate("/(tabs)/friends"))}
           right={friendCard && friendCard.id !== user?.id ? (<>
             <Pressable hitSlop={10} accessibilityLabel={`Nudge ${friendCard.name}`} onPress={() => setNudging(true)}>

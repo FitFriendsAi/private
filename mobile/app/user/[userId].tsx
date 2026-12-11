@@ -59,14 +59,12 @@ export default function PublicProfileScreen() {
         <ProfileHeader
           person={p}
           subtitle={p.username ? `@${p.username}` : null}
-          meta={
-            <View style={{ marginTop: 4, gap: 4 }}>
-              <Text style={{ fontFamily: "Sora", fontSize: 14, color: C.text2 }}>
-                {p.followers} {p.followers === 1 ? "follower" : "followers"} · {p.following} following · {p.badges} {p.badges === 1 ? "badge" : "badges"}
-              </Text>
-              {p.followsMe ? <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted }}>Follows you</Text> : null}
-            </View>
-          }
+          stats={[
+            { label: "Followers", value: p.followers },
+            { label: "Following", value: p.following },
+            { label: "Badges", value: p.badges },
+          ]}
+          meta={p.followsMe ? <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted, marginTop: 6 }}>Follows you</Text> : null}
           onBack={back}
           right={
             <Pressable hitSlop={10} accessibilityLabel={`Block ${p.name}`}

@@ -80,13 +80,15 @@ export function useFollowActions() {
 
 const initialOf = (p: Person) => p.initials ?? (p.name?.[0] ?? "?").toUpperCase();
 
-export function PersonAvatar({ person, size = 44 }: { person: Person; size?: number }) {
+/** Round by default; `square` gives rounded corners (the big profile photo). */
+export function PersonAvatar({ person, size = 44, square }: { person: Person; size?: number; square?: boolean }) {
   const uri = photoUri(person.avatarUrl);
+  const radius = square ? Math.round(size * 0.16) : size / 2;
   if (uri) {
-    return <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.card }} />;
+    return <Image source={{ uri }} style={{ width: size, height: size, borderRadius: radius, backgroundColor: C.card }} />;
   }
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: person.color ?? C.text, alignItems: "center", justifyContent: "center" }}>
+    <View style={{ width: size, height: size, borderRadius: radius, backgroundColor: person.color ?? C.text, alignItems: "center", justifyContent: "center" }}>
       <Text style={{ fontFamily: "Sora-Bold", fontSize: size * 0.38, color: C.bg }}>{initialOf(person)}</Text>
     </View>
   );

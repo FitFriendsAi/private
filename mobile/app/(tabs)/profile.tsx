@@ -25,6 +25,8 @@ export default function ProfileScreen() {
   const router = useRouter();
   const { data: me } = useMe();
   const { data: follows } = useFollows();
+  // Your own card (streak, workouts, points)
+  const { data: card } = useQuery<any>({ queryKey: ["/api/friends", me?.id], queryFn: () => apiRequest("GET", `/api/friends/${me!.id}`), enabled: !!me });
   const [tab, setTab] = useState("Posts");
   const back = () => (router.canGoBack() ? router.back() : router.navigate("/(tabs)"));
 
@@ -34,16 +36,18 @@ export default function ProfileScreen() {
         <ProfileHeader
           person={me}
           subtitle={me?.username ? `@${me.username}` : null}
-          meta={
-            <View style={{ flexDirection: "row", gap: 12, marginTop: 4, flexWrap: "wrap" }}>
-              {([["followers", follows?.followers.length, "followers"], ["following", follows?.following.length, "following"],
-                 ...(follows?.requests.length ? [["requests", follows.requests.length, "requests"] as const] : [])] as const).map(([t, n, label]) => (
-                <Pressable key={t} onPress={() => router.push(`/people?tab=${t}` as any)} hitSlop={6}>
-                  <Text style={{ fontFamily: "Sora", fontSize: 14, color: C.text2 }}>{n ?? 0} {n === 1 && label !== "following" ? label.slice(0, -1) : label}</Text>
-                </Pressable>
-              ))}
-            </View>
-          }
+          stats={[
+            { label: "Workouts", value: card?.workouts ?? "–" },
+            { label: "Followers", value: follows?.followers.length ?? 0, onPress: () => router.push("/people?tab=followers" as any) },
+            { label: "Following", value: follows?.following.length ?? 0, onPress: () => router.push("/people?tab=following" as any) },
+          ]}
+          meta={follows?.requests.length ? (
+            <Pressable onPress={() => router.push("/people?tab=requests" as any)} hitSlop={6} style={{ marginTop: 8 }}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text }}>
+                {follows.requests.length} follow {follows.requests.length === 1 ? "request" : "requests"} →
+              </Text>
+            </Pressable>
+          ) : null}
           onBack={back}
           right={
             <Pressable onPress={() => router.navigate("/(tabs)/settings")} hitSlop={10} accessibilityLabel="Settings">
