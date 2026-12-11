@@ -301,6 +301,23 @@ export default function FoodScreen() {
     onSuccess:  () => qc.invalidateQueries({ queryKey: ["/api/food-log", selectedDate] }),
   });
 
+  // A past day with nothing logged is treated as missed logging and left out of averages.
+  // The user can say they really didn't eat; that day then counts as 0.
+  const markFasted = useMutation({
+    mutationFn: (fasted: boolean) => fasted
+      ? apiRequest("POST", "/api/food-log/fasted", { date: selectedDate })
+      : apiRequest("DELETE", `/api/food-log/fasted?date=${selectedDate}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["/api/food-log", selectedDate] });
+      qc.invalidateQueries({ queryKey: ["/api/food-log/history"] });
+      qc.invalidateQueries({ queryKey: ["/api/food-log/summary"] });
+      qc.invalidateQueries({ queryKey: ["/api/coach/progress"] });
+    },
+    onError: (e: any) => Alert.alert("Couldn't update this day", e?.message ?? "Please try again."),
+  });
+  const dayFasted  = foodLog.some(e => (e.mealType as string) === "fasted");
+  const dayHasFood = foodLog.some(e => (e.mealType as string) !== "fasted");
+
   const logMeal = useMutation({
     mutationFn: ({ mealId, mealType }: { mealId: number; mealType: MealType }) =>
       apiRequest("POST", `/api/meals/${mealId}/log`, { date: selectedDate, mealType }),
@@ -1319,6 +1336,33 @@ export default function FoodScreen() {
             </View>
           );
         })}
+
+        {/* ── Past day with no food: missed logging, or a day they didn't eat ── */}
+        {tab === "log" && selectedDate < today && !dayHasFood && (
+          <View style={{ backgroundColor: card, borderRadius: 20, borderWidth: 1, borderColor: border, padding: 18, marginBottom: 10 }}>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: text }}>
+              {dayFasted ? "You didn't eat anything this day" : "Nothing logged this day"}
+            </Text>
+            <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, marginTop: 4, lineHeight: 17 }}>
+              {dayFasted
+                ? "It counts as 0 calories in your averages and on your coach page."
+                : "We'll assume you forgot to log, so this day is left out of your averages and coach. If you really didn't eat, mark it."}
+            </Text>
+            <Pressable
+              onPress={() => markFasted.mutate(!dayFasted)}
+              disabled={markFasted.isPending}
+              style={({ pressed }) => ({
+                marginTop: 12, alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9,
+                backgroundColor: dayFasted ? inkA(0.06) : C.text,
+                opacity: pressed || markFasted.isPending ? 0.6 : 1,
+              })}
+            >
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: dayFasted ? text : C.bg }}>
+                {dayFasted ? "Undo" : "I didn't eat anything"}
+              </Text>
+            </Pressable>
+          </View>
+        )}
 
         {/* ── Tab: Saved Meals ── */}
         {tab === "meals" && (

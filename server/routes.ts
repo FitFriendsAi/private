@@ -1,7 +1,7 @@
 import type { Express, Request, Response } from "express";
 import Anthropic from "@anthropic-ai/sdk";
 import jwt from "jsonwebtoken";
-import { storage } from "./storage.js";
+import { storage, FASTED_MEAL } from "./storage.js";
 import { hashPassword, verifyPassword } from "./auth.js";
 import { passport } from "./auth.js";
 import { lookupBarcode, lookupBarcodeFS, autocompleteFatSecret, searchFoodByName, searchOFF, searchUSDA, searchFatSecret, searchCalorieNinjas, searchBrandOFF, enrichMissingNutrition } from "./services/food-lookup.js";
@@ -482,7 +482,7 @@ export function registerRoutes(app: Express) {
         }
       }
 
-      const loggedDays = foodSummary.filter(d => d.calories > 0);
+      const loggedDays = foodSummary.filter(d => d.logged);
       const avgCal = loggedDays.length > 0
         ? Math.round(loggedDays.reduce((s, d) => s + d.calories, 0) / loggedDays.length)
         : null;
@@ -1113,11 +1113,30 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     try {
       const userId = (req.user as any).id;
       const data = insertFoodLogSchema.omit({ userId: true }).parse(req.body);
+      if (data.mealType === FASTED_MEAL) return res.status(400).json({ message: "Invalid meal type" });
       const entry = await storage.createFoodLogEntry({ ...data, userId });
       res.status(201).json(entry);
     } catch (err: any) {
       res.status(400).json({ message: err.message });
     }
+  });
+
+  // Mark (POST) or unmark (DELETE) a day as one the user really didn't eat anything.
+  // Without the mark, a day with nothing logged is treated as missed logging.
+  app.post("/api/food-log/fasted", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const date = typeof req.body?.date === "string" ? req.body.date : "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ message: "date required (YYYY-MM-DD)" });
+    const result = await storage.markFastedDay((req.user as any).id, date);
+    if (result === "has_food") return res.status(409).json({ message: "There's food logged on this day. Remove it first." });
+    res.json({ date, fasted: true });
+  });
+  app.delete("/api/food-log/fasted", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const date = typeof req.query.date === "string" ? req.query.date : "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ message: "date required (YYYY-MM-DD)" });
+    await storage.clearFastedDay((req.user as any).id, date);
+    res.json({ date, fasted: false });
   });
 
   // Batch-log AI-parsed meal items (from /parse-text or /parse-photo) after the
@@ -1192,20 +1211,24 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     if (!requireAuth(req, res)) return;
     const userId = (req.user as any).id;
     const days = Math.min(Math.max(parseInt(req.query.days as string) || 30, 7), 730);
-    const rows: { date: string; calories: number; protein: number; carbs: number; fat: number }[] = [];
     const now = new Date();
-    // i = days (one extra day): the server's clock (UTC) can be a day ahead of the user's
+    // `days` + 1 days: the server's clock (UTC) can be a day ahead of the user's
+    const from = new Date(now); from.setDate(from.getDate() - days);
+    const totals = new Map((await storage.getDailyFoodTotals(userId, from.toISOString().slice(0, 10), now.toISOString().slice(0, 10))).map(t => [t.date, t]));
+    const rows: { date: string; calories: number; protein: number; carbs: number; fat: number; logged: boolean }[] = [];
     for (let i = days; i >= 0; i--) {
       const d = new Date(now);
       d.setDate(d.getDate() - i);
       const dateStr = d.toISOString().slice(0, 10);
-      const entries = await storage.getFoodLog(userId, dateStr);
+      const t = totals.get(dateStr);
+      // `logged` is false when nothing was logged: that day is "missed", not 0 calories
       rows.push({
         date: dateStr,
-        calories: Math.round(entries.reduce((s, e) => s + e.caloriesActual, 0)),
-        protein: Math.round(entries.reduce((s, e) => s + e.proteinActual, 0)),
-        carbs: Math.round(entries.reduce((s, e) => s + e.carbsActual, 0)),
-        fat: Math.round(entries.reduce((s, e) => s + e.fatActual, 0)),
+        calories: Math.round(t?.calories ?? 0),
+        protein: Math.round(t?.protein ?? 0),
+        carbs: Math.round(t?.carbs ?? 0),
+        fat: Math.round(t?.fat ?? 0),
+        logged: !!t,
       });
     }
     res.json(rows);

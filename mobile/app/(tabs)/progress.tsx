@@ -802,7 +802,8 @@ export default function ProgressScreen() {
 
   // Period-average calories — averaged only over days that actually logged
   // calories AND excluding today (incomplete day would skew the average).
-  const loggedCalDays = summary.filter((d: any) => (d.calories ?? 0) > 0 && d.period !== today);
+  // Days with nothing logged are missed logging; a day marked "didn't eat" counts as 0.
+  const loggedCalDays = summary.filter((d: any) => (d.logged ?? (d.calories ?? 0) > 0) && d.period !== today);
   const avgCal    = loggedCalDays.length > 0
     ? Math.round(loggedCalDays.reduce((s: number, d: any) => s + (d.calories ?? 0), 0) / loggedCalDays.length)
     : 0;
@@ -812,7 +813,7 @@ export default function ProgressScreen() {
   // calories (protein/carbs 4 kcal/g, fat 9 kcal/g). Percentages sum to 100.
   // Excludes today (incomplete day) from averages.
   const { avgPrtPct, avgCrbPct, avgFatPct, avgFatG, avgCrbG, avgPrtG, fatCal, carbCal, protCal } = useMemo(() => {
-    const completed = summary.filter((d: any) => d.period !== today && ((d.fat ?? 0) + (d.carbs ?? 0) + (d.protein ?? 0)) > 0);
+    const completed = summary.filter((d: any) => d.period !== today && (d.logged ?? ((d.fat ?? 0) + (d.carbs ?? 0) + (d.protein ?? 0)) > 0));
     if (completed.length === 0) return { avgPrtPct: 0, avgCrbPct: 0, avgFatPct: 0, avgFatG: 0, avgCrbG: 0, avgPrtG: 0, fatCal: 0, carbCal: 0, protCal: 0 };
     const n = completed.length;
     const avg = (key: string) => completed.reduce((s: number, d: any) => s + (d[key] ?? 0), 0) / n;

@@ -33,7 +33,7 @@ function yFmt(v: number): string {
   return v.toFixed(1);
 }
 
-interface DayMacro { date: string; calories: number; protein: number; carbs: number; fat: number }
+interface DayMacro { date: string; calories: number; protein: number; carbs: number; fat: number; logged?: boolean }
 
 interface Props {
   visible: boolean;
@@ -89,9 +89,9 @@ export function MacroExpandModal({
   const scale        = expandAnim.interpolate({ inputRange: [0, 1], outputRange: [0.06, 1] });
   const borderRadius = expandAnim.interpolate({ inputRange: [0, 0.7, 1], outputRange: [999, 40, 0] });
 
-  const proteinBars = useMemo(() => buildChartBars(history.map(d => ({ date: d.date, value: d.protein })), period), [history, period]);
-  const carbsBars   = useMemo(() => buildChartBars(history.map(d => ({ date: d.date, value: d.carbs   })), period), [history, period]);
-  const fatBars     = useMemo(() => buildChartBars(history.map(d => ({ date: d.date, value: d.fat     })), period), [history, period]);
+  const proteinBars = useMemo(() => buildChartBars(history.map(d => ({ date: d.date, value: d.protein, logged: d.logged })), period), [history, period]);
+  const carbsBars   = useMemo(() => buildChartBars(history.map(d => ({ date: d.date, value: d.carbs,   logged: d.logged })), period), [history, period]);
+  const fatBars     = useMemo(() => buildChartBars(history.map(d => ({ date: d.date, value: d.fat,     logged: d.logged })), period), [history, period]);
 
   const todayShares = useMemo(() => {
     const p = todayProtein * 4, c = todayCarbs * 4, f = todayFat * 9, t = p + c + f;
@@ -99,7 +99,8 @@ export function MacroExpandModal({
     return { protein: s(p), carbs: s(c), fat: s(f) };
   }, [todayProtein, todayCarbs, todayFat]);
 
-  const nonZero = (bars: typeof proteinBars) => bars.filter(b => b.value > 0 && !b.isToday);
+  // Days with nothing logged are missed logging and left out; "didn't eat" days count as 0
+  const nonZero = (bars: typeof proteinBars) => bars.filter(b => (b.logged ?? b.value > 0) && !b.isToday);
   const avg = (bars: typeof proteinBars) => nonZero(bars).length ? Math.round(nonZero(bars).reduce((s, b) => s + b.value, 0) / nonZero(bars).length) : 0;
   const avgProtein = avg(proteinBars), avgCarbs = avg(carbsBars), avgFat = avg(fatBars);
 

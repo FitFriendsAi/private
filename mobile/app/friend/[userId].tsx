@@ -337,13 +337,13 @@ export default function FriendProfileScreen() {
   const friendStrengthData = filteredFriendHistory.map((s: any) => gramsToLbs(s.maxWeightGrams));
   const myStrengthData     = filteredMyHistory.map((s: any) => gramsToLbs(s.maxWeightGrams));
 
-  // Calories averages
-  const friendAvgCal = friendSummary.length > 0
-    ? Math.round(friendSummary.reduce((s: number, d: any) => s + (d.calories ?? 0), 0) / friendSummary.length)
-    : 0;
-  const myAvgCal = mySummary.length > 0
-    ? Math.round(mySummary.reduce((s: number, d: any) => s + (d.calories ?? 0), 0) / mySummary.length)
-    : 0;
+  // Calories averages: only over logged days (days with nothing logged are missed logging)
+  const avgLoggedCal = (rows: any[]) => {
+    const logged = rows.filter((d: any) => d.logged ?? (d.calories ?? 0) > 0);
+    return logged.length > 0 ? Math.round(logged.reduce((s: number, d: any) => s + (d.calories ?? 0), 0) / logged.length) : 0;
+  };
+  const friendAvgCal = avgLoggedCal(friendSummary);
+  const myAvgCal     = avgLoggedCal(mySummary);
 
   const loggedIdSet = useMemo(() => new Set(loggedIds), [loggedIds]);
   const sortedExercises = useMemo(() => {

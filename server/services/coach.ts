@@ -121,11 +121,12 @@ async function buildContext(userId: number, preferences: CoachPreferences | null
   }
 
   // Food logging
-  const logged = foodSummary.filter(d => d.calories > 0);
+  const logged = foodSummary.filter(d => d.logged); // includes days marked "didn't eat" (0 kcal)
+  const fastedDays = logged.filter(d => d.calories === 0).length;
   const avg = (k: "calories" | "protein") => logged.length ? Math.round(logged.reduce((s, d) => s + d[k], 0) / logged.length) : null;
   const diet = logged.length === 0
     ? "No food logged in the last 30 days. Do NOT assume they ate nothing."
-    : `Logged ${logged.length}/${foodSummary.length} days in the last 30; on logged days avg ${avg("calories")} kcal, ${avg("protein")} g protein.${logged.length < foodSummary.length * 0.5 ? " Logging is patchy, so true intake is likely higher." : ""}`;
+    : `Logged ${logged.length}/${foodSummary.length} days in the last 30${fastedDays ? ` (${fastedDays} marked by the user as days they didn't eat)` : ""}; on logged days avg ${avg("calories")} kcal, ${avg("protein")} g protein. Days with nothing logged are missed logging, not fasting: ignore them.${logged.length < foodSummary.length * 0.5 ? " Logging is patchy." : ""}`;
 
   // Training: last 4 weeks
   const since = new Date(Date.now() - 28 * 86400000).toISOString().slice(0, 10);
@@ -511,7 +512,7 @@ export async function weekProgress(userId: number, since: string) {
     storage.getMeasurements(userId, 30),
     storage.getWaterHistory(userId, 15),
   ]);
-  const logged = food.filter(d => d.calories > 0);
+  const logged = food; // every returned day has entries, including "didn't eat" days
   const dateStr = (d: any) => d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10);
   return {
     since, until,

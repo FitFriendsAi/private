@@ -131,7 +131,7 @@ function linregSlope(points: { x: number; y: number }[]): number {
  * (caller should fall back to the formula TDEE).
  */
 export function estimateAdaptiveTDEE(params: {
-  intake: { date: string; calories: number }[];   // daily calorie totals
+  intake: { date: string; calories: number; fasted?: boolean }[];   // daily calorie totals; fasted = user marked "didn't eat"
   weights: { date: string; weightKg: number }[];   // weigh-ins (any order)
   windowDays?: number;                             // default 21
 }): AdaptiveTDEEResult | null {
@@ -141,8 +141,9 @@ export function estimateAdaptiveTDEE(params: {
   const cutoffStr = cutoff.toISOString().slice(0, 10);
 
   // Only count days the user actually logged a meaningful amount of food.
-  // < 800 kcal almost always means a partial/forgotten day that would bias the mean low.
-  const logged = params.intake.filter(d => d.date >= cutoffStr && d.calories >= 800);
+  // < 800 kcal almost always means a partial/forgotten day that would bias the mean low,
+  // unless the user marked the day as one they really didn't eat.
+  const logged = params.intake.filter(d => d.date >= cutoffStr && (d.calories >= 800 || d.fasted));
   if (logged.length < 10) return null;
 
   const weights = params.weights

@@ -50,6 +50,9 @@ const pool = new pg.Pool({
 });
 const db = drizzle(pool);
 
+/** Meal type of the entry that marks a day as "didn't eat anything". */
+export const FASTED_MEAL = "fasted";
+
 export const storage = {
   // ── Users ──────────────────────────────────────────────────────────────────
   async createUser(data: InsertUser): Promise<User> {
@@ -227,8 +230,28 @@ export const storage = {
     return db.select().from(foodLog).where(and(eq(foodLog.userId, userId), eq(foodLog.date, date))).orderBy(foodLog.loggedAt);
   },
   async createFoodLogEntry(data: InsertFoodLogEntry): Promise<FoodLogEntry> {
+    if (data.mealType !== FASTED_MEAL) await this.clearFastedDay(data.userId, data.date);
     const [entry] = await db.insert(foodLog).values(data).returning();
     return entry;
+  },
+
+  // A day with nothing logged counts as "missed logging" and is left out of averages.
+  // The user can mark it as a day they really didn't eat: a single zero-calorie entry
+  // with meal type "fasted", which makes the day count as logged with 0 calories.
+  async markFastedDay(userId: number, date: string): Promise<"marked" | "has_food"> {
+    const entries = await db.select({ mealType: foodLog.mealType }).from(foodLog)
+      .where(and(eq(foodLog.userId, userId), eq(foodLog.date, date)));
+    if (entries.some(e => e.mealType !== FASTED_MEAL)) return "has_food";
+    if (entries.length === 0) {
+      await db.insert(foodLog).values({
+        userId, date, mealType: FASTED_MEAL, foodName: "Didn't eat",
+        servings: 1, caloriesActual: 0, proteinActual: 0, carbsActual: 0, fatActual: 0,
+      });
+    }
+    return "marked";
+  },
+  async clearFastedDay(userId: number, date: string): Promise<void> {
+    await db.delete(foodLog).where(and(eq(foodLog.userId, userId), eq(foodLog.date, date), eq(foodLog.mealType, FASTED_MEAL)));
   },
   async updateFoodLogEntry(id: number, userId: number, data: Partial<InsertFoodLogEntry>): Promise<FoodLogEntry | undefined> {
     const [entry] = await db.update(foodLog).set(data).where(and(eq(foodLog.id, id), eq(foodLog.userId, userId))).returning();
@@ -244,7 +267,7 @@ export const storage = {
    */
   /** Daily calorie totals over the last `days` days (only days with entries are
    *  returned). Used by the adaptive-TDEE estimator. */
-  async getDailyCalorieTotals(userId: number, days = 28): Promise<{ date: string; calories: number }[]> {
+  async getDailyCalorieTotals(userId: number, days = 28): Promise<{ date: string; calories: number; fasted: boolean }[]> {
     const from = new Date();
     from.setDate(from.getDate() - days);
     const fromStr = from.toISOString().slice(0, 10);
@@ -252,6 +275,7 @@ export const storage = {
       .select({
         date:     foodLog.date,
         calories: sql<number>`coalesce(sum(${foodLog.caloriesActual}), 0)`,
+        fasted:   sql<boolean>`bool_and(${foodLog.mealType} = ${FASTED_MEAL})`,
       })
       .from(foodLog)
       .where(and(eq(foodLog.userId, userId), gte(foodLog.date, fromStr)))
@@ -260,14 +284,14 @@ export const storage = {
     return rows.map(r => {
       const raw = r.date as unknown;
       const date = raw instanceof Date ? raw.toISOString().slice(0, 10) : String(raw).slice(0, 10);
-      return { date, calories: Number(r.calories) };
+      return { date, calories: Number(r.calories), fasted: r.fasted === true || (r.fasted as unknown) === "t" };
     });
   },
 
   async getFoodLogSummary(
     userId: number,
     period: string,
-  ): Promise<{ period: string; label: string; calories: number; protein: number; carbs: number; fat: number }[]> {
+  ): Promise<{ period: string; label: string; calories: number; protein: number; carbs: number; fat: number; logged: boolean; days?: number }[]> {
     const today  = new Date();
     const ds     = (d: Date) => d.toISOString().slice(0, 10);
     const addDay = (d: Date, n: number) => { const r = new Date(d); r.setDate(r.getDate() + n); return r; };
@@ -343,6 +367,7 @@ export const storage = {
         protein:  sql<number>`coalesce(sum(${foodLog.proteinActual}), 0)`,
         carbs:    sql<number>`coalesce(sum(${foodLog.carbsActual}), 0)`,
         fat:      sql<number>`coalesce(sum(${foodLog.fatActual}), 0)`,
+        entries:  sql<number>`count(*)`,
       })
       .from(foodLog)
       .where(and(
@@ -360,9 +385,12 @@ export const storage = {
     };
 
     // ── 3. Build a daily data map ─────────────────────────────────────────────
+    // Only days with at least one entry are in the map: days with nothing logged are
+    // "missed logging", shown as empty and left out of every average.
     type Nums = { cal: number; prt: number; crb: number; fat: number };
     const dayMap = new Map<string, Nums>();
     for (const r of rows) {
+      if (Number(r.entries) === 0) continue;
       dayMap.set(normDate(r.date), {
         cal: Number(r.calories), prt: Number(r.protein),
         crb: Number(r.carbs),   fat: Number(r.fat),
@@ -372,8 +400,8 @@ export const storage = {
     // ── 4. Merge into buckets ─────────────────────────────────────────────────
     if (groupBy === "day") {
       return buckets.map(b => {
-        const d = dayMap.get(b.key) ?? { cal: 0, prt: 0, crb: 0, fat: 0 };
-        return { period: b.key, label: b.label, calories: d.cal, protein: d.prt, carbs: d.crb, fat: d.fat };
+        const d = dayMap.get(b.key);
+        return { period: b.key, label: b.label, calories: d?.cal ?? 0, protein: d?.prt ?? 0, carbs: d?.crb ?? 0, fat: d?.fat ?? 0, logged: !!d };
       });
     }
 
@@ -398,7 +426,7 @@ export const storage = {
         prt:  cur.prt  + d.prt,
         crb:  cur.crb  + d.crb,
         fat:  cur.fat  + d.fat,
-        days: cur.days + (d.cal > 0 ? 1 : 0), // only count days with actual data
+        days: cur.days + 1, // every day in the map was logged (a "didn't eat" day counts, at 0)
       });
     }
 
@@ -412,6 +440,8 @@ export const storage = {
         protein:  n > 0 ? Math.round(v!.prt / n) : 0,
         carbs:    n > 0 ? Math.round(v!.crb / n) : 0,
         fat:      n > 0 ? Math.round(v!.fat / n) : 0,
+        logged:   n > 0,
+        days:     n,
       };
     });
   },
@@ -454,6 +484,7 @@ export const storage = {
       protein: sql<number>`coalesce(sum(${foodLog.proteinActual}), 0)`,
       carbs: sql<number>`coalesce(sum(${foodLog.carbsActual}), 0)`,
       fat: sql<number>`coalesce(sum(${foodLog.fatActual}), 0)`,
+      entries: sql<number>`count(*)`,
     }).from(foodLog)
       .where(and(eq(foodLog.userId, userId), gte(foodLog.date, startStr), lte(foodLog.date, todayStr)))
       .groupBy(foodLog.date);
@@ -488,7 +519,7 @@ export const storage = {
       period.endDate = ds;
 
       const log = dailyMap.get(ds);
-      if (log && log.calories > 0) {
+      if (log && Number(log.entries) > 0) {
         period.daysLogged++;
         period.avgCalories += log.calories;
         period.avgProtein += log.protein;
@@ -1106,6 +1137,7 @@ export const storage = {
     if (!meal) throw new Error("Meal not found");
     const ingredients = await db.select().from(mealIngredients)
       .where(eq(mealIngredients.mealId, mealId));
+    await this.clearFastedDay(userId, date);
     const entries = await db.insert(foodLog)
       .values(ingredients.map(ing => ({
         userId,
@@ -1385,12 +1417,14 @@ export const storage = {
   },
 
   /** Calories and protein eaten per day between two dates (inclusive), days with logs only. */
-  async getDailyFoodTotals(userId: number, from: string, to: string): Promise<{ date: string; calories: number; protein: number }[]> {
+  async getDailyFoodTotals(userId: number, from: string, to: string): Promise<{ date: string; calories: number; protein: number; carbs: number; fat: number }[]> {
     const rows = await db
       .select({
         date:     foodLog.date,
         calories: sql<number>`coalesce(sum(${foodLog.caloriesActual}), 0)`,
         protein:  sql<number>`coalesce(sum(${foodLog.proteinActual}), 0)`,
+        carbs:    sql<number>`coalesce(sum(${foodLog.carbsActual}), 0)`,
+        fat:      sql<number>`coalesce(sum(${foodLog.fatActual}), 0)`,
       })
       .from(foodLog)
       .where(and(eq(foodLog.userId, userId), gte(foodLog.date, from), lte(foodLog.date, to)))
@@ -1399,6 +1433,8 @@ export const storage = {
       date: (r.date as any) instanceof Date ? (r.date as any).toISOString().slice(0, 10) : String(r.date).slice(0, 10),
       calories: Number(r.calories),
       protein: Number(r.protein),
+      carbs: Number(r.carbs),
+      fat: Number(r.fat),
     }));
   },
 

@@ -12,6 +12,9 @@ export interface ChartBar {
   isToday: boolean;
   /** YYYY-MM-DD date this bar represents (omitted for weekly-averaged 90-day bars). */
   date?: string;
+  /** The day (or, for weekly bars, at least one day) has data. Days with nothing logged are
+   *  left out of averages; a logged day can still be 0 (e.g. a day marked "didn't eat"). */
+  logged?: boolean;
 }
 
 /**
@@ -23,14 +26,19 @@ export interface ChartBar {
  *   no zero-fill or averaging. Ideal for sparse data like body weight.
  * - interpolate: linearly interpolate between known values instead of
  *   dropping to 0 on days without data (ideal for body weight).
+ * - `logged` on a point says whether that day has data; without it, a value above 0 counts as data.
  */
 export function buildChartBars(
-  rawData: { date: string; value: number }[],
+  rawData: { date: string; value: number; logged?: boolean }[],
   period: 7 | 30 | 90,
   options?: { rawPoints?: boolean; interpolate?: boolean },
 ): ChartBar[] {
   const byDate: Record<string, number> = {};
-  rawData.forEach(d => { byDate[d.date] = d.value; });
+  const loggedDates = new Set<string>();
+  rawData.forEach(d => {
+    byDate[d.date] = d.value;
+    if (d.logged ?? d.value > 0) loggedDates.add(d.date);
+  });
 
   // ── Raw-points mode (90 days, actual entries only, no averaging) ──
   if (period === 90 && options?.rawPoints) {
@@ -40,7 +48,7 @@ export function buildChartBars(
     const todayStr  = localDateStr(new Date());
     let prevMonth   = -1;
     return rawData
-      .filter(d => d.date >= cutoffStr && d.value > 0)
+      .filter(d => d.date >= cutoffStr && loggedDates.has(d.date))
       .sort((a, b) => a.date.localeCompare(b.date))
       .map((d) => {
         const date    = new Date(d.date + "T12:00:00");
@@ -54,6 +62,7 @@ export function buildChartBars(
           showLabel,
           isToday: d.date === todayStr,
           date: d.date,
+          logged: true,
         };
       });
   }
@@ -72,7 +81,7 @@ export function buildChartBars(
       if (!weekFirst) weekFirst = d;
       const ds = localDateStr(d);
       const v = filled[ds] ?? 0;
-      if (v > 0) { weekTotal += v; weekCount++; }
+      if (loggedDates.has(ds) || (options?.interpolate && v > 0)) { weekTotal += v; weekCount++; }
       if (((i + 1) % 7 === 0) || i === 89) {
         const month = (weekFirst as Date).getMonth();
         weeks.push({
@@ -80,6 +89,7 @@ export function buildChartBars(
           label: MONTH_ABBR[month],
           showLabel: month !== prevMonth,
           isToday: false,
+          logged: weekCount > 0,
         });
         prevMonth = month;
         weekTotal = 0; weekCount = 0; weekFirst = null;
@@ -105,7 +115,7 @@ export function buildChartBars(
       label = String(d.getDate());
       showLabel = idx % 5 === 0 || idx === period - 1;
     }
-    return { value: filled[ds] ?? 0, label, showLabel, isToday, date: ds };
+    return { value: filled[ds] ?? 0, label, showLabel, isToday, date: ds, logged: loggedDates.has(ds) || (!!options?.interpolate && (filled[ds] ?? 0) > 0) };
   });
 }
 

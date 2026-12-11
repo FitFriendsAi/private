@@ -245886,6 +245886,7 @@ var pool = new esm_default.Pool({
   connectionTimeoutMillis: 5e3
 });
 var db = drizzle(pool);
+var FASTED_MEAL = "fasted";
 var storage = {
   // ── Users ──────────────────────────────────────────────────────────────────
   async createUser(data) {
@@ -246038,8 +246039,33 @@ var storage = {
     return db.select().from(foodLog).where(and(eq(foodLog.userId, userId), eq(foodLog.date, date2))).orderBy(foodLog.loggedAt);
   },
   async createFoodLogEntry(data) {
+    if (data.mealType !== FASTED_MEAL) await this.clearFastedDay(data.userId, data.date);
     const [entry] = await db.insert(foodLog).values(data).returning();
     return entry;
+  },
+  // A day with nothing logged counts as "missed logging" and is left out of averages.
+  // The user can mark it as a day they really didn't eat: a single zero-calorie entry
+  // with meal type "fasted", which makes the day count as logged with 0 calories.
+  async markFastedDay(userId, date2) {
+    const entries = await db.select({ mealType: foodLog.mealType }).from(foodLog).where(and(eq(foodLog.userId, userId), eq(foodLog.date, date2)));
+    if (entries.some((e2) => e2.mealType !== FASTED_MEAL)) return "has_food";
+    if (entries.length === 0) {
+      await db.insert(foodLog).values({
+        userId,
+        date: date2,
+        mealType: FASTED_MEAL,
+        foodName: "Didn't eat",
+        servings: 1,
+        caloriesActual: 0,
+        proteinActual: 0,
+        carbsActual: 0,
+        fatActual: 0
+      });
+    }
+    return "marked";
+  },
+  async clearFastedDay(userId, date2) {
+    await db.delete(foodLog).where(and(eq(foodLog.userId, userId), eq(foodLog.date, date2), eq(foodLog.mealType, FASTED_MEAL)));
   },
   async updateFoodLogEntry(id, userId, data) {
     const [entry] = await db.update(foodLog).set(data).where(and(eq(foodLog.id, id), eq(foodLog.userId, userId))).returning();
@@ -246060,12 +246086,13 @@ var storage = {
     const fromStr = from.toISOString().slice(0, 10);
     const rows = await db.select({
       date: foodLog.date,
-      calories: sql`coalesce(sum(${foodLog.caloriesActual}), 0)`
+      calories: sql`coalesce(sum(${foodLog.caloriesActual}), 0)`,
+      fasted: sql`bool_and(${foodLog.mealType} = ${FASTED_MEAL})`
     }).from(foodLog).where(and(eq(foodLog.userId, userId), gte(foodLog.date, fromStr))).groupBy(foodLog.date).orderBy(foodLog.date);
     return rows.map((r2) => {
       const raw = r2.date;
       const date2 = raw instanceof Date ? raw.toISOString().slice(0, 10) : String(raw).slice(0, 10);
-      return { date: date2, calories: Number(r2.calories) };
+      return { date: date2, calories: Number(r2.calories), fasted: r2.fasted === true || r2.fasted === "t" };
     });
   },
   async getFoodLogSummary(userId, period) {
@@ -246126,7 +246153,8 @@ var storage = {
       calories: sql`coalesce(sum(${foodLog.caloriesActual}), 0)`,
       protein: sql`coalesce(sum(${foodLog.proteinActual}), 0)`,
       carbs: sql`coalesce(sum(${foodLog.carbsActual}), 0)`,
-      fat: sql`coalesce(sum(${foodLog.fatActual}), 0)`
+      fat: sql`coalesce(sum(${foodLog.fatActual}), 0)`,
+      entries: sql`count(*)`
     }).from(foodLog).where(and(
       eq(foodLog.userId, userId),
       gte(foodLog.date, fromDate),
@@ -246138,6 +246166,7 @@ var storage = {
     };
     const dayMap = /* @__PURE__ */ new Map();
     for (const r2 of rows) {
+      if (Number(r2.entries) === 0) continue;
       dayMap.set(normDate(r2.date), {
         cal: Number(r2.calories),
         prt: Number(r2.protein),
@@ -246147,8 +246176,8 @@ var storage = {
     }
     if (groupBy === "day") {
       return buckets.map((b2) => {
-        const d2 = dayMap.get(b2.key) ?? { cal: 0, prt: 0, crb: 0, fat: 0 };
-        return { period: b2.key, label: b2.label, calories: d2.cal, protein: d2.prt, carbs: d2.crb, fat: d2.fat };
+        const d2 = dayMap.get(b2.key);
+        return { period: b2.key, label: b2.label, calories: d2?.cal ?? 0, protein: d2?.prt ?? 0, carbs: d2?.crb ?? 0, fat: d2?.fat ?? 0, logged: !!d2 };
       });
     }
     const accMap = /* @__PURE__ */ new Map();
@@ -246170,8 +246199,8 @@ var storage = {
         prt: cur.prt + d2.prt,
         crb: cur.crb + d2.crb,
         fat: cur.fat + d2.fat,
-        days: cur.days + (d2.cal > 0 ? 1 : 0)
-        // only count days with actual data
+        days: cur.days + 1
+        // every day in the map was logged (a "didn't eat" day counts, at 0)
       });
     }
     return buckets.map((b2) => {
@@ -246183,7 +246212,9 @@ var storage = {
         calories: n2 > 0 ? Math.round(v2.cal / n2) : 0,
         protein: n2 > 0 ? Math.round(v2.prt / n2) : 0,
         carbs: n2 > 0 ? Math.round(v2.crb / n2) : 0,
-        fat: n2 > 0 ? Math.round(v2.fat / n2) : 0
+        fat: n2 > 0 ? Math.round(v2.fat / n2) : 0,
+        logged: n2 > 0,
+        days: n2
       };
     });
   },
@@ -246215,7 +246246,8 @@ var storage = {
       calories: sql`coalesce(sum(${foodLog.caloriesActual}), 0)`,
       protein: sql`coalesce(sum(${foodLog.proteinActual}), 0)`,
       carbs: sql`coalesce(sum(${foodLog.carbsActual}), 0)`,
-      fat: sql`coalesce(sum(${foodLog.fatActual}), 0)`
+      fat: sql`coalesce(sum(${foodLog.fatActual}), 0)`,
+      entries: sql`count(*)`
     }).from(foodLog).where(and(eq(foodLog.userId, userId), gte(foodLog.date, startStr), lte(foodLog.date, todayStr))).groupBy(foodLog.date);
     const dailyMap = new Map(dailyTotals.map((d2) => [d2.date, d2]));
     if (targets.length === 0) return { periods: [] };
@@ -246250,7 +246282,7 @@ var storage = {
       }
       period.endDate = ds;
       const log = dailyMap.get(ds);
-      if (log && log.calories > 0) {
+      if (log && Number(log.entries) > 0) {
         period.daysLogged++;
         period.avgCalories += log.calories;
         period.avgProtein += log.protein;
@@ -246730,6 +246762,7 @@ var storage = {
     const [meal] = await db.select().from(savedMeals).where(and(eq(savedMeals.id, mealId), eq(savedMeals.userId, userId)));
     if (!meal) throw new Error("Meal not found");
     const ingredients = await db.select().from(mealIngredients).where(eq(mealIngredients.mealId, mealId));
+    await this.clearFastedDay(userId, date2);
     const entries = await db.insert(foodLog).values(ingredients.map((ing) => ({
       userId,
       date: date2,
@@ -246942,12 +246975,16 @@ var storage = {
     const rows = await db.select({
       date: foodLog.date,
       calories: sql`coalesce(sum(${foodLog.caloriesActual}), 0)`,
-      protein: sql`coalesce(sum(${foodLog.proteinActual}), 0)`
+      protein: sql`coalesce(sum(${foodLog.proteinActual}), 0)`,
+      carbs: sql`coalesce(sum(${foodLog.carbsActual}), 0)`,
+      fat: sql`coalesce(sum(${foodLog.fatActual}), 0)`
     }).from(foodLog).where(and(eq(foodLog.userId, userId), gte(foodLog.date, from), lte(foodLog.date, to))).groupBy(foodLog.date);
     return rows.map((r2) => ({
       date: r2.date instanceof Date ? r2.date.toISOString().slice(0, 10) : String(r2.date).slice(0, 10),
       calories: Number(r2.calories),
-      protein: Number(r2.protein)
+      protein: Number(r2.protein),
+      carbs: Number(r2.carbs),
+      fat: Number(r2.fat)
     }));
   },
   // ── Active Routine ─────────────────────────────────────────────────────────
@@ -251022,7 +251059,7 @@ function estimateAdaptiveTDEE(params) {
   const cutoff = /* @__PURE__ */ new Date();
   cutoff.setDate(cutoff.getDate() - windowDays);
   const cutoffStr = cutoff.toISOString().slice(0, 10);
-  const logged = params.intake.filter((d2) => d2.date >= cutoffStr && d2.calories >= 800);
+  const logged = params.intake.filter((d2) => d2.date >= cutoffStr && (d2.calories >= 800 || d2.fasted));
   if (logged.length < 10) return null;
   const weights = params.weights.filter((w2) => w2.date >= cutoffStr && w2.weightKg > 0).sort((a2, b2) => a2.date.localeCompare(b2.date));
   if (weights.length < 2) return null;
@@ -256983,9 +257020,10 @@ async function buildContext(userId, preferences) {
       trend = `Actual rate over the last ${Math.round(days)} days: ${rate >= 0 ? "+" : ""}${rate.toFixed(2)} lbs/week.`;
     }
   }
-  const logged = foodSummary.filter((d2) => d2.calories > 0);
+  const logged = foodSummary.filter((d2) => d2.logged);
+  const fastedDays = logged.filter((d2) => d2.calories === 0).length;
   const avg = (k2) => logged.length ? Math.round(logged.reduce((s2, d2) => s2 + d2[k2], 0) / logged.length) : null;
-  const diet = logged.length === 0 ? "No food logged in the last 30 days. Do NOT assume they ate nothing." : `Logged ${logged.length}/${foodSummary.length} days in the last 30; on logged days avg ${avg("calories")} kcal, ${avg("protein")} g protein.${logged.length < foodSummary.length * 0.5 ? " Logging is patchy, so true intake is likely higher." : ""}`;
+  const diet = logged.length === 0 ? "No food logged in the last 30 days. Do NOT assume they ate nothing." : `Logged ${logged.length}/${foodSummary.length} days in the last 30${fastedDays ? ` (${fastedDays} marked by the user as days they didn't eat)` : ""}; on logged days avg ${avg("calories")} kcal, ${avg("protein")} g protein. Days with nothing logged are missed logging, not fasting: ignore them.${logged.length < foodSummary.length * 0.5 ? " Logging is patchy." : ""}`;
   const since = new Date(Date.now() - 28 * 864e5).toISOString().slice(0, 10);
   const recent = sessions.filter((s2) => s2.date >= since);
   const training = recent.length === 0 ? "No finished workouts in the last 4 weeks." : `${recent.length} workouts in the last 4 weeks (${(recent.length / 4).toFixed(1)}/week), avg ${Math.round(recent.reduce((s2, w2) => s2 + w2.minutes, 0) / recent.length)} min, total volume ${Math.round(lbs(recent.reduce((s2, w2) => s2 + w2.volumeGrams, 0))).toLocaleString()} lbs. Recent: ${recent.slice(-6).map((w2) => `${w2.date} ${w2.name}`).join("; ")}.`;
@@ -257357,7 +257395,7 @@ async function weekProgress(userId, since) {
     storage.getMeasurements(userId, 30),
     storage.getWaterHistory(userId, 15)
   ]);
-  const logged = food.filter((d2) => d2.calories > 0);
+  const logged = food;
   const dateStr = (d2) => d2 instanceof Date ? d2.toISOString().slice(0, 10) : String(d2).slice(0, 10);
   return {
     since,
@@ -257751,7 +257789,7 @@ function registerRoutes(app2) {
           trendText = `Weight trend: ${rate >= 0 ? "+" : ""}${rate.toFixed(2)} lbs/week over ${Math.round(days)} days`;
         }
       }
-      const loggedDays = foodSummary.filter((d2) => d2.calories > 0);
+      const loggedDays = foodSummary.filter((d2) => d2.logged);
       const avgCal = loggedDays.length > 0 ? Math.round(loggedDays.reduce((s2, d2) => s2 + d2.calories, 0) / loggedDays.length) : null;
       const goalsText = activeGoals.length === 0 ? "No active goals." : activeGoals.map((g2) => {
         const targetLbs = g2.unit === "lbs" && g2.targetValue ? (g2.targetValue / 453.592).toFixed(1) : null;
@@ -258209,11 +258247,27 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     try {
       const userId = req.user.id;
       const data = insertFoodLogSchema.omit({ userId: true }).parse(req.body);
+      if (data.mealType === FASTED_MEAL) return res.status(400).json({ message: "Invalid meal type" });
       const entry = await storage.createFoodLogEntry({ ...data, userId });
       res.status(201).json(entry);
     } catch (err) {
       res.status(400).json({ message: err.message });
     }
+  });
+  app2.post("/api/food-log/fasted", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const date2 = typeof req.body?.date === "string" ? req.body.date : "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date2)) return res.status(400).json({ message: "date required (YYYY-MM-DD)" });
+    const result = await storage.markFastedDay(req.user.id, date2);
+    if (result === "has_food") return res.status(409).json({ message: "There's food logged on this day. Remove it first." });
+    res.json({ date: date2, fasted: true });
+  });
+  app2.delete("/api/food-log/fasted", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const date2 = typeof req.query.date === "string" ? req.query.date : "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date2)) return res.status(400).json({ message: "date required (YYYY-MM-DD)" });
+    await storage.clearFastedDay(req.user.id, date2);
+    res.json({ date: date2, fasted: false });
   });
   app2.post("/api/food-log/quick", async (req, res) => {
     if (!requireAuth(req, res)) return;
@@ -258280,19 +258334,23 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     if (!requireAuth(req, res)) return;
     const userId = req.user.id;
     const days = Math.min(Math.max(parseInt(req.query.days) || 30, 7), 730);
-    const rows = [];
     const now = /* @__PURE__ */ new Date();
+    const from = new Date(now);
+    from.setDate(from.getDate() - days);
+    const totals = new Map((await storage.getDailyFoodTotals(userId, from.toISOString().slice(0, 10), now.toISOString().slice(0, 10))).map((t2) => [t2.date, t2]));
+    const rows = [];
     for (let i2 = days; i2 >= 0; i2--) {
       const d2 = new Date(now);
       d2.setDate(d2.getDate() - i2);
       const dateStr = d2.toISOString().slice(0, 10);
-      const entries = await storage.getFoodLog(userId, dateStr);
+      const t2 = totals.get(dateStr);
       rows.push({
         date: dateStr,
-        calories: Math.round(entries.reduce((s2, e2) => s2 + e2.caloriesActual, 0)),
-        protein: Math.round(entries.reduce((s2, e2) => s2 + e2.proteinActual, 0)),
-        carbs: Math.round(entries.reduce((s2, e2) => s2 + e2.carbsActual, 0)),
-        fat: Math.round(entries.reduce((s2, e2) => s2 + e2.fatActual, 0))
+        calories: Math.round(t2?.calories ?? 0),
+        protein: Math.round(t2?.protein ?? 0),
+        carbs: Math.round(t2?.carbs ?? 0),
+        fat: Math.round(t2?.fat ?? 0),
+        logged: !!t2
       });
     }
     res.json(rows);

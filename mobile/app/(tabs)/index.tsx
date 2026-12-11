@@ -174,7 +174,7 @@ export default function DashboardScreen() {
   // Calories detail page
   const [calOpen,      setCalOpen]      = useState(false);
   const [calPeriod,    setCalPeriod]    = useState<7 | 30 | 90>(30);
-  const { data: calHistory = [] } = useQuery<{ date: string; calories: number }[]>({
+  const { data: calHistory = [] } = useQuery<{ date: string; calories: number; logged?: boolean }[]>({
     queryKey: ["/api/food-log/history", calPeriod],
     queryFn:  () => apiRequest("GET", `/api/food-log/history?days=${calPeriod}`),
     enabled:  calOpen,
@@ -182,7 +182,7 @@ export default function DashboardScreen() {
   // Macro detail page (opens on all three macros)
   const [macroOpen,    setMacroOpen]    = useState(false);
   const [macrosPeriod, setMacrosPeriod] = useState<7 | 30 | 90>(30);
-  const { data: macroHistory = [] } = useQuery<{ date: string; calories: number; protein: number; carbs: number; fat: number }[]>({
+  const { data: macroHistory = [] } = useQuery<{ date: string; calories: number; protein: number; carbs: number; fat: number; logged?: boolean }[]>({
     queryKey: ["/api/food-log/history", macrosPeriod],
     queryFn:  () => apiRequest("GET", `/api/food-log/history?days=${macrosPeriod}`),
     enabled:  macroOpen,
@@ -241,10 +241,11 @@ export default function DashboardScreen() {
 
   const creatLogEntries = (selectedCreatDate === today ? supplements : selectedDateSupplements)
     .filter((s: any) => s.supplement === "creatine");
-  const calBars   = useMemo(() => buildChartBars(calHistory.map(d => ({ date: d.date, value: d.calories })), calPeriod), [calHistory, calPeriod]);
+  const calBars   = useMemo(() => buildChartBars(calHistory.map(d => ({ date: d.date, value: d.calories, logged: d.logged })), calPeriod), [calHistory, calPeriod]);
   const calBarMax = Math.max(...calBars.map(b => b.value), calTarget, 1);
-  // Averages leave out today (still in progress) and days with nothing logged
-  const calLogged = calBars.filter(b => b.value > 0 && !b.isToday);
+  // Averages leave out today (still in progress) and days with nothing logged (missed logging).
+  // A day the user marked as "didn't eat" is logged, at 0.
+  const calLogged = calBars.filter(b => (b.logged ?? b.value > 0) && !b.isToday);
   const calAvg    = calLogged.length ? Math.round(calLogged.reduce((s, b) => s + b.value, 0) / calLogged.length) : 0;
   const weightBars  = useMemo(() => buildChartBars(
     [...measurements].reverse().map((m: any) => ({ date: m.date, value: gramsToLbs(m.weightGrams) })),
