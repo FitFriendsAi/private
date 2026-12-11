@@ -162,6 +162,14 @@ export default function DashboardScreen() {
   const [creatPeriod,  setCreatPeriod]  = useState<7 | 30 | 90>(30);
   const [creatSelectedIdx, setCreatSelectedIdx] = useState<number | null>(null);
   const [weightOpen,   setWeightOpen]   = useState(false);
+  // Calories detail page
+  const [calOpen,      setCalOpen]      = useState(false);
+  const [calPeriod,    setCalPeriod]    = useState<7 | 30 | 90>(30);
+  const { data: calHistory = [] } = useQuery<{ date: string; calories: number }[]>({
+    queryKey: ["/api/food-log/history", calPeriod],
+    queryFn:  () => apiRequest("GET", `/api/food-log/history?days=${calPeriod}`),
+    enabled:  calOpen,
+  });
   // Macro detail page (opens on all three macros)
   const [macroOpen,    setMacroOpen]    = useState(false);
   const [macrosPeriod, setMacrosPeriod] = useState<7 | 30 | 90>(30);
@@ -224,6 +232,11 @@ export default function DashboardScreen() {
 
   const creatLogEntries = (selectedCreatDate === today ? supplements : selectedDateSupplements)
     .filter((s: any) => s.supplement === "creatine");
+  const calBars   = useMemo(() => buildChartBars(calHistory.map(d => ({ date: d.date, value: d.calories })), calPeriod), [calHistory, calPeriod]);
+  const calBarMax = Math.max(...calBars.map(b => b.value), calTarget, 1);
+  // Averages leave out today (still in progress) and days with nothing logged
+  const calLogged = calBars.filter(b => b.value > 0 && !b.isToday);
+  const calAvg    = calLogged.length ? Math.round(calLogged.reduce((s, b) => s + b.value, 0) / calLogged.length) : 0;
   const weightBars  = useMemo(() => buildChartBars(
     [...measurements].reverse().map((m: any) => ({ date: m.date, value: gramsToLbs(m.weightGrams) })),
     weightPeriod,
@@ -691,9 +704,10 @@ export default function DashboardScreen() {
           </Pressable>
         )}
 
-        {/* ── Calories and macros ── */}
+        {/* ── Calories and macros (card → Calories page, each macro → Macros page) ── */}
         <Pressable
-          onPress={() => router.navigate("/(tabs)/food")}
+          onPress={() => setCalOpen(true)}
+          accessibilityLabel="Calories details"
           style={({ pressed }) => ({ backgroundColor: C.card, borderRadius: 26, padding: 20, marginBottom: 10, opacity: pressed ? 0.85 : 1 })}
         >
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -771,6 +785,34 @@ export default function DashboardScreen() {
           </Tile>
         </View>
       </ScrollView>
+
+      {/* ── Calories detail page ──────────────────────────────────── */}
+      <ExpandCardModal
+        visible={calOpen} onClose={() => setCalOpen(false)}
+        bgColor={C.bg} isDark={isDark}
+        glowColor={LIME}
+        title="Calories" icon={<Flame size={18} color={C.text} />}
+        period={calPeriod} onPeriodChange={setCalPeriod}
+        chartBars={calBars} chartMaxValue={calBarMax}
+        goalValue={Math.round(calTarget)}
+        chartLabel="DAILY CALORIES"
+        formatValue={(v) => `${Math.round(v).toLocaleString()} kcal`}
+        stats={[
+          { label: "AVG / DAY", value: calAvg ? calAvg.toLocaleString() : "—", unit: "kcal" },
+          { label: "BEST DAY",  value: Math.round(Math.max(...calBars.map(b => b.value), 0)).toLocaleString(), unit: "kcal" },
+          { label: "ON TARGET", value: String(calLogged.filter(b => b.value >= calTarget * 0.85 && b.value <= calTarget * 1.1).length), unit: `of ${calPeriod}d` },
+        ]}
+      >
+        <View style={{ alignItems: "center", marginBottom: 28, marginTop: 8 }}>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 72, color: C.text, lineHeight: 76, letterSpacing: -2 }}>{Math.round(totals.calories).toLocaleString()}</Text>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: inkA(0.5) }}>
+            of {Math.round(calTarget).toLocaleString()} kcal today · {Math.abs(caloriesLeft).toLocaleString()} {caloriesLeft >= 0 ? "left" : "over"}
+          </Text>
+          <View style={{ width: "70%", height: 6, backgroundColor: inkA(0.15), borderRadius: 3, marginTop: 12, overflow: "hidden" }}>
+            <View style={{ width: `${Math.min(calPct, 1) * 100}%` as any, height: "100%", backgroundColor: caloriesLeft < 0 ? C.danger : C.text, borderRadius: 3 }} />
+          </View>
+        </View>
+      </ExpandCardModal>
 
       {/* ── Macro detail page (opened by tapping Protein / Carbs / Fat) ── */}
       <MacroExpandModal

@@ -4,8 +4,8 @@
  * Features: y-axis labels, horizontal grid lines, tap-bar tooltip.
  */
 import React, { useRef, useEffect, useState, useMemo, useCallback } from "react";
-import { View, Text, Pressable, Modal, ScrollView, Animated, Easing } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { View, Text, Pressable, Modal, ScrollView, Animated, Easing, Platform } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Polyline, Line as SvgLine } from "react-native-svg";
 import type { ChartBar } from "@/lib/chart-utils";
 import { C, inkA, paperA } from "@/lib/theme";
@@ -69,6 +69,7 @@ export function ExpandCardModal({
   formatValue,
   stats, children, logSection, onSelectedIndexChange,
 }: Props) {
+  const insets = useSafeAreaInsets();
   // ── Derived colours ──────────────────────────────────────────────
   const textMain       = C.text;
   const textMuted      = inkA(0.45);
@@ -208,10 +209,11 @@ export function ExpandCardModal({
           borderRadius: borderRadius as any, overflow: "hidden",
         }}>
           <Animated.View style={{ flex: 1, opacity: contentAnim }}>
-            <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
+            {/* SafeAreaView gets no inset inside a Modal, so pad by the app-level insets */}
+            <View style={{ flex: 1, paddingTop: insets.top + (Platform.OS === "web" ? 24 : 0), paddingBottom: insets.bottom }}>
 
               {/* Header */}
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 24, paddingTop: 16, paddingBottom: 8 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 24, paddingTop: 8, paddingBottom: 8 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                   {icon}
                   <Text style={{ fontFamily: "Sora-Bold", fontSize: 20, color: textMain }}>{title}</Text>
@@ -355,7 +357,7 @@ export function ExpandCardModal({
 
                 {logSection}
               </ScrollView>
-            </SafeAreaView>
+            </View>
           </Animated.View>
         </Animated.View>
       </Animated.View>
