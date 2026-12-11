@@ -24,6 +24,7 @@ import {
   type InsertWorkoutSet, type Friendship,
 } from "../shared/schema.js";
 import { getStrengthStandard, computeThresholds, getLevelIndex, LEVEL_NAMES } from "../shared/strength-standards.js";
+import { estimate1RM } from "../shared/training.js";
 import { z } from "zod";
 
 /**
@@ -2005,6 +2006,71 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     } catch (err: any) {
       res.status(400).json({ message: err.message });
     }
+  });
+
+  // ── Training progress (Progress page) ─────────────────────────────────────
+  // Every finished workout with its duration, volume, reps and sets; the app groups them by period.
+  app.get("/api/training/sessions", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    res.json(await storage.getTrainingSessions((req.user as any).id));
+  });
+
+  // One month's report: totals, the month before for comparison, and new personal records.
+  // A PR is a best this month that beats every earlier session of that exercise
+  // (exercises done for the first time don't count).
+  app.get("/api/training/report", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = (req.user as any).id;
+    const month = String(req.query.month ?? "");
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({ message: "month must be YYYY-MM" });
+    const [y, m] = month.split("-").map(Number);
+    const ym = (yy: number, mm: number) => `${yy}-${String(mm).padStart(2, "0")}`;
+    const start = `${month}-01`;
+    const end = `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`;
+    const prevMonth = m === 1 ? ym(y - 1, 12) : ym(y, m - 1);
+
+    const sessions = await storage.getTrainingSessions(userId);
+    const sum = (list: typeof sessions) => ({
+      workouts: list.length,
+      minutes: list.reduce((s, w) => s + w.minutes, 0),
+      volumeGrams: list.reduce((s, w) => s + w.volumeGrams, 0),
+      reps: list.reduce((s, w) => s + w.reps, 0),
+      sets: list.reduce((s, w) => s + w.sets, 0),
+      activeDays: new Set(list.map(w => w.date)).size,
+    });
+    const inMonth = sessions.filter(w => w.date >= start && w.date <= end);
+    const inPrev  = sessions.filter(w => w.date.startsWith(prevMonth));
+
+    type Best = { weight: number; e1rm: number; reps: number; volume: number };
+    const empty = (): Best => ({ weight: 0, e1rm: 0, reps: 0, volume: 0 });
+    const before = new Map<number, Best>(), during = new Map<number, Best>();
+    const info = new Map<number, { name: string; gifUrl: string | null }>();
+    for (const s of await storage.getWorkingSetsUntil(userId, end)) {
+      if (s.reps <= 0) continue;
+      const map = s.date < start ? before : during;
+      const b = map.get(s.exerciseId) ?? empty();
+      if (s.weightGrams > 0) {
+        b.weight = Math.max(b.weight, s.weightGrams);
+        b.e1rm   = Math.max(b.e1rm, estimate1RM(s.weightGrams, s.reps));
+        b.volume = Math.max(b.volume, s.weightGrams * s.reps);
+      } else {
+        b.reps = Math.max(b.reps, s.reps); // most reps counts for bodyweight sets only
+      }
+      map.set(s.exerciseId, b);
+      if (s.date >= start) info.set(s.exerciseId, { name: s.exerciseName, gifUrl: s.gifUrl });
+    }
+    const kinds = ["weight", "e1rm", "reps", "volume"] as const;
+    const prs = [...during.entries()].flatMap(([exerciseId, now]) => {
+      const was = before.get(exerciseId);
+      if (!was) return [];
+      const records = kinds.filter(k => now[k] > 0 && was[k] > 0 && now[k] > was[k]).map(k => ({ kind: k, value: now[k] }));
+      return records.length ? [{ exerciseId, ...info.get(exerciseId)!, records }] : [];
+    }).sort((a, b) => b.records.length - a.records.length || a.name.localeCompare(b.name));
+
+    res.json({
+      month, ...sum(inMonth), previous: sum(inPrev), prs,
+      firstMonth: sessions.length ? sessions[0].date.slice(0, 7) : month,
+    });
   });
 
   app.get("/api/workouts/:id", async (req, res) => {

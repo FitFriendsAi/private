@@ -246420,6 +246420,62 @@ var storage = {
       secondaryMuscles: r2.secondaryMuscles ?? []
     }));
   },
+  /** Finished workouts with their working-set totals (warm-ups left out) — for the Progress training chart. */
+  async getTrainingSessions(userId) {
+    const ws = await db.select({
+      id: workouts.id,
+      date: workouts.date,
+      name: workouts.name,
+      durationMinutes: workouts.durationMinutes,
+      startedAt: workouts.startedAt,
+      completedAt: workouts.completedAt
+    }).from(workouts).where(and(eq(workouts.userId, userId), sql`${workouts.completedAt} is not null`));
+    const totals = await db.select({
+      workoutId: workoutSets.workoutId,
+      volumeGrams: sql`coalesce(sum(${workoutSets.weightGrams} * ${workoutSets.reps}), 0)::float8`,
+      reps: sql`coalesce(sum(${workoutSets.reps}), 0)::int`,
+      sets: sql`count(*)::int`
+    }).from(workoutSets).innerJoin(workouts, eq(workoutSets.workoutId, workouts.id)).where(and(eq(workouts.userId, userId), sql`coalesce(${workoutSets.isWarmup}, false) = false`)).groupBy(workoutSets.workoutId);
+    const byId = new Map(totals.map((t2) => [t2.workoutId, t2]));
+    const norm2 = (raw) => raw instanceof Date ? raw.toISOString().slice(0, 10) : String(raw).slice(0, 10);
+    return ws.map((w2) => {
+      const t2 = byId.get(w2.id);
+      const timed = w2.startedAt && w2.completedAt ? Math.round((+w2.completedAt - +w2.startedAt) / 6e4) : 0;
+      return {
+        id: w2.id,
+        date: norm2(w2.date),
+        name: w2.name,
+        minutes: w2.durationMinutes ?? (timed > 0 && timed < 600 ? timed : 0),
+        volumeGrams: Number(t2?.volumeGrams ?? 0),
+        reps: Number(t2?.reps ?? 0),
+        sets: Number(t2?.sets ?? 0)
+      };
+    }).sort((a2, b2) => a2.date.localeCompare(b2.date));
+  },
+  /** Working sets from finished workouts up to a date, with exercise info — for monthly PRs. */
+  async getWorkingSetsUntil(userId, untilDate) {
+    const rows = await db.select({
+      date: workouts.date,
+      exerciseId: exercises.id,
+      exerciseName: exercises.name,
+      gifUrl: exercises.gifUrl,
+      reps: workoutSets.reps,
+      weightGrams: workoutSets.weightGrams
+    }).from(workoutSets).innerJoin(workouts, eq(workoutSets.workoutId, workouts.id)).innerJoin(exercises, eq(workoutSets.exerciseId, exercises.id)).where(and(
+      eq(workouts.userId, userId),
+      lte(workouts.date, untilDate),
+      sql`${workouts.completedAt} is not null`,
+      sql`coalesce(${workoutSets.isWarmup}, false) = false`
+    ));
+    return rows.map((r2) => ({
+      date: r2.date instanceof Date ? r2.date.toISOString().slice(0, 10) : String(r2.date).slice(0, 10),
+      exerciseId: r2.exerciseId,
+      exerciseName: r2.exerciseName,
+      gifUrl: r2.gifUrl ?? null,
+      reps: r2.reps ?? 0,
+      weightGrams: r2.weightGrams ?? 0
+    }));
+  },
   /** Every set the user has ever logged, with exercise name — for badge detection. */
   async getAllSetsWithExerciseNames(userId) {
     const rows = await db.select({
@@ -258380,6 +258436,63 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     } catch (err) {
       res.status(400).json({ message: err.message });
     }
+  });
+  app2.get("/api/training/sessions", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    res.json(await storage.getTrainingSessions(req.user.id));
+  });
+  app2.get("/api/training/report", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const userId = req.user.id;
+    const month = String(req.query.month ?? "");
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({ message: "month must be YYYY-MM" });
+    const [y2, m3] = month.split("-").map(Number);
+    const ym = (yy, mm) => `${yy}-${String(mm).padStart(2, "0")}`;
+    const start = `${month}-01`;
+    const end = `${month}-${String(new Date(y2, m3, 0).getDate()).padStart(2, "0")}`;
+    const prevMonth = m3 === 1 ? ym(y2 - 1, 12) : ym(y2, m3 - 1);
+    const sessions = await storage.getTrainingSessions(userId);
+    const sum = (list) => ({
+      workouts: list.length,
+      minutes: list.reduce((s2, w2) => s2 + w2.minutes, 0),
+      volumeGrams: list.reduce((s2, w2) => s2 + w2.volumeGrams, 0),
+      reps: list.reduce((s2, w2) => s2 + w2.reps, 0),
+      sets: list.reduce((s2, w2) => s2 + w2.sets, 0),
+      activeDays: new Set(list.map((w2) => w2.date)).size
+    });
+    const inMonth = sessions.filter((w2) => w2.date >= start && w2.date <= end);
+    const inPrev = sessions.filter((w2) => w2.date.startsWith(prevMonth));
+    const empty = () => ({ weight: 0, e1rm: 0, reps: 0, volume: 0 });
+    const before = /* @__PURE__ */ new Map(), during = /* @__PURE__ */ new Map();
+    const info = /* @__PURE__ */ new Map();
+    for (const s2 of await storage.getWorkingSetsUntil(userId, end)) {
+      if (s2.reps <= 0) continue;
+      const map = s2.date < start ? before : during;
+      const b2 = map.get(s2.exerciseId) ?? empty();
+      if (s2.weightGrams > 0) {
+        b2.weight = Math.max(b2.weight, s2.weightGrams);
+        b2.e1rm = Math.max(b2.e1rm, estimate1RM(s2.weightGrams, s2.reps));
+        b2.volume = Math.max(b2.volume, s2.weightGrams * s2.reps);
+      } else {
+        b2.reps = Math.max(b2.reps, s2.reps);
+      }
+      map.set(s2.exerciseId, b2);
+      if (s2.date >= start) info.set(s2.exerciseId, { name: s2.exerciseName, gifUrl: s2.gifUrl });
+    }
+    const kinds = ["weight", "e1rm", "reps", "volume"];
+    const prs = [...during.entries()].flatMap(([exerciseId, now]) => {
+      const was = before.get(exerciseId);
+      if (!was) return [];
+      const records = kinds.filter((k2) => now[k2] > 0 && was[k2] > 0 && now[k2] > was[k2]).map((k2) => ({ kind: k2, value: now[k2] }));
+      return records.length ? [{ exerciseId, ...info.get(exerciseId), records }] : [];
+    }).sort((a2, b2) => b2.records.length - a2.records.length || a2.name.localeCompare(b2.name));
+    res.json({
+      month,
+      ...sum(inMonth),
+      previous: sum(inPrev),
+      prs,
+      firstMonth: sessions.length ? sessions[0].date.slice(0, 7) : month
+    });
   });
   app2.get("/api/workouts/:id", async (req, res) => {
     if (!requireAuth(req, res)) return;

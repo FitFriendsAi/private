@@ -698,6 +698,62 @@ export const storage = {
     }));
   },
 
+  /** Finished workouts with their working-set totals (warm-ups left out) — for the Progress training chart. */
+  async getTrainingSessions(userId: number): Promise<
+    { id: number; date: string; name: string; minutes: number; volumeGrams: number; reps: number; sets: number }[]
+  > {
+    const ws = await db
+      .select({ id: workouts.id, date: workouts.date, name: workouts.name, durationMinutes: workouts.durationMinutes,
+                startedAt: workouts.startedAt, completedAt: workouts.completedAt })
+      .from(workouts)
+      .where(and(eq(workouts.userId, userId), sql`${workouts.completedAt} is not null`));
+    const totals = await db
+      .select({
+        workoutId:   workoutSets.workoutId,
+        volumeGrams: sql<number>`coalesce(sum(${workoutSets.weightGrams} * ${workoutSets.reps}), 0)::float8`,
+        reps:        sql<number>`coalesce(sum(${workoutSets.reps}), 0)::int`,
+        sets:        sql<number>`count(*)::int`,
+      })
+      .from(workoutSets)
+      .innerJoin(workouts, eq(workoutSets.workoutId, workouts.id))
+      .where(and(eq(workouts.userId, userId), sql`coalesce(${workoutSets.isWarmup}, false) = false`))
+      .groupBy(workoutSets.workoutId);
+    const byId = new Map(totals.map(t => [t.workoutId, t]));
+    const norm = (raw: unknown) => raw instanceof Date ? raw.toISOString().slice(0, 10) : String(raw).slice(0, 10);
+    return ws.map(w => {
+      const t = byId.get(w.id);
+      const timed = w.startedAt && w.completedAt ? Math.round((+w.completedAt - +w.startedAt) / 60000) : 0;
+      return {
+        id: w.id, date: norm(w.date), name: w.name,
+        minutes: w.durationMinutes ?? (timed > 0 && timed < 600 ? timed : 0),
+        volumeGrams: Number(t?.volumeGrams ?? 0), reps: Number(t?.reps ?? 0), sets: Number(t?.sets ?? 0),
+      };
+    }).sort((a, b) => a.date.localeCompare(b.date));
+  },
+
+  /** Working sets from finished workouts up to a date, with exercise info — for monthly PRs. */
+  async getWorkingSetsUntil(userId: number, untilDate: string): Promise<
+    { date: string; exerciseId: number; exerciseName: string; gifUrl: string | null; reps: number; weightGrams: number }[]
+  > {
+    const rows = await db
+      .select({
+        date: workouts.date, exerciseId: exercises.id, exerciseName: exercises.name, gifUrl: exercises.gifUrl,
+        reps: workoutSets.reps, weightGrams: workoutSets.weightGrams,
+      })
+      .from(workoutSets)
+      .innerJoin(workouts, eq(workoutSets.workoutId, workouts.id))
+      .innerJoin(exercises, eq(workoutSets.exerciseId, exercises.id))
+      .where(and(
+        eq(workouts.userId, userId), lte(workouts.date, untilDate),
+        sql`${workouts.completedAt} is not null`, sql`coalesce(${workoutSets.isWarmup}, false) = false`,
+      ));
+    return rows.map(r => ({
+      date: (r.date as unknown) instanceof Date ? (r.date as unknown as Date).toISOString().slice(0, 10) : String(r.date).slice(0, 10),
+      exerciseId: r.exerciseId, exerciseName: r.exerciseName, gifUrl: r.gifUrl ?? null,
+      reps: r.reps ?? 0, weightGrams: r.weightGrams ?? 0,
+    }));
+  },
+
   /** Every set the user has ever logged, with exercise name — for badge detection. */
   async getAllSetsWithExerciseNames(userId: number): Promise<
     { date: string; exerciseName: string; reps: number; weightGrams: number }[]

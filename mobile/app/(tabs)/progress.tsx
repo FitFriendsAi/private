@@ -11,6 +11,8 @@ import { Scale, Dumbbell, ChevronDown, X, BarChart2, LineChart as LineChartIcon,
 import { MuscleHeatmap } from "@/components/MuscleHeatmap";
 import { C, inkA } from "@/lib/theme";
 import { ConsistencyDots } from "@/components/ConsistencyDots";
+import { TrainingChart } from "@/components/TrainingChart";
+import { MonthlyReport } from "@/components/MonthlyReport";
 
 const LIME   = C.text;
 const BLUE   = C.text2;
@@ -956,7 +958,10 @@ export default function ProgressScreen() {
           </View>
         </View>
 
-        <ConsistencyDots />
+        {/* ── TRAINING (follows the timeframe at the top) ── */}
+        <ConsistencyDots period={period} />
+        <TrainingChart period={period} />
+        <MonthlyReport />
 
         {/* ── NUTRITION ── */}
         <Text style={{ fontSize: 11, fontFamily: "Sora-SemiBold", color: muted, letterSpacing: 0.8, marginBottom: 10 }}>
