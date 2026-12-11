@@ -100,6 +100,17 @@ expectMatch(catalog, "Pull Up", "Pull-Up");
 expectMatch(catalog, "Chest Fly (Dumbbell)", "Dumbbell Fly");
 expectMatch(catalog, "Reverse Fly (Dumbbell)", "Reverse Fly (Dumbbell)");
 
+// ── "Flat" is the default angle; incline never lands on flat ────────────────
+expectMatch(catalog, "Flat Bench Press (Dumbbell)", "Dumbbell Bench Press");
+expectMatch(catalog, "Flat Chest Press (Machine)", "Machine Chest Press");
+expectMatch(catalog, "Incline Chest Press (Machine)", undefined);
+{
+  const small: Ex[] = [ex("Flat Chest Press (Machine)", "other"), ex("Incline Chest Press (Machine)", "other")];
+  expectMatch(small, "Flat Chest Press (Machine)", "Flat Chest Press (Machine)");
+  expectMatch(small, "Chest Press (Machine)", "Flat Chest Press (Machine)");
+  expectMatch(small, "Incline Chest Press (Machine)", "Incline Chest Press (Machine)");
+}
+
 // ── Never cross equipment or qualifiers ─────────────────────────────────────
 {
   const small: Ex[] = [

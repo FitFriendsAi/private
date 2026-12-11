@@ -921,6 +921,7 @@ export default function ExerciseDetailPage() {
           onClose={() => setMoveOpen(false)}
           exerciseId={Number(exerciseId)}
           exerciseName={exercise?.name ?? "this exercise"}
+          source={exercise}
           history={history}
           initialDate={moveDate}
           onMoved={(r) => setMovedNote({

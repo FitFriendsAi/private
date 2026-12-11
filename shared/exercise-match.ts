@@ -148,7 +148,8 @@ export function parseExerciseName(name: string): ParsedExerciseName {
     while (r.found) { qualifiers.add(key); s = r.s; r = removePhrase(s, phrase); }
   }
 
-  let base = s;
+  // "Flat" is the default bench angle: "Flat Bench Press" is the bench press.
+  let base = removePhrase(s, "flat").s;
   for (const [re, to] of BASE_SYNONYMS) base = base.replace(re, to);
   base = base.replace(/\s+/g, " ").trim();
 

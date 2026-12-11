@@ -18,12 +18,14 @@ type ExerciseLite = { id: number; name: string; equipment?: string | null; prima
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function MoveSetsSheet({
-  visible, onClose, exerciseId, exerciseName, history, initialDate, onMoved,
+  visible, onClose, exerciseId, exerciseName, source, history, initialDate, onMoved,
 }: {
   visible: boolean;
   onClose: () => void;
   exerciseId: number;
   exerciseName: string;
+  /** The current exercise's details, copied onto a target created from the sheet. */
+  source?: { primaryMuscle?: string | null; category?: string | null; equipment?: string | null };
   history: HistoryRow[];
   /** Preselect one session (from a "Move…" tap on a session card). */
   initialDate?: string | null;
@@ -41,6 +43,7 @@ export function MoveSetsSheet({
   const [target, setTarget] = useState<ExerciseLite | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Reset each time the sheet opens.
@@ -87,6 +90,30 @@ export function MoveSetsSheet({
     });
     return { sessions: rows.length, sets: rows.reduce((n, r) => n + (r.sets ?? 0), 0) };
   }, [history, scope, date, fromDate, toDate, rangeValid]);
+
+  // Offer to create the target when nothing has exactly the typed name.
+  const typedName = search.trim().replace(/\s+/g, " ");
+  const canCreate = typedName.length >= 3 && !exercises.some(e => e.name.trim().toLowerCase() === typedName.toLowerCase());
+
+  async function createTarget() {
+    if (!canCreate || creating) return;
+    setCreating(true); setError(null);
+    try {
+      const created = await apiRequest<ExerciseLite>("POST", "/api/exercises", {
+        name: typedName,
+        primaryMuscle: source?.primaryMuscle || "Other",
+        secondaryMuscles: [],
+        category: source?.category || "compound",
+        equipment: source?.equipment || "other",
+      });
+      await qc.invalidateQueries({ queryKey: ["/api/exercises"] });
+      setTarget(created);
+    } catch (err: any) {
+      setError(err?.message ?? "Couldn't create that exercise.");
+    } finally {
+      setCreating(false);
+    }
+  }
 
   const ready = !!target && inScope.sets > 0 && (scope !== "session" || !!date) && (scope !== "range" || rangeValid);
 
@@ -206,7 +233,18 @@ export function MoveSetsSheet({
                 <TextInput value={search} onChangeText={setSearch} placeholder="Search exercises (e.g. dumbbell bench)"
                   placeholderTextColor={C.muted} autoCapitalize="none" autoCorrect={false} style={[input, { flex: 0 }]} />
                 <View style={{ marginTop: 8 }}>
-                  {matches.length === 0 ? (
+                  {canCreate && (
+                    <Pressable onPress={createTarget} disabled={creating} style={({ pressed }) => ({
+                      paddingVertical: 10, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: C.line,
+                      opacity: pressed || creating ? 0.5 : 1,
+                    })}>
+                      <Text style={{ fontFamily: "Sora-Medium", fontSize: 14, color: C.text }}>
+                        {creating ? "Creating…" : `+ Create "${typedName}"`}
+                      </Text>
+                      <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted }}>New exercise of your own</Text>
+                    </Pressable>
+                  )}
+                  {matches.length === 0 && !canCreate ? (
                     <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted, paddingVertical: 8 }}>No exercises match.</Text>
                   ) : matches.map(e => (
                     <Pressable key={e.id} onPress={() => setTarget(e)} style={({ pressed }) => ({
