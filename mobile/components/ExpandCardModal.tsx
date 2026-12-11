@@ -210,7 +210,7 @@ export function ExpandCardModal({
         }}>
           <Animated.View style={{ flex: 1, opacity: contentAnim }}>
             {/* SafeAreaView gets no inset inside a Modal, so pad by the app-level insets */}
-            <View style={{ flex: 1, paddingTop: insets.top + (Platform.OS === "web" ? 24 : 0), paddingBottom: insets.bottom }}>
+            <View style={{ flex: 1, paddingTop: insets.top + (Platform.OS === "web" ? 8 : 0), paddingBottom: insets.bottom }}>
 
               {/* Header */}
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 24, paddingTop: 8, paddingBottom: 8 }}>

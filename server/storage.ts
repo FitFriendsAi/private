@@ -226,6 +226,11 @@ export const storage = {
     const [p] = await db.insert(progressPhotos).values(data).returning();
     return p;
   },
+  async updateProgressPhotoDate(id: number, userId: number, date: string): Promise<ProgressPhoto | undefined> {
+    const [p] = await db.update(progressPhotos).set({ date })
+      .where(and(eq(progressPhotos.id, id), eq(progressPhotos.userId, userId))).returning();
+    return p;
+  },
   async deleteProgressPhoto(id: number, userId: number): Promise<void> {
     await db.delete(progressPhotos).where(and(eq(progressPhotos.id, id), eq(progressPhotos.userId, userId)));
   },

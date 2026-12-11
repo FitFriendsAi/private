@@ -626,6 +626,12 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
 
   // ── Progress Photos ──────────────────────────────────────────────────────────
   const MAX_PROGRESS_PHOTO_BYTES = 5 * 1024 * 1024;
+  // A photo's date: a real calendar day, not in the future (a day's slack for time zones)
+  const photoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(d => {
+    const t = Date.parse(d + "T00:00:00Z");
+    return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d
+      && d >= "1950-01-01" && t <= Date.now() + 36 * 3600_000;
+  }, "Pick a date that isn't in the future");
 
   app.get("/api/progress-photos", async (req, res) => {
     if (!requireAuth(req, res)) return;
@@ -636,7 +642,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     if (!requireAuth(req, res)) return;
     try {
       const userId = (req.user as any).id;
-      const data = insertProgressPhotoSchema.omit({ userId: true }).parse(req.body);
+      const data = insertProgressPhotoSchema.omit({ userId: true }).extend({ date: photoDate }).parse(req.body);
       if (data.imageData.length > MAX_PROGRESS_PHOTO_BYTES) {
         return res.status(413).json({ message: "Image too large" });
       }
@@ -645,6 +651,16 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     } catch (err: any) {
       res.status(400).json({ message: err.message });
     }
+  });
+
+  /** PATCH /api/progress-photos/:id { date } — set the day the photo was taken. */
+  app.patch("/api/progress-photos/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const parsed = z.object({ date: photoDate }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? "Invalid date" });
+    const p = await storage.updateProgressPhotoDate(Number(req.params.id), (req.user as any).id, parsed.data.date);
+    if (!p) return res.sendStatus(404);
+    res.json(p);
   });
 
   app.delete("/api/progress-photos/:id", async (req, res) => {

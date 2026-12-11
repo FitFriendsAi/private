@@ -341,7 +341,7 @@ export function MacroExpandModal({
           borderRadius: borderRadius as any, overflow: "hidden",
         }}>
           <Animated.View style={{ flex: 1, opacity: contentAnim }}>
-            <View style={{ flex: 1, paddingTop: insets.top + (Platform.OS === "web" ? 24 : 0), paddingBottom: insets.bottom }}>
+            <View style={{ flex: 1, paddingTop: insets.top + (Platform.OS === "web" ? 8 : 0), paddingBottom: insets.bottom }}>
 
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 24, paddingTop: 8, paddingBottom: 8 }}>
                 <Text style={{ fontFamily: "Sora-Bold", fontSize: 22, color: C.text }}>Macros</Text>

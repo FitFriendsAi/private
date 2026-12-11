@@ -153,8 +153,9 @@ function footer(c: Ctx, W: number, H: number, pal: Pal, handle: string | null | 
   c.fillStyle = pal.ink; c.fillRect(P, y - 58, W - 2 * P, 3);
   setFont(c, "Sora-SemiBold", 24);
   spaced(c, (handle || "BALUNCE").toUpperCase(), P, y, 4);
-  setFont(c, "Sora-Medium", 22); c.fillStyle = pal.muted;
-  spaced(c, "TRACKED WITH BALUNCE", W - P, y, 3, "right");
+  // Where to find us: bold and easy to read, so new people can look it up
+  setFont(c, "Sora-SemiBold", 26); c.fillStyle = pal.ink;
+  c.textAlign = "right"; c.fillText("www.Balunce.com", W - P, y); c.textAlign = "left";
 }
 
 function pill(c: Ctx, text: string, x: number, y: number, pal: Pal): number {

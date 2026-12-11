@@ -1,13 +1,13 @@
 import { useState, useMemo, useCallback } from "react";
-import { View, Text, ScrollView, Pressable, Modal, Image, Alert } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { View, Text, ScrollView, Pressable, Modal, Image, Alert, Platform } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import { apiRequest } from "@/lib/api";
 import { useTheme } from "@/hooks/use-theme";
 import { gramsToLbs, todayStr } from "@/lib/utils";
 import Svg, { Circle, Path, Polyline, Rect, Line } from "react-native-svg";
-import { Share2, Scale, Dumbbell, ChevronDown, X, BarChart2, LineChart as LineChartIcon, Camera, Plus, Columns2, Flame } from "lucide-react-native";
+import { Share2, Scale, Dumbbell, ChevronDown, X, BarChart2, LineChart as LineChartIcon, Camera, Plus, Columns2, Flame, CalendarDays } from "lucide-react-native";
 import { MuscleHeatmap } from "@/components/MuscleHeatmap";
 import { C, inkA } from "@/lib/theme";
 import { ConsistencyDots } from "@/components/ConsistencyDots";
@@ -15,6 +15,8 @@ import { TrainingChart } from "@/components/TrainingChart";
 import { MonthlyReport } from "@/components/MonthlyReport";
 import { TrophyCaseCard } from "@/components/badges/TrophyCaseCard";
 import { ShareSheet } from "@/components/share/ShareSheet";
+import { PhotoDateSheet } from "@/components/PhotoDateSheet";
+import { photoTakenDate, fmtPhotoDate } from "@/lib/photo-date";
 import type { ShareSpec } from "@/lib/share-card";
 import { useMe } from "@/components/social";
 import { useUnits } from "@/lib/weather";
@@ -715,7 +717,10 @@ export default function ProgressScreen() {
   const [weightChartW, setWeightChartW]     = useState(0);
   const [strengthChartW, setStrengthChartW] = useState(0);
   const [heatmapW, setHeatmapW]             = useState(0);
-  const [photoViewerIdx, setPhotoViewerIdx] = useState<number | null>(null);
+  const [photoViewerId, setPhotoViewerId] = useState<number | null>(null);
+  // Photo waiting for its date (adding), or the photo whose date is being changed
+  const [pendingPhoto, setPendingPhoto] = useState<{ imageData: string; date: string; fromPhoto: boolean } | null>(null);
+  const [editingDateOf, setEditingDateOf] = useState<number | null>(null);
   const [compareMode, setCompareMode]       = useState(false);
   const [compareSelection, setCompareSelection] = useState<number[]>([]);
   const [shareSpec, setShareSpec]           = useState<ShareSpec | null>(null);
@@ -723,6 +728,7 @@ export default function ProgressScreen() {
   const units                               = useUnits();
 
   const qc = useQueryClient();
+  const insets = useSafeAreaInsets();
 
   // ── Queries ──
   const { data: targets }           = useQuery<any>({ queryKey: ["/api/targets"], queryFn: () => apiRequest("GET", "/api/targets") });
@@ -785,11 +791,19 @@ export default function ProgressScreen() {
     queryKey: ["/api/progress-photos"],
     queryFn:  () => apiRequest("GET", "/api/progress-photos"),
   });
+  const viewerPhoto = photoViewerId != null ? progressPhotos.find((p: any) => p.id === photoViewerId) : undefined;
+  const dateEditPhoto = editingDateOf != null ? progressPhotos.find((p: any) => p.id === editingDateOf) : undefined;
 
   const uploadPhotoMutation = useMutation({
-    mutationFn: (imageData: string) => apiRequest("POST", "/api/progress-photos", { date: today, imageData }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["/api/progress-photos"] }),
+    mutationFn: (v: { imageData: string; date: string }) => apiRequest("POST", "/api/progress-photos", v),
+    onSuccess: () => { setPendingPhoto(null); qc.invalidateQueries({ queryKey: ["/api/progress-photos"] }); },
     onError: (e: any) => Alert.alert("Upload failed", e?.message ?? "Please try again."),
+  });
+
+  const photoDateMutation = useMutation({
+    mutationFn: (v: { id: number; date: string }) => apiRequest("PATCH", `/api/progress-photos/${v.id}`, { date: v.date }),
+    onSuccess: () => { setEditingDateOf(null); qc.invalidateQueries({ queryKey: ["/api/progress-photos"] }); },
+    onError: (e: any) => Alert.alert("Couldn't change the date", e?.message ?? "Please try again."),
   });
 
   const deletePhotoMutation = useMutation({
@@ -808,13 +822,16 @@ export default function ProgressScreen() {
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       quality: 0.6,
       base64: true,
+      exif: true,
     });
     const asset = result.canceled ? null : result.assets[0];
     if (asset?.base64) {
       const mime = asset.mimeType ?? "image/jpeg";
-      uploadPhotoMutation.mutate(`data:${mime};base64,${asset.base64}`);
+      // Confirm the date first: an old photo shouldn't be dated today
+      const taken = photoTakenDate(asset as any);
+      setPendingPhoto({ imageData: `data:${mime};base64,${asset.base64}`, date: taken ?? today, fromPhoto: !!taken });
     }
-  }, [uploadPhotoMutation]);
+  }, [today]);
 
   // ── Derived ──
   const calGoal     = targets?.calories ?? 2200;
@@ -1407,7 +1424,7 @@ export default function ProgressScreen() {
                         return [...sel, p.id];
                       });
                     } else {
-                      setPhotoViewerIdx(i);
+                      setPhotoViewerId(p.id);
                     }
                   }}
                   style={({ pressed }) => ({ width: 100, opacity: pressed ? 0.7 : 1 })}
@@ -1419,7 +1436,7 @@ export default function ProgressScreen() {
                     <Image source={{ uri: p.imageData }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
                   </View>
                   <Text style={{ fontSize: 10, fontFamily: "Sora", color: muted, marginTop: 4, textAlign: "center" }}>
-                    {p.date}
+                    {fmtPhotoDate(p.date)}
                   </Text>
                 </Pressable>
               );
@@ -1500,34 +1517,52 @@ export default function ProgressScreen() {
         </View>
       </Modal>
 
+      {/* ── Photo date: confirm when adding, or change later ── */}
+      <PhotoDateSheet
+        visible={!!pendingPhoto}
+        mode="add"
+        image={pendingPhoto?.imageData ?? null}
+        initialDate={pendingPhoto?.date ?? today}
+        fromPhoto={pendingPhoto?.fromPhoto}
+        saving={uploadPhotoMutation.isPending}
+        onSave={date => pendingPhoto && uploadPhotoMutation.mutate({ imageData: pendingPhoto.imageData, date })}
+        onCancel={() => setPendingPhoto(null)}
+      />
+
       {/* ── Photo viewer modal ── */}
-      <Modal visible={photoViewerIdx !== null} animationType="fade" transparent onRequestClose={() => setPhotoViewerIdx(null)}>
+      <Modal visible={viewerPhoto != null} animationType="fade" transparent onRequestClose={() => setPhotoViewerId(null)}>
         <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.92)" }}>
-          <SafeAreaView style={{ flex: 1 }}>
+          {/* SafeAreaView gets no inset inside a Modal: pad by the app's insets (plus room for the browser bar on web) */}
+          <View style={{ flex: 1, paddingTop: insets.top + (Platform.OS === "web" ? 8 : 0), paddingBottom: insets.bottom }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 16 }}>
-              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: "#ffffff" }}>
-                {photoViewerIdx !== null ? progressPhotos[photoViewerIdx]?.date : ""}
-              </Text>
-              <Pressable onPress={() => setPhotoViewerIdx(null)}>
+              <Pressable onPress={() => viewerPhoto && setEditingDateOf(viewerPhoto.id)} accessibilityLabel="Change photo date"
+                style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.12)", opacity: pressed ? 0.7 : 1 })}>
+                <CalendarDays size={15} color="#ffffff" />
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: "#ffffff" }}>
+                  {viewerPhoto ? fmtPhotoDate(viewerPhoto.date) : ""}
+                </Text>
+                <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: "rgba(255,255,255,0.6)" }}>Change</Text>
+              </Pressable>
+              <Pressable onPress={() => setPhotoViewerId(null)}>
                 <X size={24} color="#ffffff" />
               </Pressable>
             </View>
-            {photoViewerIdx !== null && progressPhotos[photoViewerIdx] && (
+            {viewerPhoto && (
               <Image
-                source={{ uri: progressPhotos[photoViewerIdx].imageData }}
+                source={{ uri: viewerPhoto.imageData }}
                 style={{ flex: 1, width: "100%" }}
                 resizeMode="contain"
               />
             )}
             <Pressable
               onPress={() => {
-                const photo = photoViewerIdx !== null ? progressPhotos[photoViewerIdx] : null;
+                const photo = viewerPhoto;
                 if (!photo) return;
                 Alert.alert("Delete photo?", "This can't be undone.", [
                   { text: "Cancel", style: "cancel" },
                   { text: "Delete", style: "destructive", onPress: () => {
                     deletePhotoMutation.mutate(photo.id);
-                    setPhotoViewerIdx(null);
+                    setPhotoViewerId(null);
                   }},
                 ]);
               }}
@@ -1538,14 +1573,24 @@ export default function ProgressScreen() {
             >
               <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: "#ff6b6b" }}>Delete Photo</Text>
             </Pressable>
-          </SafeAreaView>
+          </View>
+          {/* Inside the viewer so it opens on top of it */}
+          <PhotoDateSheet
+            visible={dateEditPhoto != null}
+            mode="edit"
+            image={dateEditPhoto?.imageData ?? null}
+            initialDate={dateEditPhoto?.date ?? today}
+            saving={photoDateMutation.isPending}
+            onSave={date => dateEditPhoto && photoDateMutation.mutate({ id: dateEditPhoto.id, date })}
+            onCancel={() => setEditingDateOf(null)}
+          />
         </View>
       </Modal>
 
       {/* ── Compare modal ── */}
       <Modal visible={compareSelection.length === 2} animationType="slide" transparent onRequestClose={() => setCompareSelection([])}>
         <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.92)" }}>
-          <SafeAreaView style={{ flex: 1 }}>
+          <View style={{ flex: 1, paddingTop: insets.top + (Platform.OS === "web" ? 8 : 0), paddingBottom: insets.bottom }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 16 }}>
               <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: "#ffffff" }}>Compare</Text>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 18 }}>
@@ -1567,13 +1612,13 @@ export default function ProgressScreen() {
                   <View key={id} style={{ flex: 1 }}>
                     <Image source={{ uri: photo.imageData }} style={{ flex: 1, width: "100%" }} resizeMode="cover" />
                     <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: "#ffffff", textAlign: "center", paddingVertical: 8 }}>
-                      {photo.date}
+                      {fmtPhotoDate(photo.date)}
                     </Text>
                   </View>
                 );
               })}
             </View>
-          </SafeAreaView>
+          </View>
         </View>
       </Modal>
       <ShareSheet spec={shareSpec} onClose={() => setShareSpec(null)} title="Share your progress" />

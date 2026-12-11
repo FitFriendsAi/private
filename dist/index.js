@@ -246106,6 +246106,10 @@ var storage = {
     const [p3] = await db.insert(progressPhotos).values(data).returning();
     return p3;
   },
+  async updateProgressPhotoDate(id, userId, date2) {
+    const [p3] = await db.update(progressPhotos).set({ date: date2 }).where(and(eq(progressPhotos.id, id), eq(progressPhotos.userId, userId))).returning();
+    return p3;
+  },
   async deleteProgressPhoto(id, userId) {
     await db.delete(progressPhotos).where(and(eq(progressPhotos.id, id), eq(progressPhotos.userId, userId)));
   },
@@ -258172,6 +258176,10 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     res.sendStatus(204);
   });
   const MAX_PROGRESS_PHOTO_BYTES = 5 * 1024 * 1024;
+  const photoDate = external_exports.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d2) => {
+    const t2 = Date.parse(d2 + "T00:00:00Z");
+    return !Number.isNaN(t2) && new Date(t2).toISOString().slice(0, 10) === d2 && d2 >= "1950-01-01" && t2 <= Date.now() + 36 * 36e5;
+  }, "Pick a date that isn't in the future");
   app2.get("/api/progress-photos", async (req, res) => {
     if (!requireAuth(req, res)) return;
     res.json(await storage.getProgressPhotos(req.user.id));
@@ -258180,7 +258188,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     if (!requireAuth(req, res)) return;
     try {
       const userId = req.user.id;
-      const data = insertProgressPhotoSchema.omit({ userId: true }).parse(req.body);
+      const data = insertProgressPhotoSchema.omit({ userId: true }).extend({ date: photoDate }).parse(req.body);
       if (data.imageData.length > MAX_PROGRESS_PHOTO_BYTES) {
         return res.status(413).json({ message: "Image too large" });
       }
@@ -258189,6 +258197,14 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     } catch (err) {
       res.status(400).json({ message: err.message });
     }
+  });
+  app2.patch("/api/progress-photos/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const parsed = external_exports.object({ date: photoDate }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? "Invalid date" });
+    const p3 = await storage.updateProgressPhotoDate(Number(req.params.id), req.user.id, parsed.data.date);
+    if (!p3) return res.sendStatus(404);
+    res.json(p3);
   });
   app2.delete("/api/progress-photos/:id", async (req, res) => {
     if (!requireAuth(req, res)) return;

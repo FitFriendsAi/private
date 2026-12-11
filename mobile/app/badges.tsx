@@ -82,7 +82,7 @@ export default function BadgesScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingBottom: insets.bottom }}>
       {/* Header: padded clear of the status bar (on web, of the browser's blurred top bar) */}
-      <View style={{ paddingTop: insets.top + (Platform.OS === "web" ? 24 : 8), paddingHorizontal: 20, paddingBottom: 14 }}>
+      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: 14 }}>
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/progress"))} hitSlop={10} accessibilityLabel="Back"
           style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1, marginLeft: -6, width: 32, height: 32, justifyContent: "center" })}>
           <ChevronLeft size={26} color={C.text} />

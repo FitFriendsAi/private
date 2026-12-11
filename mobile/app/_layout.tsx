@@ -4,6 +4,7 @@ import { Stack } from "expo-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { WebSafeTop } from "@/components/WebSafeTop";
 import * as SplashScreen from "expo-splash-screen";
 import {
   useFonts,
@@ -39,6 +40,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
+        <WebSafeTop>
         <QueryClientProvider client={queryClient}>
           <StatusBar style={isDark ? "light" : "dark"} />
           <Stack screenOptions={{ headerShown: false }}>
@@ -81,6 +83,7 @@ export default function RootLayout() {
           </Stack>
           <BrandSplash />
         </QueryClientProvider>
+        </WebSafeTop>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
