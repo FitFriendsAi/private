@@ -10,7 +10,7 @@ import { C, inkA } from "@/lib/theme";
 import { fmtDuration, fmtVolume, fmtLbs } from "@/components/training-data";
 
 const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const PR_LABEL = { weight: "Weight", e1rm: "Est. 1RM", reps: "Reps", volume: "Set volume" } as const;
+const PR_LABEL = { weight: "Weight", reps: "Reps", volume: "Set volume" } as const;
 const SHOW_PRS = 3;
 
 type Totals = { workouts: number; minutes: number; volumeGrams: number; reps: number; sets: number; activeDays: number };

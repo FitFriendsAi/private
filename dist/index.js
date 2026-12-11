@@ -258462,7 +258462,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     });
     const inMonth = sessions.filter((w2) => w2.date >= start && w2.date <= end);
     const inPrev = sessions.filter((w2) => w2.date.startsWith(prevMonth));
-    const empty = () => ({ weight: 0, e1rm: 0, reps: 0, volume: 0 });
+    const empty = () => ({ weight: 0, reps: 0, volume: 0 });
     const before = /* @__PURE__ */ new Map(), during = /* @__PURE__ */ new Map();
     const info = /* @__PURE__ */ new Map();
     for (const s2 of await storage.getWorkingSetsUntil(userId, end)) {
@@ -258471,7 +258471,6 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       const b2 = map.get(s2.exerciseId) ?? empty();
       if (s2.weightGrams > 0) {
         b2.weight = Math.max(b2.weight, s2.weightGrams);
-        b2.e1rm = Math.max(b2.e1rm, estimate1RM(s2.weightGrams, s2.reps));
         b2.volume = Math.max(b2.volume, s2.weightGrams * s2.reps);
       } else {
         b2.reps = Math.max(b2.reps, s2.reps);
@@ -258479,7 +258478,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       map.set(s2.exerciseId, b2);
       if (s2.date >= start) info.set(s2.exerciseId, { name: s2.exerciseName, gifUrl: s2.gifUrl });
     }
-    const kinds = ["weight", "e1rm", "reps", "volume"];
+    const kinds = ["weight", "reps", "volume"];
     const prs = [...during.entries()].flatMap(([exerciseId, now]) => {
       const was = before.get(exerciseId);
       if (!was) return [];

@@ -24,7 +24,6 @@ import {
   type InsertWorkoutSet, type Friendship,
 } from "../shared/schema.js";
 import { getStrengthStandard, computeThresholds, getLevelIndex, LEVEL_NAMES } from "../shared/strength-standards.js";
-import { estimate1RM } from "../shared/training.js";
 import { z } from "zod";
 
 /**
@@ -2017,7 +2016,8 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
 
   // One month's report: totals, the month before for comparison, and new personal records.
   // A PR is a best this month that beats every earlier session of that exercise
-  // (exercises done for the first time don't count).
+  // (exercises done for the first time don't count). Only lifts actually done count, so no
+  // estimated 1RM: heaviest weight, most reps (bodyweight sets) and biggest single set (weight × reps).
   app.get("/api/training/report", async (req, res) => {
     if (!requireAuth(req, res)) return;
     const userId = (req.user as any).id;
@@ -2041,8 +2041,8 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     const inMonth = sessions.filter(w => w.date >= start && w.date <= end);
     const inPrev  = sessions.filter(w => w.date.startsWith(prevMonth));
 
-    type Best = { weight: number; e1rm: number; reps: number; volume: number };
-    const empty = (): Best => ({ weight: 0, e1rm: 0, reps: 0, volume: 0 });
+    type Best = { weight: number; reps: number; volume: number };
+    const empty = (): Best => ({ weight: 0, reps: 0, volume: 0 });
     const before = new Map<number, Best>(), during = new Map<number, Best>();
     const info = new Map<number, { name: string; gifUrl: string | null }>();
     for (const s of await storage.getWorkingSetsUntil(userId, end)) {
@@ -2051,7 +2051,6 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       const b = map.get(s.exerciseId) ?? empty();
       if (s.weightGrams > 0) {
         b.weight = Math.max(b.weight, s.weightGrams);
-        b.e1rm   = Math.max(b.e1rm, estimate1RM(s.weightGrams, s.reps));
         b.volume = Math.max(b.volume, s.weightGrams * s.reps);
       } else {
         b.reps = Math.max(b.reps, s.reps); // most reps counts for bodyweight sets only
@@ -2059,7 +2058,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       map.set(s.exerciseId, b);
       if (s.date >= start) info.set(s.exerciseId, { name: s.exerciseName, gifUrl: s.gifUrl });
     }
-    const kinds = ["weight", "e1rm", "reps", "volume"] as const;
+    const kinds = ["weight", "reps", "volume"] as const;
     const prs = [...during.entries()].flatMap(([exerciseId, now]) => {
       const was = before.get(exerciseId);
       if (!was) return [];
