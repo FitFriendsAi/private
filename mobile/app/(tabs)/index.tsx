@@ -14,7 +14,7 @@ import {
 import Svg, { Circle, Polyline, Line as SvgLine } from "react-native-svg";
 const AnimatedPolyline = Animated.createAnimatedComponent(Polyline);
 import { ExpandCardModal } from "@/components/ExpandCardModal";
-import { MacroExpandModal, type MacroFilter } from "@/components/MacroExpandModal";
+import { MacroExpandModal } from "@/components/MacroExpandModal";
 import { CelebrationModal } from "@/components/CelebrationModal";
 import { loadDrafts } from "@/components/workout/draft";
 import { buildChartBars, type ChartBar } from "@/lib/chart-utils";
@@ -162,13 +162,13 @@ export default function DashboardScreen() {
   const [creatPeriod,  setCreatPeriod]  = useState<7 | 30 | 90>(30);
   const [creatSelectedIdx, setCreatSelectedIdx] = useState<number | null>(null);
   const [weightOpen,   setWeightOpen]   = useState(false);
-  // Macro detail page: which macro was tapped (null = closed)
-  const [macroOpen,    setMacroOpen]    = useState<MacroFilter | null>(null);
+  // Macro detail page (opens on all three macros)
+  const [macroOpen,    setMacroOpen]    = useState(false);
   const [macrosPeriod, setMacrosPeriod] = useState<7 | 30 | 90>(30);
   const { data: macroHistory = [] } = useQuery<{ date: string; calories: number; protein: number; carbs: number; fat: number }[]>({
     queryKey: ["/api/food-log/history", macrosPeriod],
     queryFn:  () => apiRequest("GET", `/api/food-log/history?days=${macrosPeriod}`),
-    enabled:  macroOpen !== null,
+    enabled:  macroOpen,
   });
   const [weightPeriod, setWeightPeriod] = useState<7 | 30 | 90>(30);
   const [streakCelebration, setStreakCelebration] = useState<number | null>(null);
@@ -618,9 +618,9 @@ export default function DashboardScreen() {
 
   const caloriesLeft = Math.round(calTarget - totals.calories);
   const macros = [
-    { key: "protein" as const, label: "Protein", val: totals.protein, target: targets?.proteinG ?? 0 },
-    { key: "carbs" as const,   label: "Carbs",   val: totals.carbs,   target: targets?.carbsG ?? 0 },
-    { key: "fat" as const,     label: "Fat",     val: totals.fat,     target: targets?.fatG ?? 0 },
+    { label: "Protein", val: totals.protein, target: targets?.proteinG ?? 0 },
+    { label: "Carbs",   val: totals.carbs,   target: targets?.carbsG ?? 0 },
+    { label: "Fat",     val: totals.fat,     target: targets?.fatG ?? 0 },
   ];
   const week = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(); d.setDate(d.getDate() - (6 - i));
@@ -710,7 +710,7 @@ export default function DashboardScreen() {
           </View>
           <View style={{ flexDirection: "row", gap: 14, marginTop: 20 }}>
             {macros.map(m => (
-              <Pressable key={m.label} onPress={() => setMacroOpen(m.key)} accessibilityLabel={`${m.label} details`}
+              <Pressable key={m.label} onPress={() => setMacroOpen(true)} accessibilityLabel={`${m.label} details`}
                 style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.6 : 1 })}>
                 <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted }}>{m.label}</Text>
                 <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.text, marginTop: 2 }}>
@@ -774,7 +774,7 @@ export default function DashboardScreen() {
 
       {/* ── Macro detail page (opened by tapping Protein / Carbs / Fat) ── */}
       <MacroExpandModal
-        visible={macroOpen !== null} onClose={() => setMacroOpen(null)} initialFilter={macroOpen ?? "all"}
+        visible={macroOpen} onClose={() => setMacroOpen(false)}
         period={macrosPeriod} onPeriodChange={setMacrosPeriod}
         history={macroHistory}
         todayProtein={Math.round(totals.protein)} todayCarbs={Math.round(totals.carbs)} todayFat={Math.round(totals.fat)}
