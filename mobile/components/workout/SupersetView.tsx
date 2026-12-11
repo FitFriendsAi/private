@@ -4,9 +4,10 @@ import { View, Text, Pressable } from "react-native";
 import { Check, ChevronUp, ChevronDown, Repeat, X, Unlink } from "lucide-react-native";
 import { C } from "@/lib/theme";
 import { exerciseStats, groupName, type ActiveEx, type Session, type SetActions } from "./model";
-import { NumberField, RecordBanner, IconButton, AddRemove, NextButton } from "./parts";
+import { NumberField, RecordBanner, IconButton, AddRemove, BlockNumber } from "./parts";
 
 interface Props {
+  number: number;
   items: ActiveEx[];
   letter: string;
   histories: Record<number, Session[]>;
@@ -19,12 +20,11 @@ interface Props {
   onUnlink: () => void;
   onReplace: (uid: string) => void;
   onRemove: (uid: string) => void;
-  next?: { name: string; go: () => void };
 }
 
 export function SupersetView({
-  items, letter, histories, restLabel, actions, onRoundDone, onAddRound, onRemoveRound,
-  onMove, onUnlink, onReplace, onRemove, next,
+  number, items, letter, histories, restLabel, actions, onRoundDone, onAddRound, onRemoveRound,
+  onMove, onUnlink, onReplace, onRemove,
 }: Props) {
   const [openRound, setOpenRound] = useState<number | null>(null);
 
@@ -37,6 +37,7 @@ export function SupersetView({
 
   return (
     <View style={{ marginBottom: 8 }}>
+      <BlockNumber n={number} />
       <View style={{ flexDirection: "row", alignItems: "center", marginTop: 6 }}>
         <View style={{ borderWidth: 1, borderColor: C.text, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 4 }}>
           <Text style={{ fontFamily: "Sora-Bold", fontSize: 10, color: C.text, letterSpacing: 1 }}>
@@ -162,7 +163,6 @@ export function SupersetView({
       })}
 
       <AddRemove noun="round" onAdd={onAddRound} onRemove={onRemoveRound} canRemove={rounds > 1} />
-      {next && doneRounds === rounds && <NextButton name={next.name} onPress={next.go} />}
     </View>
   );
 }

@@ -4,9 +4,11 @@ import { ChevronUp, ChevronDown, Repeat, X, Lightbulb, TrendingUp } from "lucide
 import { C } from "@/lib/theme";
 import { gramsToLbs } from "@/lib/utils";
 import { exerciseStats, type ActiveEx, type Session, type SetActions } from "./model";
-import { CheckCircle, NumberField, RecordBanner, IconButton, AddRemove, NextButton } from "./parts";
+import { CheckCircle, NumberField, RecordBanner, IconButton, AddRemove, BlockNumber } from "./parts";
 
 interface Props {
+  number: number;
+  current: boolean;   // the exercise you're on: highlight its next set
   item: ActiveEx;
   history?: Session[];
   suggestion?: { weightGrams: number; note: string };
@@ -17,7 +19,6 @@ interface Props {
   onMove?: { up?: () => void; down?: () => void };
   onReplace: () => void;
   onRemove: () => void;
-  next?: { name: string; go: () => void };
 }
 
 function Stat({ label, value, unit, sub, children, first }: {
@@ -37,13 +38,13 @@ function Stat({ label, value, unit, sub, children, first }: {
 }
 
 export function ExerciseView({
-  item, history, suggestion, onDismissSuggestion, actions, onAddSet, onRemoveLastSet,
-  onMove, onReplace, onRemove, next,
+  number, current, item, history, suggestion, onDismissSuggestion, actions, onAddSet, onRemoveLastSet,
+  onMove, onReplace, onRemove,
 }: Props) {
   const { uid, exercise, sets } = item;
   const stats = exerciseStats(history, sets);
   const done = sets.filter(s => s.done).length;
-  const activeIndex = sets.findIndex(s => !s.done);
+  const activeIndex = current ? sets.findIndex(s => !s.done) : -1;
   const record = stats.prIndex !== null ? sets[stats.prIndex] : null;
 
   return (
@@ -51,6 +52,7 @@ export function ExerciseView({
       {/* Title and exercise actions */}
       <View style={{ flexDirection: "row", alignItems: "flex-start", marginTop: 6, marginBottom: 12 }}>
         <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+          <BlockNumber n={number} />
           <Text style={{ fontFamily: "Sora-Bold", fontSize: 24, color: C.text, letterSpacing: -0.5 }}>{exercise.name}</Text>
           {exercise.primaryMuscle ? (
             <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted, textTransform: "capitalize", marginTop: 2 }}>
@@ -158,7 +160,6 @@ export function ExerciseView({
       })}
 
       <AddRemove noun="set" onAdd={onAddSet} onRemove={onRemoveLastSet} canRemove={sets.length > 1} />
-      {next && done === sets.length && <NextButton name={next.name} onPress={next.go} />}
     </View>
   );
 }

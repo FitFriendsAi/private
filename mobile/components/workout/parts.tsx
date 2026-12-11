@@ -1,6 +1,6 @@
 /** Small building blocks shared by the exercise and superset views. */
 import { View, Text, Pressable, TextInput } from "react-native";
-import { Check, Plus, Minus, Trophy, ArrowRight } from "lucide-react-native";
+import { Check, Plus, Minus, Trophy } from "lucide-react-native";
 import { C, inkA } from "@/lib/theme";
 import type { FieldSource } from "./model";
 
@@ -113,20 +113,11 @@ export function AddRemove({ noun, onAdd, onRemove, canRemove }: {
   );
 }
 
-export function NextButton({ name, onPress }: { name: string; onPress: () => void }) {
+/** The exercise's place in the workout, shown above its name. */
+export function BlockNumber({ n }: { n: number }) {
   return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
-        backgroundColor: C.text, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 16,
-        marginTop: 8, opacity: pressed ? 0.8 : 1,
-      })}
-    >
-      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.bg, flexShrink: 1 }} numberOfLines={1}>
-        Next: {name}
-      </Text>
-      <ArrowRight size={16} color={C.bg} />
-    </Pressable>
+    <Text style={{ fontFamily: "Sora-Bold", fontSize: 12, color: C.muted, letterSpacing: 1, marginBottom: 2 }}>
+      {String(n).padStart(2, "0")}
+    </Text>
   );
 }

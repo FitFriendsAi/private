@@ -26,9 +26,9 @@ import { gramsToLbs, lbsToGrams } from "@/lib/utils";
 import { suggestNextWeight } from "@shared/training";
 import { CelebrationModal } from "@/components/CelebrationModal";
 import { ArrowLeft, Check, Plus, X, Search, Link2 } from "lucide-react-native";
-import { C, inkA } from "@/lib/theme";
+import { C } from "@/lib/theme";
 import {
-  blocksOf, flatten, groupName, loadLinks, saveLinks, lastSession, exerciseStats,
+  blocksOf, flatten, loadLinks, saveLinks, lastSession, exerciseStats,
   isLogged, type ActiveEx, type Exercise, type FieldSource, type Session, type SetEntry, type SetActions,
 } from "@/components/workout/model";
 import { ExerciseView } from "@/components/workout/ExerciseView";
@@ -56,7 +56,6 @@ export default function WorkoutSessionScreen() {
   const [restDefault,  setRestDefault]  = useState(() => draft?.restDefault ?? (Number(params.restSeconds) || 90));
   const [restTotal,    setRestTotal]    = useState(90);
   const [restPaused,   setRestPaused]   = useState(false);
-  const [openUid,      setOpenUid]      = useState<string | null>(null);
   const uidCounter = useRef(Math.max(0, ...(draft?.exercises ?? []).map(a => Number(a.uid.slice(2)))));
   const populated  = useRef(!!draft);
   const newUid = () => `ex${++uidCounter.current}`;
@@ -152,7 +151,6 @@ export default function WorkoutSessionScreen() {
       ae.linkNext = !!after && links.some(([a, b]) => a === ae.exercise.id && b === after.exercise.id);
     });
     setExercises(initial);
-    setOpenUid(initial[0]?.uid ?? null);
     setTargetRepsByExerciseId(
       Object.fromEntries(
         template.exercises.map((te: any) => [te.exerciseId, te.targetReps ?? "8-12"])
@@ -299,13 +297,11 @@ export default function WorkoutSessionScreen() {
   const linkWithNext = (bi: number) => {
     const blocks = blocksOf(exercises);
     blocks.splice(bi, 2, [...blocks[bi], ...blocks[bi + 1]]);
-    setOpenUid(blocks[bi][0].uid);
     applyLinks(blocks);
   };
 
   const unlink = (bi: number) => {
     const blocks = blocksOf(exercises);
-    setOpenUid(blocks[bi][0].uid);
     blocks.splice(bi, 1, ...blocks[bi].map(a => [a]));
     applyLinks(blocks);
   };
@@ -326,9 +322,7 @@ export default function WorkoutSessionScreen() {
         sets: ae.sets.map(empty),
       }));
     } else {
-      const uid = newUid();
-      setExercises(prev => [...flatten(blocksOf(prev)), { uid, exercise: ex, sets: [empty(), empty(), empty()] }]);
-      setOpenUid(uid);
+      setExercises(prev => [...flatten(blocksOf(prev)), { uid: newUid(), exercise: ex, sets: [empty(), empty(), empty()] }]);
     }
     loadHistory(ex.id);
     setShowAddEx(false);
@@ -502,23 +496,10 @@ export default function WorkoutSessionScreen() {
   // ── Render ──
   const blocks = blocksOf(exercises);
   const unfinished = (b: ActiveEx[]) => b.some(a => a.sets.some(s => !s.done));
-  const openIndex = (() => {
-    const chosen = blocks.findIndex(b => b.some(a => a.uid === openUid));
-    if (chosen >= 0) return chosen;
-    const first = blocks.findIndex(unfinished);
-    return first >= 0 ? first : 0;
-  })();
+  // The first block with sets left is where you are; only it highlights its next set
+  const currentIndex = blocks.findIndex(unfinished);
   const blockLetter = (bi: number) =>
     String.fromCharCode(65 + blocks.slice(0, bi).filter(b => b.length > 1).length);
-  const nextAfter = (bi: number) => {
-    const order = [...blocks.slice(bi + 1), ...blocks.slice(0, bi)];
-    const b = order.find(unfinished);
-    if (!b) return undefined;
-    return {
-      name: b.length > 1 ? `${groupName(b.length)}` : b[0].exercise.name,
-      go: () => setOpenUid(b[0].uid),
-    };
-  };
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: bg }} edges={["top"]}>
@@ -580,11 +561,10 @@ export default function WorkoutSessionScreen() {
             };
             const after = blocks[bi + 1];
             return (
-              <View key={first.uid}>
-                {bi !== openIndex ? (
-                  <CollapsedBlock block={block} number={bi + 1} onPress={() => setOpenUid(first.uid)} />
-                ) : block.length > 1 ? (
+              <View key={first.uid} style={{ marginTop: bi > 0 ? 10 : 0 }}>
+                {block.length > 1 ? (
                   <SupersetView
+                    number={bi + 1}
                     items={block}
                     letter={blockLetter(bi)}
                     histories={histories}
@@ -597,10 +577,11 @@ export default function WorkoutSessionScreen() {
                     onUnlink={() => unlink(bi)}
                     onReplace={openReplaceExercise}
                     onRemove={removeExercise}
-                    next={nextAfter(bi)}
                   />
                 ) : (
                   <ExerciseView
+                    number={bi + 1}
+                    current={bi === currentIndex}
                     item={first}
                     history={histories[first.exercise.id]}
                     suggestion={dismissedSuggestions[first.exercise.id] ? undefined : suggestions[first.exercise.id]}
@@ -611,7 +592,6 @@ export default function WorkoutSessionScreen() {
                     onMove={move}
                     onReplace={() => openReplaceExercise(first.uid)}
                     onRemove={() => removeExercise(first.uid)}
-                    next={nextAfter(bi)}
                   />
                 )}
 
@@ -853,42 +833,3 @@ export default function WorkoutSessionScreen() {
 }
 
 /** A closed exercise or superset; tap to open it. */
-function CollapsedBlock({ block, number, onPress }: { block: ActiveEx[]; number: number; onPress: () => void }) {
-  const total = Math.max(...block.map(a => a.sets.length));
-  const done = Array.from({ length: total }, (_, i) => i).filter(i => block.every(a => !a.sets[i] || a.sets[i].done)).length;
-  const noun = block.length > 1 ? "rounds" : "sets";
-  const status = done === total ? "Done" : done > 0 ? `${done} of ${total} ${noun}` : `${total} ${noun}`;
-  const muscle = block[0].exercise.primaryMuscle ?? "";
-  const lead = block.length > 1 ? groupName(block.length) : muscle.charAt(0).toUpperCase() + muscle.slice(1);
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => ({
-        backgroundColor: C.card, borderRadius: 20, padding: 16, marginBottom: 8, overflow: "hidden",
-        flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.7 : 1,
-      })}
-    >
-      <Text pointerEvents="none" style={{
-        position: "absolute", right: 8, top: 2,
-        fontFamily: "Sora-Bold", fontSize: 52, color: inkA(0.07), letterSpacing: -2,
-      }}>
-        {String(number).padStart(2, "0")}
-      </Text>
-      {done === total && (
-        <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.text, alignItems: "center", justifyContent: "center" }}>
-          <Check size={13} color={C.bg} strokeWidth={3} />
-        </View>
-      )}
-      <View style={{ flex: 1, minWidth: 0, paddingRight: 44 }}>
-        {block.map(a => (
-          <Text key={a.uid} style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.text }} numberOfLines={1}>
-            {a.exercise.name}
-          </Text>
-        ))}
-        <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted, marginTop: 2 }}>
-          {[lead, status].filter(Boolean).join(" · ")}
-        </Text>
-      </View>
-    </Pressable>
-  );
-}
