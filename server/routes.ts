@@ -35,6 +35,7 @@ import { generateRecipes, analyzeIngredients, RecipeAiError } from "./services/r
 import { importFromImages } from "./services/recipe-import.js";
 import { scanPantry } from "./services/pantry-scan.js";
 import { loginGuard, waitMessage } from "./services/login-guard.js";
+import { createInstacartList, instacartConfigured, InstacartError } from "./services/instacart.js";
 import { SLOTS, weekStart as mealWeekStart, type Slot } from "../shared/meals.js";
 import { isAudience, REPORT_REASONS, REPORT_HIDE_AT, reasonLabel } from "../shared/posts.js";
 import { mentionsIn, NUDGE_EVERY_HOURS, MAX_NUDGE_TEXT, type NoticeKind } from "../shared/notifications.js";
@@ -3373,6 +3374,29 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     if (!requireAuth(req, res)) return;
     try { res.json(await meals.shoppingFromPlan((req.user as any).id, String(req.body?.from ?? ""), String(req.body?.to ?? ""))); }
     catch (err) { mealFail(res, err, "Couldn't build your list from the plan."); }
+  });
+  /** GET /api/shopping/stores → which store hand-offs are switched on */
+  app.get("/api/shopping/stores", (req, res) => {
+    if (!requireAuth(req, res)) return;
+    res.json({ instacart: instacartConfigured() });
+  });
+  /** POST /api/shopping/instacart → { url } of an Instacart page holding the unticked items; the shopper picks the store there */
+  const instacartSends = loginGuard({ max: 20, windowMs: 60 * 60_000 }); // reused as a plain per-user hourly counter
+  app.post("/api/shopping/instacart", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = (req.user as any).id as number;
+    const key = `instacart:${id}`;
+    const wait = instacartSends.wait(key);
+    if (wait) return res.status(429).json({ message: "You've sent a lot of lists. Try again in a little while." });
+    try {
+      const todo = (await meals.shopping(id)).filter(i => !i.checked);
+      const url = await createInstacartList(todo.map(i => ({ name: i.name, qty: i.qty })));
+      instacartSends.fail(key);
+      res.json({ url, count: todo.length });
+    } catch (err) {
+      if (err instanceof InstacartError) return res.status(err.status).json({ message: err.message });
+      mealFail(res, err, "Couldn't send your list to Instacart.");
+    }
   });
   /** POST /api/shopping/bought → ticked items move to the pantry */
   app.post("/api/shopping/bought", async (req, res) => {

@@ -22105,7 +22105,7 @@ var require_application = __commonJS({
     };
     app2.del = deprecate2.function(app2.delete, "app.del: Use app.delete instead");
     app2.render = function render2(name, options, callback) {
-      var cache = this.cache;
+      var cache2 = this.cache;
       var done = callback;
       var engines = this.engines;
       var opts = options;
@@ -22124,7 +22124,7 @@ var require_application = __commonJS({
         renderOptions.cache = this.enabled("view cache");
       }
       if (renderOptions.cache) {
-        view = cache[name];
+        view = cache2[name];
       }
       if (!view) {
         var View3 = this.get("view");
@@ -22140,7 +22140,7 @@ var require_application = __commonJS({
           return done(err);
         }
         if (renderOptions.cache) {
-          cache[name] = view;
+          cache2[name] = view;
         }
       }
       tryRender(view, renderOptions, done);
@@ -39468,7 +39468,7 @@ var require_range2 = __commonJS({
       parseRange(range) {
         const memoOpts = (this.options.includePrerelease && FLAG_INCLUDE_PRERELEASE) | (this.options.loose && FLAG_LOOSE);
         const memoKey = memoOpts + ":" + range;
-        const cached = cache.get(memoKey);
+        const cached = cache2.get(memoKey);
         if (cached) {
           return cached;
         }
@@ -39502,7 +39502,7 @@ var require_range2 = __commonJS({
           rangeMap.delete("");
         }
         const result = [...rangeMap.values()];
-        cache.set(memoKey, result);
+        cache2.set(memoKey, result);
         return result;
       }
       intersects(range, options) {
@@ -39541,7 +39541,7 @@ var require_range2 = __commonJS({
     };
     module.exports = Range;
     var LRU = require_lrucache();
-    var cache = new LRU();
+    var cache2 = new LRU();
     var parseOptions = require_parse_options();
     var Comparator = require_comparator();
     var debug2 = require_debug6();
@@ -44706,9 +44706,9 @@ var require_axios = __commonJS({
       iterator,
       toStringTag
     } = Symbol;
-    var kindOf = /* @__PURE__ */ ((cache) => (thing) => {
+    var kindOf = /* @__PURE__ */ ((cache2) => (thing) => {
       const str = toString.call(thing);
-      return cache[str] || (cache[str] = str.slice(8, -1).toLowerCase());
+      return cache2[str] || (cache2[str] = str.slice(8, -1).toLowerCase());
     })(/* @__PURE__ */ Object.create(null));
     var kindOfTest = (type) => {
       type = type.toLowerCase();
@@ -46847,8 +46847,8 @@ var require_axios = __commonJS({
     var tunnelingAgentCacheUser = /* @__PURE__ */ new WeakMap();
     function getTunnelingAgent(agentOptions, userHttpsAgent) {
       const key = agentOptions.protocol + "//" + agentOptions.hostname + ":" + (agentOptions.port || "") + "#" + (agentOptions.auth || "");
-      const cache = userHttpsAgent ? tunnelingAgentCacheUser.get(userHttpsAgent) || tunnelingAgentCacheUser.set(userHttpsAgent, /* @__PURE__ */ new Map()).get(userHttpsAgent) : tunnelingAgentCache;
-      let agent = cache.get(key);
+      const cache2 = userHttpsAgent ? tunnelingAgentCacheUser.get(userHttpsAgent) || tunnelingAgentCacheUser.set(userHttpsAgent, /* @__PURE__ */ new Map()).get(userHttpsAgent) : tunnelingAgentCache;
+      let agent = cache2.get(key);
       if (agent) return agent;
       const merged = userHttpsAgent && userHttpsAgent.options ? {
         ...userHttpsAgent.options,
@@ -46868,7 +46868,7 @@ var require_axios = __commonJS({
         };
       }
       agent[kAxiosInstalledTunnel] = true;
-      cache.set(key, agent);
+      cache2.set(key, agent);
       return agent;
     }
     var supportedProtocols = platform.protocols.map((protocol) => {
@@ -240445,12 +240445,12 @@ async function hashQuery(sql2, params) {
 
 // node_modules/drizzle-orm/pg-core/session.js
 var PgPreparedQuery = class {
-  constructor(query, cache, queryMetadata, cacheConfig) {
+  constructor(query, cache2, queryMetadata, cacheConfig) {
     this.query = query;
-    this.cache = cache;
+    this.cache = cache2;
     this.queryMetadata = queryMetadata;
     this.cacheConfig = cacheConfig;
-    if (cache && cache.strategy() === "all" && cacheConfig === void 0) {
+    if (cache2 && cache2.strategy() === "all" && cacheConfig === void 0) {
       this.cacheConfig = { enable: true, autoInvalidate: true };
     }
     if (!this.cacheConfig?.enable) {
@@ -240606,8 +240606,8 @@ var PgTransaction = class extends PgDatabase {
 // node_modules/drizzle-orm/node-postgres/session.js
 var { Pool: Pool2, types: types2 } = esm_default;
 var NodePgPreparedQuery = class extends PgPreparedQuery {
-  constructor(client4, queryString, params, logger, cache, queryMetadata, cacheConfig, fields, name, _isResponseInArrayMode, customResultMapper) {
-    super({ sql: queryString, params }, cache, queryMetadata, cacheConfig);
+  constructor(client4, queryString, params, logger, cache2, queryMetadata, cacheConfig, fields, name, _isResponseInArrayMode, customResultMapper) {
+    super({ sql: queryString, params }, cache2, queryMetadata, cacheConfig);
     this.client = client4;
     this.queryString = queryString;
     this.params = params;
@@ -260536,6 +260536,136 @@ function waitMessage(seconds) {
   return `Too many sign-in attempts. Try again in ${m3} ${m3 === 1 ? "minute" : "minutes"}.`;
 }
 
+// server/services/instacart.ts
+import { createHash } from "crypto";
+var InstacartError = class extends Error {
+  constructor(message, status = 502) {
+    super(message);
+    this.status = status;
+  }
+};
+var UNITS = {
+  g: "gram",
+  gs: "gram",
+  gram: "gram",
+  grams: "gram",
+  kg: "kilogram",
+  kgs: "kilogram",
+  kilogram: "kilogram",
+  kilograms: "kilogram",
+  lb: "pound",
+  lbs: "pound",
+  pound: "pound",
+  pounds: "pound",
+  oz: "ounce",
+  ounce: "ounce",
+  ounces: "ounce",
+  ml: "milliliter",
+  mls: "milliliter",
+  milliliter: "milliliter",
+  milliliters: "milliliter",
+  l: "liter",
+  liter: "liter",
+  liters: "liter",
+  litre: "liter",
+  litres: "liter",
+  c: "cup",
+  cup: "cup",
+  cups: "cup",
+  tbsp: "tablespoon",
+  tbs: "tablespoon",
+  tb: "tablespoon",
+  tablespoon: "tablespoon",
+  tablespoons: "tablespoon",
+  tsp: "teaspoon",
+  ts: "teaspoon",
+  teaspoon: "teaspoon",
+  teaspoons: "teaspoon",
+  gal: "gallon",
+  gals: "gallon",
+  gallon: "gallon",
+  gallons: "gallon",
+  pt: "pint",
+  pts: "pint",
+  pint: "pint",
+  pints: "pint",
+  qt: "quart",
+  qts: "quart",
+  quart: "quart",
+  quarts: "quart",
+  package: "package",
+  packages: "package",
+  pack: "package",
+  packs: "package",
+  can: "can",
+  cans: "can",
+  bunch: "bunch",
+  bunches: "bunch",
+  head: "head",
+  heads: "head"
+};
+function parseAmount(qty) {
+  const m3 = String(qty ?? "").trim().toLowerCase().match(/^(\d+\s*\/\s*\d+|\d+(?:\.\d+)?)\s*([a-z.]*)/);
+  if (!m3) return { quantity: 1, unit: "each" };
+  let n2;
+  if (m3[1].includes("/")) {
+    const [a2, b2] = m3[1].split("/").map((x2) => Number(x2.trim()));
+    n2 = b2 ? a2 / b2 : 1;
+  } else n2 = Number(m3[1]);
+  if (!(n2 > 0) || n2 > 1e4) n2 = 1;
+  return { quantity: Math.round(n2 * 100) / 100, unit: UNITS[m3[2].replace(/\./g, "")] ?? "each" };
+}
+function toLineItems(items) {
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const i2 of items.slice(0, 100)) {
+    const name = String(i2.name ?? "").trim().slice(0, 80);
+    if (!name || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    out.push({ name, display_text: name, line_item_measurements: [parseAmount(i2.qty)] });
+  }
+  return out;
+}
+var cache = /* @__PURE__ */ new Map();
+var CACHE_MS = 6 * 60 * 6e4;
+async function createInstacartList(items, opts = {}) {
+  const apiKey = opts.apiKey ?? process.env.INSTACART_API_KEY;
+  if (!apiKey) throw new InstacartError("Instacart isn't set up yet.", 503);
+  const line_items = toLineItems(items);
+  if (!line_items.length) throw new InstacartError("There's nothing on your list to send.", 400);
+  const now = opts.now ?? Date.now;
+  const key = createHash("sha256").update(JSON.stringify(line_items)).digest("hex");
+  const hit = cache.get(key);
+  if (hit && now() - hit.at < CACHE_MS) return hit.url;
+  const base = (opts.baseUrl ?? process.env.INSTACART_API_BASE ?? "https://connect.instacart.com").replace(/\/$/, "");
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 15e3);
+  try {
+    const res = await (opts.fetchFn ?? fetch)(`${base}/idp/v1/products/products_link`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ title: "My Balunce shopping list", link_type: "shopping_list", expires_in: 30, line_items }),
+      signal: ctl.signal
+    });
+    if (!res.ok) {
+      console.error("Instacart refused the list:", res.status, (await res.text().catch(() => "")).slice(0, 300));
+      throw new InstacartError("Instacart couldn't create the list. Please try again.");
+    }
+    const url = (await res.json().catch(() => null))?.products_link_url;
+    if (typeof url !== "string" || !/^https:\/\//i.test(url)) throw new InstacartError("Instacart gave an unexpected answer. Please try again.");
+    if (cache.size > 500) cache.clear();
+    cache.set(key, { url, at: now() });
+    return url;
+  } catch (err) {
+    if (err instanceof InstacartError) throw err;
+    console.error("Instacart request failed:", err?.message);
+    throw new InstacartError(err?.name === "AbortError" ? "Instacart took too long. Please try again." : "Couldn't reach Instacart. Please try again.");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+var instacartConfigured = () => !!process.env.INSTACART_API_KEY;
+
 // shared/notifications.ts
 var NUDGE_EVERY_HOURS = 24;
 var MAX_NUDGE_TEXT = 140;
@@ -263536,6 +263666,27 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       res.json(await meals.shoppingFromPlan(req.user.id, String(req.body?.from ?? ""), String(req.body?.to ?? "")));
     } catch (err) {
       mealFail(res, err, "Couldn't build your list from the plan.");
+    }
+  });
+  app2.get("/api/shopping/stores", (req, res) => {
+    if (!requireAuth(req, res)) return;
+    res.json({ instacart: instacartConfigured() });
+  });
+  const instacartSends = loginGuard({ max: 20, windowMs: 60 * 6e4 });
+  app2.post("/api/shopping/instacart", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = req.user.id;
+    const key = `instacart:${id}`;
+    const wait = instacartSends.wait(key);
+    if (wait) return res.status(429).json({ message: "You've sent a lot of lists. Try again in a little while." });
+    try {
+      const todo = (await meals.shopping(id)).filter((i2) => !i2.checked);
+      const url = await createInstacartList(todo.map((i2) => ({ name: i2.name, qty: i2.qty })));
+      instacartSends.fail(key);
+      res.json({ url, count: todo.length });
+    } catch (err) {
+      if (err instanceof InstacartError) return res.status(err.status).json({ message: err.message });
+      mealFail(res, err, "Couldn't send your list to Instacart.");
     }
   });
   app2.post("/api/shopping/bought", async (req, res) => {

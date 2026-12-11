@@ -1,9 +1,9 @@
 /** Your shopping list: built from the meal plan, grouped by aisle, ticked off in the shop and moved into the pantry. */
 import { useState } from "react";
-import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
+import { View, Text, Pressable, ScrollView, ActivityIndicator, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Check, Plus, ScanLine, Trash2 } from "lucide-react-native";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CalendarDays, Check, ExternalLink, Plus, ScanLine, ShoppingBag, Trash2 } from "lucide-react-native";
 import { C } from "@/lib/theme";
 import { apiRequest } from "@/lib/api";
 import { todayStr } from "@/lib/utils";
@@ -26,7 +26,14 @@ export default function Shopping() {
   const [editing, setEditing] = useState<ShoppingItem | null>(null);
   const [scanning, setScanning] = useState(false);
   const [note, setNote] = useState("");
-  const put = (list: ShoppingItem[]) => qc.setQueryData(SHOPPING_KEY, list);
+  const put = (list: ShoppingItem[]) => { qc.setQueryData(SHOPPING_KEY, list); setInstacartUrl(null); };
+  const { data: hands } = useQuery<{ instacart: boolean }>({ queryKey: ["/api/shopping/stores"], queryFn: () => apiRequest("GET", "/api/shopping/stores"), staleTime: 10 * 60_000 });
+  const [instacartUrl, setInstacartUrl] = useState<string | null>(null);
+  // Phones and browsers only open a link from a direct tap, so the page is created first and opened by a second tap
+  const toInstacart = useMutation({
+    mutationFn: () => apiRequest<{ url: string; count: number }>("POST", "/api/shopping/instacart", undefined, 30_000),
+    onSuccess: r => setInstacartUrl(r.url),
+  });
 
   const add = useMutation({
     mutationFn: (rows: { name: string; store?: string | null }[]) => apiRequest<ShoppingItem[]>("POST", "/api/shopping", { items: rows.map(r => ({ ...r, store: r.store ?? store })) }),
@@ -38,7 +45,7 @@ export default function Shopping() {
   });
   const tick = useMutation({
     mutationFn: (i: ShoppingItem) => apiRequest<ShoppingItem>("PATCH", `/api/shopping/${i.id}`, { checked: !i.checked }),
-    onMutate: i => { qc.setQueryData<ShoppingItem[]>(SHOPPING_KEY, cur => (cur ?? []).map(x => (x.id === i.id ? { ...x, checked: !x.checked } : x))); },
+    onMutate: i => { setInstacartUrl(null); qc.setQueryData<ShoppingItem[]>(SHOPPING_KEY, cur => (cur ?? []).map(x => (x.id === i.id ? { ...x, checked: !x.checked } : x))); },
     onSettled: () => qc.invalidateQueries({ queryKey: SHOPPING_KEY }),
   });
   const bought = useMutation({
@@ -78,6 +85,18 @@ export default function Shopping() {
         <BigButton Icon={CalendarDays} outline label="Add what this week's meals need" onPress={() => fromPlan.mutate()} busy={fromPlan.isPending} />
         {fromPlan.isError ? <Text style={{ ...hint, color: C.danger }}>{errText(fromPlan.error, "Couldn't build the list.")}</Text> : null}
         {note ? <Text style={hint}>{note}</Text> : null}
+
+        {hands?.instacart && todo.length ? (
+          <View style={{ gap: 6 }}>
+            {instacartUrl && !toInstacart.isPending ? (
+              <BigButton Icon={ExternalLink} label="Open Instacart" onPress={() => Linking.openURL(instacartUrl)} />
+            ) : (
+              <BigButton Icon={ShoppingBag} outline label="Send list to Instacart" onPress={() => { setInstacartUrl(null); toInstacart.mutate(); }} busy={toInstacart.isPending} />
+            )}
+            {toInstacart.isError ? <Text style={{ ...hint, color: C.danger }}>{errText(toInstacart.error, "Couldn't reach Instacart.")}</Text> : null}
+            <Text style={hint}>{instacartUrl ? "Pick your store there, check the matches and add them to your cart. Change your list here and send it again." : "Choose a store on Instacart, add the matching products to a cart and check out. Only your item names and amounts are sent."}</Text>
+          </View>
+        ) : null}
 
         {stores.length ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
