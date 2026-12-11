@@ -55,4 +55,17 @@ export async function pickRecipeImages(max: number): Promise<string[]> {
   return out;
 }
 
+/** One photo straight from the camera (on the web, the phone's camera or a file chooser). */
+export async function snapPhoto(): Promise<string | null> {
+  if (Platform.OS !== "web") {
+    const { status } = await ImagePicker.requestCameraPermissionsAsync();
+    if (status !== "granted") { Alert.alert("Permission needed", "Allow camera access to take a photo."); return null; }
+  }
+  const r = await ImagePicker.launchCameraAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: Platform.OS === "web" ? 1 : 0.7, base64: true });
+  if (r.canceled || !r.assets[0]) return null;
+  const a = r.assets[0];
+  const raw = a.uri.startsWith("data:") ? a.uri : a.base64 ? `data:${a.mimeType ?? "image/jpeg"};base64,${a.base64}` : null;
+  return raw ? shrink(raw, 1700) : null;
+}
+
 export const errText = (e: unknown, fallback: string) => (e as any)?.message || fallback;

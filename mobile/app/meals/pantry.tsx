@@ -4,7 +4,7 @@ import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-nati
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useMutation } from "@tanstack/react-query";
-import { Package, Plus, Sparkles, Trash2 } from "lucide-react-native";
+import { Camera, Package, Plus, Receipt, Sparkles, Trash2 } from "lucide-react-native";
 import { C } from "@/lib/theme";
 import { apiRequest } from "@/lib/api";
 import { todayStr } from "@/lib/utils";
@@ -78,6 +78,10 @@ export default function Pantry() {
         {items?.length ? (
           <BigButton Icon={Sparkles} label={soon ? `Cook with what's expiring (${soon})` : "Cook with what I have"} onPress={() => router.push("/meals/generate?pantry=1" as any)} />
         ) : null}
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <View style={{ flex: 1 }}><BigButton Icon={Receipt} outline label="Scan receipt" onPress={() => router.push("/meals/scan?kind=receipt" as any)} /></View>
+          <View style={{ flex: 1 }}><BigButton Icon={Camera} outline label="Scan shelf" onPress={() => router.push("/meals/scan?kind=shelf" as any)} /></View>
+        </View>
         <BigButton Icon={Plus} label="Add to pantry" outline={!!items?.length} onPress={() => setEditing("new")} />
       </View>
 

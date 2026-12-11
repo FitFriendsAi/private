@@ -5,12 +5,10 @@
  * private to the person who made them. (Web links are deliberately not
  * fetched: we only look at what the person gives us.)
  */
-import { callTool, INGREDIENT_SCHEMA, quota, RecipeAiError, withUsda } from "./recipe-ai.js";
+import { callTool, imageBlocks, INGREDIENT_SCHEMA, quota, RecipeAiError, withUsda } from "./recipe-ai.js";
 import { MAX_INGREDIENTS, MAX_STEPS, perServing, type RecipeDraft } from "../../shared/meals.js";
 
-const PHOTO_RE = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/;
 const MAX_IMAGES = 4;
-const MAX_IMAGE_CHARS = 4_500_000;
 
 // ── Asking Claude ────────────────────────────────────────────────────────────
 const RECIPE_TOOL = {
@@ -43,7 +41,7 @@ const RULES = [
 
 async function finalize(raw: any): Promise<RecipeDraft> {
   if (!raw?.found || !Array.isArray(raw.ingredients) || !raw.ingredients.length) {
-    throw new RecipeAiError("Couldn't find a recipe there. Try a different link, or a clearer screenshot.", 422);
+    throw new RecipeAiError("Couldn't find a recipe there. Try a clearer screenshot.", 422);
   }
   const ingredients = await withUsda(raw.ingredients.slice(0, MAX_INGREDIENTS));
   const servings = Math.min(24, Math.max(1, Math.round(Number(raw.servings) || 2)));
@@ -62,12 +60,7 @@ async function finalize(raw: any): Promise<RecipeDraft> {
 }
 
 export async function importFromImages(userId: number, images: string[]): Promise<RecipeDraft> {
-  const clean = images.slice(0, MAX_IMAGES).map(i => {
-    const m = typeof i === "string" && i.length <= MAX_IMAGE_CHARS ? i.match(PHOTO_RE) : null;
-    if (!m) throw new RecipeAiError("One of those images couldn't be used. Try JPG or PNG screenshots.", 400);
-    return { type: "image", source: { type: "base64", media_type: m[1], data: m[2] } };
-  });
-  if (!clean.length) throw new RecipeAiError("Add at least one screenshot or photo.", 400);
+  const clean = imageBlocks(images, MAX_IMAGES, "Add at least one screenshot or photo.");
   const record = quota(userId, "import");
   const raw = await callTool<any>([...clean, { type: "text", text: `${RULES}\n\nThe recipe is in the ${clean.length === 1 ? "image" : `${clean.length} images (in order)`} above. It may be a screenshot, a photo of a page, or handwriting.` }], RECIPE_TOOL, 6000);
   const draft = await finalize(raw);

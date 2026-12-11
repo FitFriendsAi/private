@@ -16,7 +16,7 @@ export class RecipeAiError extends Error {
 }
 
 // ── Daily limits (each request is a paid model call) ─────────────────────────
-export const RECIPE_LIMITS = { generate: 10, analyze: 25, import: 15 } as const;
+export const RECIPE_LIMITS = { generate: 10, analyze: 25, import: 15, scan: 20 } as const;
 const usage = new Map<string, number>();
 const today = () => new Date().toISOString().slice(0, 10);
 export function quota(userId: number, kind: keyof typeof RECIPE_LIMITS) {
@@ -26,6 +26,8 @@ export function quota(userId: number, kind: keyof typeof RECIPE_LIMITS) {
       ? `That's ${RECIPE_LIMITS.generate} recipe requests today, the daily limit. Try again tomorrow.`
       : kind === "import"
       ? `That's ${RECIPE_LIMITS.import} imports today, the daily limit. Try again tomorrow.`
+      : kind === "scan"
+      ? `That's ${RECIPE_LIMITS.scan} scans today, the daily limit. Try again tomorrow.`
       : `That's ${RECIPE_LIMITS.analyze} ingredient checks today, the daily limit. Try again tomorrow.`, 429);
   }
   return () => {
@@ -219,4 +221,18 @@ export async function analyzeIngredients(userId: number, lines: string[]): Promi
   const result = await withUsda(out.ingredients ?? []);
   record();
   return result;
+}
+
+// ── Images people give us ────────────────────────────────────────────────────
+const PHOTO_RE = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/;
+const MAX_IMAGE_CHARS = 4_500_000;
+/** Checked image blocks for a Claude request; throws a 400 the person can read. */
+export function imageBlocks(images: unknown, max: number, none: string): any[] {
+  const list = Array.isArray(images) ? images.slice(0, max) : [];
+  if (!list.length) throw new RecipeAiError(none, 400);
+  return list.map(i => {
+    const m = typeof i === "string" && i.length <= MAX_IMAGE_CHARS ? i.match(PHOTO_RE) : null;
+    if (!m) throw new RecipeAiError("One of those images couldn't be used. Try JPG or PNG photos.", 400);
+    return { type: "image", source: { type: "base64", media_type: m[1], data: m[2] } };
+  });
 }
