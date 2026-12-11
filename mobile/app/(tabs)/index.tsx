@@ -771,7 +771,10 @@ export default function DashboardScreen() {
           borderRadius: expandAnim.interpolate({ inputRange: [0, 0.6, 1], outputRange: [999, 40, 0] }),
         }}>
           <Animated.View style={{ flex: 1, opacity: contentAnim }}>
-            <SafeAreaView style={{ flex: 1 }}>
+            {/* Inside a full-screen pop-up SafeAreaView doesn't get the status-bar inset (Android draws under
+                it, and on web the header sat 12px from the edge, under the browser's blurred top bar),
+                so pad by the app-level insets instead. */}
+            <View style={{ flex: 1, paddingTop: insets.top + (Platform.OS === "web" ? 24 : 0), paddingBottom: insets.bottom }}>
               {/* Header */}
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 24, paddingTop: 8, paddingBottom: 16 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -1050,7 +1053,7 @@ export default function DashboardScreen() {
                 )}
 
               </ScrollView>
-            </SafeAreaView>
+            </View>
           </Animated.View>
         </Animated.View>
       </Modal>
