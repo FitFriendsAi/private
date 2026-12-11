@@ -256826,6 +256826,140 @@ function buildDaysFromSchedule(schedule) {
   }));
 }
 
+// shared/routine-options.ts
+var EQUIPMENT_GROUPS = [
+  { id: "free", label: "Free weights", items: [
+    { id: "dumbbells", label: "Dumbbells" },
+    { id: "barbell", label: "Barbell & plates" },
+    { id: "ez_bar", label: "EZ curl bar" },
+    { id: "trap_bar", label: "Trap / hex bar" },
+    { id: "kettlebells", label: "Kettlebells" }
+  ] },
+  { id: "benches", label: "Benches, bars & racks", items: [
+    { id: "flat_bench", label: "Flat bench" },
+    { id: "adjustable_bench", label: "Adjustable bench" },
+    { id: "squat_rack", label: "Squat / power rack" },
+    { id: "bench_press_rack", label: "Bench press station" },
+    { id: "smith_machine", label: "Smith machine" },
+    { id: "pullup_bar", label: "Pull-up bar" },
+    { id: "dip_station", label: "Dip station" },
+    { id: "preacher_bench", label: "Preacher curl bench" },
+    { id: "hyperextension", label: "Back extension bench" },
+    { id: "landmine", label: "Landmine" }
+  ] },
+  { id: "cables", label: "Cables", items: [
+    { id: "cable_crossover", label: "Cable crossover" },
+    { id: "lat_pulldown", label: "Lat pulldown" },
+    { id: "cable_row", label: "Seated cable row" },
+    { id: "cable_station", label: "Adjustable cable station" }
+  ] },
+  { id: "upper_machines", label: "Chest, shoulder & back machines", items: [
+    { id: "chest_press_machine", label: "Chest press machine" },
+    { id: "incline_press_machine", label: "Incline chest press machine" },
+    { id: "pec_deck", label: "Pec deck / fly machine" },
+    { id: "shoulder_press_machine", label: "Shoulder press machine" },
+    { id: "lateral_raise_machine", label: "Lateral raise machine" },
+    { id: "reverse_fly_machine", label: "Rear delt / reverse fly machine" },
+    { id: "row_machine", label: "Seated row machine" },
+    { id: "t_bar_row", label: "T-bar row" },
+    { id: "assisted_pullup", label: "Assisted pull-up / dip machine" }
+  ] },
+  { id: "arm_machines", label: "Arm & core machines", items: [
+    { id: "bicep_curl_machine", label: "Bicep curl machine" },
+    { id: "tricep_machine", label: "Tricep extension machine" },
+    { id: "ab_crunch_machine", label: "Ab crunch machine" },
+    { id: "captains_chair", label: "Captain's chair (knee raise)" }
+  ] },
+  { id: "leg_machines", label: "Leg machines", items: [
+    { id: "leg_press", label: "Leg press" },
+    { id: "hack_squat", label: "Hack squat" },
+    { id: "leg_extension", label: "Leg extension" },
+    { id: "lying_leg_curl", label: "Lying leg curl" },
+    { id: "seated_leg_curl", label: "Seated leg curl" },
+    { id: "hip_thrust_machine", label: "Hip thrust machine" },
+    { id: "glute_kickback", label: "Glute kickback machine" },
+    { id: "hip_abductor", label: "Hip abductor" },
+    { id: "hip_adductor", label: "Hip adductor" },
+    { id: "standing_calf", label: "Standing calf raise" },
+    { id: "seated_calf", label: "Seated calf raise" }
+  ] },
+  { id: "cardio", label: "Cardio", items: [
+    { id: "treadmill", label: "Treadmill" },
+    { id: "bike", label: "Stationary bike" },
+    { id: "rower", label: "Rowing machine" },
+    { id: "elliptical", label: "Elliptical" },
+    { id: "stair_climber", label: "Stair climber" },
+    { id: "air_bike", label: "Air / assault bike" },
+    { id: "jump_rope", label: "Jump rope" }
+  ] },
+  { id: "accessories", label: "Accessories", items: [
+    { id: "bands", label: "Resistance bands" },
+    { id: "medicine_ball", label: "Medicine ball" },
+    { id: "suspension", label: "Suspension trainer (TRX)" },
+    { id: "plyo_box", label: "Plyo box" },
+    { id: "ab_wheel", label: "Ab wheel" },
+    { id: "battle_ropes", label: "Battle ropes" },
+    { id: "sled", label: "Sled" }
+  ] }
+];
+var ALL_EQUIPMENT = EQUIPMENT_GROUPS.flatMap((g2) => g2.items);
+var EQUIPMENT_LABEL = Object.fromEntries(ALL_EQUIPMENT.map((i2) => [i2.id, i2.label]));
+var EQUIPMENT_PRESETS = [
+  { id: "commercial", label: "Commercial gym", items: ALL_EQUIPMENT.map((i2) => i2.id) },
+  { id: "small", label: "Small gym", items: [
+    "dumbbells",
+    "barbell",
+    "ez_bar",
+    "kettlebells",
+    "flat_bench",
+    "adjustable_bench",
+    "squat_rack",
+    "pullup_bar",
+    "dip_station",
+    "cable_station",
+    "lat_pulldown",
+    "cable_row",
+    "leg_press",
+    "leg_extension",
+    "lying_leg_curl",
+    "treadmill",
+    "bike",
+    "rower",
+    "bands",
+    "ab_wheel"
+  ] },
+  { id: "home", label: "Home gym", items: ["dumbbells", "adjustable_bench", "pullup_bar", "kettlebells", "bands", "jump_rope", "ab_wheel"] },
+  { id: "bodyweight", label: "Bodyweight", items: [] }
+];
+var FOCUS_MUSCLES = [
+  "Chest",
+  "Back",
+  "Shoulders",
+  "Biceps",
+  "Triceps",
+  "Forearms",
+  "Abs & core",
+  "Glutes",
+  "Quads",
+  "Hamstrings",
+  "Calves",
+  "Traps",
+  "Lower back"
+];
+function exerciseRange(minMinutes, maxMinutes) {
+  return [Math.max(2, Math.round(minMinutes / 10)), Math.max(3, Math.round(maxMinutes / 9))];
+}
+var WEEK_PATTERNS = {
+  1: [true, false, false, false, false, false, false],
+  2: [true, false, false, true, false, false, false],
+  3: [true, false, true, false, true, false, false],
+  4: [true, true, false, true, true, false, false],
+  5: [true, true, true, false, true, true, false],
+  6: [true, true, true, true, true, true, false],
+  7: [true, true, true, true, true, true, true]
+};
+var WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
 // server/services/training-coach.ts
 var client2 = new sdk_default({ apiKey: process.env.ANTHROPIC_API_KEY });
 var GRAMS_PER_LB = 453.59237;
@@ -259494,18 +259628,38 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     const newlyAwarded = await checkAndAwardBadges(userId);
     res.json(newlyAwarded);
   });
+  const LEGACY_EQUIPMENT = {
+    full_gym: ALL_EQUIPMENT.map((i2) => i2.id),
+    dumbbells_cables: ["dumbbells", "flat_bench", "adjustable_bench", "cable_crossover", "lat_pulldown", "cable_row", "cable_station"],
+    dumbbells_only: ["dumbbells", "adjustable_bench"],
+    bodyweight: []
+  };
+  const aiRoutineBody = external_exports.object({
+    goal: external_exports.string().trim().min(1).max(40),
+    equipment: external_exports.string().max(40).optional(),
+    // older app: one of LEGACY_EQUIPMENT
+    equipmentItems: external_exports.array(external_exports.string().max(40)).max(200).optional(),
+    focusMuscles: external_exports.array(external_exports.string().max(30)).max(20).optional(),
+    sessionMinutes: external_exports.object({ min: external_exports.number().int().min(10).max(180), max: external_exports.number().int().min(10).max(180) }).optional(),
+    daysPerWeek: external_exports.number().int().min(1).max(7).optional(),
+    makeActive: external_exports.boolean().optional(),
+    notes: external_exports.string().max(500).optional()
+  });
   app2.post("/api/routines/generate-ai", async (req, res) => {
     if (!requireAuth(req, res)) return;
     const userId = req.user.id;
+    const parsedBody = aiRoutineBody.safeParse(req.body);
+    if (!parsedBody.success) return res.status(400).json({ message: "Invalid routine options" });
     try {
-      const { goal, equipment, notes } = req.body;
-      const equipmentLabel = {
-        full_gym: "Full gym (barbells, cables, machines, everything)",
-        dumbbells_cables: "Dumbbells + cables (no barbell)",
-        dumbbells_only: "Dumbbells only",
-        bodyweight: "Bodyweight only"
-      };
-      const equipLabel = equipmentLabel[equipment] ?? equipment ?? "any equipment";
+      const b2 = parsedBody.data;
+      const goal = b2.goal;
+      const notes = b2.notes?.trim();
+      const items = (b2.equipmentItems ?? LEGACY_EQUIPMENT[b2.equipment ?? "full_gym"] ?? LEGACY_EQUIPMENT.full_gym).filter((id) => EQUIPMENT_LABEL[id]);
+      const equipLabel = items.length === 0 ? "Bodyweight only \u2014 no equipment at all" : items.length === ALL_EQUIPMENT.length ? "A fully equipped commercial gym (everything)" : items.map((id) => EQUIPMENT_LABEL[id]).join(", ") + " (plus bodyweight)";
+      const focus = (b2.focusMuscles ?? []).filter((m3) => FOCUS_MUSCLES.includes(m3));
+      const daysPerWeek = b2.daysPerWeek ?? 1;
+      const mins = b2.sessionMinutes && b2.sessionMinutes.max >= b2.sessionMinutes.min ? b2.sessionMinutes : { min: 45, max: 60 };
+      const [exMin, exMax] = exerciseRange(mins.min, mins.max);
       const [rawTemplates, recentWorkouts, loggedExerciseIds, allExercises] = await Promise.all([
         storage.getTemplates(userId),
         storage.getWorkouts(userId, 15),
@@ -259532,7 +259686,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       const apiKey3 = process.env.ANTHROPIC_API_KEY;
       if (!apiKey3) return res.status(500).json({ message: "AI service is not configured." });
       const client4 = new sdk_default({ apiKey: apiKey3 });
-      const prompt = `You are an expert personal trainer reviewing a user's training history to build a new workout routine.
+      const prompt = `You are an expert personal trainer reviewing a user's training history to build a new workout ${daysPerWeek > 1 ? "plan" : "routine"}.
 
 \u2501\u2501\u2501 USER'S CURRENT TRAINING CONTEXT \u2501\u2501\u2501
 
@@ -259545,40 +259699,41 @@ ${recentNames || "  None logged yet."}
 TOP LIFTS (most recent weights):
 ${topLiftsText}
 
-\u2501\u2501\u2501 NEW ROUTINE REQUEST \u2501\u2501\u2501
+\u2501\u2501\u2501 NEW ${daysPerWeek > 1 ? "PLAN" : "ROUTINE"} REQUEST \u2501\u2501\u2501
 
 Goal: ${goal}
-Available equipment: ${equipLabel}
-${notes ? `Additional notes: ${notes}` : ""}
+Days per week: ${daysPerWeek}${daysPerWeek > 1 ? ` \u2014 make ${daysPerWeek} different workouts, one per training day, as a sensible split for ${daysPerWeek} days (e.g. full body, upper/lower, push/pull/legs) so each muscle gets enough rest between sessions` : " \u2014 one workout"}
+Session length: ${mins.min}\u2013${mins.max} minutes each, not counting warm-up and stretching (about ${exMin}\u2013${exMax} exercises per workout)
+Focus muscles: ${focus.length ? `${focus.join(", ")} \u2014 give these extra volume and priority (earlier in the workout, more sets), while still training the rest of the body sensibly` : "none in particular \u2014 keep it balanced"}
+Available equipment (use ONLY these): ${equipLabel}
+${notes ? `Additional notes from the user: ${notes}` : ""}
 
 \u2501\u2501\u2501 INSTRUCTIONS \u2501\u2501\u2501
 
-1. Study the user's existing routines. Identify any gaps: muscle groups that are undertrained, imbalances (e.g. lots of chest/push but no rear-delt or upper-back work), missing movement patterns (e.g. no hinge, no unilateral work), or exercises that overlap too much with what they already have.
-2. Design the new routine to COMPLEMENT what they already do \u2014 don't just duplicate their existing exercises unless specifically requested. If they have a Push Day with bench press, don't make another routine that also centers on bench press.
-3. Where the user has lift history, reference their actual weights to suggest appropriate starting weights or progressions in the weightNote field.
-4. Flag any specific observations about their current training in the "coachFeedback" array \u2014 these are honest, concrete notes like "Your existing Push Day has no rear-delt work \u2014 I've added face pulls here" or "You're squatting frequently but have no Romanian deadlift \u2014 added it for hamstring balance." Maximum 4 observations, minimum 0 if nothing notable.
-5. Only include exercises achievable with the stated equipment.
-6. Every exercise must be DISTINCT \u2014 never list the same exercise more than once in the routine.
+1. Study the user's existing routines. Identify gaps: undertrained muscle groups, imbalances (e.g. lots of push but no rear-delt or upper-back work), missing movement patterns (no hinge, no unilateral work), or exercises that overlap too much with what they already have.
+2. Design it to COMPLEMENT what they already do \u2014 don't just duplicate their existing exercises unless asked.
+3. Where the user has lift history, reference their actual weights to suggest starting weights in weightNote.
+4. Put honest, concrete observations in "coachFeedback" (0\u20134), e.g. "Your Push Day has no rear-delt work \u2014 I've added face pulls here".
+5. Every exercise must be doable with the listed equipment only. Name exercises by the equipment used (e.g. "Seated Leg Curl (Machine)", "Dumbbell Bench Press").
+6. Fit each workout in the session length. Within a workout, never list the same exercise twice.
 
 Return ONLY valid JSON (no markdown, no explanation):
 {
-  "name": "Routine name",
-  "exercises": [
+  "name": "Short plan name",
+  "days": [
     {
-      "name": "Exercise name",
-      "sets": 3,
-      "reps": "8-12",
-      "muscle": "primary muscle group",
-      "weightNote": "e.g. 'Based on your 135 lb bench, start curls at 35 lbs' \u2014 or null"
+      "focus": "e.g. Upper Body or Push",
+      "exercises": [
+        { "name": "Exercise name", "sets": 3, "reps": "8-12", "muscle": "primary muscle group", "weightNote": "e.g. 'Based on your 135 lb bench, start at 35 lb dumbbells' or null" }
+      ]
     }
   ],
-  "coachFeedback": [
-    "Specific observation about the user's existing training or this routine's purpose"
-  ]
-}`;
+  "coachFeedback": ["Specific observation"]
+}
+"days" must contain exactly ${daysPerWeek} workout${daysPerWeek > 1 ? "s" : ""}.`;
       const msg = await client4.messages.create({
         model: "claude-sonnet-4-5",
-        max_tokens: 1600,
+        max_tokens: Math.min(1600 + daysPerWeek * 900, 8e3),
         messages: [{ role: "user", content: prompt }]
       });
       const rawText = msg.content[0].text ?? "";
@@ -259589,7 +259744,8 @@ Return ONLY valid JSON (no markdown, no explanation):
         return res.status(500).json({ message: "AI returned an unexpected format. Please try again." });
       }
       const routine = JSON.parse(stripped.slice(jsonStart, jsonEnd + 1));
-      const template = await storage.createTemplate({ userId, name: routine.name });
+      const aiDays = Array.isArray(routine.days) && routine.days.length ? routine.days.slice(0, daysPerWeek) : [{ focus: routine.name, exercises: routine.exercises ?? [] }];
+      const planName = String(routine.name || goal).slice(0, 80);
       const muscleToCategory = (muscle) => {
         const m3 = muscle.toLowerCase();
         if (m3 === "cardio") return "cardio";
@@ -259620,43 +259776,75 @@ Return ONLY valid JSON (no markdown, no explanation):
         }
         return bestScore >= 0.6 ? best : void 0;
       };
-      const created = [];
-      const usedNames = /* @__PURE__ */ new Set();
-      const usedIds = /* @__PURE__ */ new Set();
-      let orderIndex = 0;
-      for (const ae2 of routine.exercises) {
-        if (!ae2?.name) continue;
-        const key = norm2(ae2.name);
-        if (usedNames.has(key)) continue;
-        usedNames.add(key);
-        let match = resolveExercise(ae2.name);
-        if (match && usedIds.has(match.id)) match = void 0;
-        if (!match) {
-          match = await storage.createExercise({
-            name: ae2.name,
-            primaryMuscle: ae2.muscle ?? "other",
-            secondaryMuscles: [],
-            category: muscleToCategory(ae2.muscle ?? ""),
-            equipment: equipment === "bodyweight" ? "bodyweight" : "dumbbell",
-            isCustom: true,
-            userId
-          });
-        }
-        usedIds.add(match.id);
-        await storage.addTemplateExercise({
-          templateId: template.id,
-          exerciseId: match.id,
-          orderIndex: orderIndex++,
-          targetSets: ae2.sets ?? 3,
-          targetReps: ae2.reps ?? "8-12",
-          targetWeightGrams: null
+      const createdDays = [];
+      for (const [di, day] of aiDays.entries()) {
+        const dayFocus = String(day.focus || `Day ${di + 1}`).slice(0, 60);
+        const template = await storage.createTemplate({
+          userId,
+          name: aiDays.length > 1 ? `${planName}: ${dayFocus}` : planName
         });
-        created.push({ ...ae2, exerciseId: match.id });
+        const created = [];
+        const usedNames = /* @__PURE__ */ new Set();
+        const usedIds = /* @__PURE__ */ new Set();
+        let orderIndex = 0;
+        for (const ae2 of day.exercises ?? []) {
+          if (!ae2?.name) continue;
+          const key = norm2(ae2.name);
+          if (usedNames.has(key)) continue;
+          usedNames.add(key);
+          let match = resolveExercise(ae2.name);
+          if (match && usedIds.has(match.id)) match = void 0;
+          if (!match) {
+            match = await storage.createExercise({
+              name: ae2.name,
+              primaryMuscle: ae2.muscle ?? "other",
+              secondaryMuscles: [],
+              category: muscleToCategory(ae2.muscle ?? ""),
+              equipment: items.length === 0 ? "bodyweight" : "other",
+              isCustom: true,
+              userId
+            });
+            allExercises.push(match);
+          }
+          usedIds.add(match.id);
+          await storage.addTemplateExercise({
+            templateId: template.id,
+            exerciseId: match.id,
+            orderIndex: orderIndex++,
+            targetSets: ae2.sets ?? 3,
+            targetReps: ae2.reps ?? "8-12",
+            targetWeightGrams: null
+          });
+          created.push({ ...ae2, exerciseId: match.id });
+        }
+        createdDays.push({ templateId: template.id, name: template.name, focus: dayFocus, exercises: created });
+      }
+      let activated = false;
+      if (b2.makeActive && createdDays.length > 1) {
+        const pattern = WEEK_PATTERNS[createdDays.length] ?? WEEK_PATTERNS[7];
+        let next = 0;
+        const days = pattern.map((train, i2) => {
+          if (!train || next >= createdDays.length) {
+            return { dayLabel: WEEKDAYS[i2], type: "rest", focus: "Rest", templateId: null, exercises: [] };
+          }
+          const d2 = createdDays[next++];
+          return {
+            dayLabel: WEEKDAYS[i2],
+            type: "strength",
+            focus: d2.focus,
+            templateId: d2.templateId,
+            exercises: d2.exercises.map((e2) => ({ name: e2.name, sets: e2.sets ?? 3, reps: String(e2.reps ?? "8-12"), weightNote: e2.weightNote ?? void 0 }))
+          };
+        });
+        await storage.setActiveRoutine(userId, days, (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
+        activated = true;
       }
       res.json({
-        templateId: template.id,
-        name: template.name,
-        exercises: created,
+        templateId: createdDays[0]?.templateId ?? null,
+        name: createdDays.length > 1 ? planName : createdDays[0]?.name,
+        exercises: createdDays[0]?.exercises ?? [],
+        days: createdDays,
+        activated,
         coachFeedback: routine.coachFeedback ?? []
       });
     } catch (err) {

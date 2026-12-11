@@ -11,6 +11,8 @@ import { wilksScore, sessionBests, currentBests, avgProgressPct, avgProgressAbsK
 import { fetchExerciseGif } from "./services/exercise-gif.js";
 import { sendInviteEmail, sendInviteSms, sendPasswordResetEmail, emailConfigured } from "./services/notifications.js";
 import { rollForward, completeCurrentDay, buildDaysFromSchedule, type ActiveRoutineState } from "./services/active-routine.js";
+import { ALL_EQUIPMENT, EQUIPMENT_LABEL, FOCUS_MUSCLES, exerciseRange, WEEK_PATTERNS, WEEKDAYS } from "../shared/routine-options.js";
+import type { RoutineDay } from "../shared/schema.js";
 import { generateAdaptiveProposals } from "./services/training-coach.js";
 import { checkAndAwardBadges, computeBadgeMetrics, badgeProgress } from "./services/badges.js";
 import { BADGE_CATALOG } from "../shared/badges.js";
@@ -2205,19 +2207,46 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
   });
 
   // ── AI Routine Generator ────────────────────────────────────────────────────
+  // Goal, days per week, session length, focus muscles and the exact equipment
+  // the user has. One day makes a single routine; 2+ days make a weekly split
+  // (one routine per training day), optionally set as the active routine.
+  const LEGACY_EQUIPMENT: Record<string, string[]> = {
+    full_gym:         ALL_EQUIPMENT.map(i => i.id),
+    dumbbells_cables: ["dumbbells", "flat_bench", "adjustable_bench", "cable_crossover", "lat_pulldown", "cable_row", "cable_station"],
+    dumbbells_only:   ["dumbbells", "adjustable_bench"],
+    bodyweight:       [],
+  };
+  const aiRoutineBody = z.object({
+    goal: z.string().trim().min(1).max(40),
+    equipment: z.string().max(40).optional(),              // older app: one of LEGACY_EQUIPMENT
+    equipmentItems: z.array(z.string().max(40)).max(200).optional(),
+    focusMuscles: z.array(z.string().max(30)).max(20).optional(),
+    sessionMinutes: z.object({ min: z.number().int().min(10).max(180), max: z.number().int().min(10).max(180) }).optional(),
+    daysPerWeek: z.number().int().min(1).max(7).optional(),
+    makeActive: z.boolean().optional(),
+    notes: z.string().max(500).optional(),
+  });
+
   app.post("/api/routines/generate-ai", async (req, res) => {
     if (!requireAuth(req, res)) return;
     const userId = (req.user as any).id;
+    const parsedBody = aiRoutineBody.safeParse(req.body);
+    if (!parsedBody.success) return res.status(400).json({ message: "Invalid routine options" });
     try {
-      const { goal, equipment, notes } = req.body;
-
-      const equipmentLabel: Record<string, string> = {
-        full_gym:         "Full gym (barbells, cables, machines, everything)",
-        dumbbells_cables: "Dumbbells + cables (no barbell)",
-        dumbbells_only:   "Dumbbells only",
-        bodyweight:       "Bodyweight only",
-      };
-      const equipLabel = equipmentLabel[equipment] ?? equipment ?? "any equipment";
+      const b = parsedBody.data;
+      const goal = b.goal;
+      const notes = b.notes?.trim();
+      const items = (b.equipmentItems ?? LEGACY_EQUIPMENT[b.equipment ?? "full_gym"] ?? LEGACY_EQUIPMENT.full_gym)
+        .filter(id => EQUIPMENT_LABEL[id]);
+      const equipLabel = items.length === 0
+        ? "Bodyweight only — no equipment at all"
+        : items.length === ALL_EQUIPMENT.length
+          ? "A fully equipped commercial gym (everything)"
+          : items.map(id => EQUIPMENT_LABEL[id]).join(", ") + " (plus bodyweight)";
+      const focus = (b.focusMuscles ?? []).filter(m => (FOCUS_MUSCLES as readonly string[]).includes(m));
+      const daysPerWeek = b.daysPerWeek ?? 1;
+      const mins = b.sessionMinutes && b.sessionMinutes.max >= b.sessionMinutes.min ? b.sessionMinutes : { min: 45, max: 60 };
+      const [exMin, exMax] = exerciseRange(mins.min, mins.max);
 
       // ── Gather user training context ────────────────────────────────────────
       const [rawTemplates, recentWorkouts, loggedExerciseIds, allExercises] = await Promise.all([
@@ -2266,7 +2295,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
       if (!apiKey3) return res.status(500).json({ message: "AI service is not configured." });
       const client = new Anthropic({ apiKey: apiKey3 });
 
-      const prompt = `You are an expert personal trainer reviewing a user's training history to build a new workout routine.
+      const prompt = `You are an expert personal trainer reviewing a user's training history to build a new workout ${daysPerWeek > 1 ? "plan" : "routine"}.
 
 ━━━ USER'S CURRENT TRAINING CONTEXT ━━━
 
@@ -2279,41 +2308,42 @@ ${recentNames || "  None logged yet."}
 TOP LIFTS (most recent weights):
 ${topLiftsText}
 
-━━━ NEW ROUTINE REQUEST ━━━
+━━━ NEW ${daysPerWeek > 1 ? "PLAN" : "ROUTINE"} REQUEST ━━━
 
 Goal: ${goal}
-Available equipment: ${equipLabel}
-${notes ? `Additional notes: ${notes}` : ""}
+Days per week: ${daysPerWeek}${daysPerWeek > 1 ? ` — make ${daysPerWeek} different workouts, one per training day, as a sensible split for ${daysPerWeek} days (e.g. full body, upper/lower, push/pull/legs) so each muscle gets enough rest between sessions` : " — one workout"}
+Session length: ${mins.min}–${mins.max} minutes each, not counting warm-up and stretching (about ${exMin}–${exMax} exercises per workout)
+Focus muscles: ${focus.length ? `${focus.join(", ")} — give these extra volume and priority (earlier in the workout, more sets), while still training the rest of the body sensibly` : "none in particular — keep it balanced"}
+Available equipment (use ONLY these): ${equipLabel}
+${notes ? `Additional notes from the user: ${notes}` : ""}
 
 ━━━ INSTRUCTIONS ━━━
 
-1. Study the user's existing routines. Identify any gaps: muscle groups that are undertrained, imbalances (e.g. lots of chest/push but no rear-delt or upper-back work), missing movement patterns (e.g. no hinge, no unilateral work), or exercises that overlap too much with what they already have.
-2. Design the new routine to COMPLEMENT what they already do — don't just duplicate their existing exercises unless specifically requested. If they have a Push Day with bench press, don't make another routine that also centers on bench press.
-3. Where the user has lift history, reference their actual weights to suggest appropriate starting weights or progressions in the weightNote field.
-4. Flag any specific observations about their current training in the "coachFeedback" array — these are honest, concrete notes like "Your existing Push Day has no rear-delt work — I've added face pulls here" or "You're squatting frequently but have no Romanian deadlift — added it for hamstring balance." Maximum 4 observations, minimum 0 if nothing notable.
-5. Only include exercises achievable with the stated equipment.
-6. Every exercise must be DISTINCT — never list the same exercise more than once in the routine.
+1. Study the user's existing routines. Identify gaps: undertrained muscle groups, imbalances (e.g. lots of push but no rear-delt or upper-back work), missing movement patterns (no hinge, no unilateral work), or exercises that overlap too much with what they already have.
+2. Design it to COMPLEMENT what they already do — don't just duplicate their existing exercises unless asked.
+3. Where the user has lift history, reference their actual weights to suggest starting weights in weightNote.
+4. Put honest, concrete observations in "coachFeedback" (0–4), e.g. "Your Push Day has no rear-delt work — I've added face pulls here".
+5. Every exercise must be doable with the listed equipment only. Name exercises by the equipment used (e.g. "Seated Leg Curl (Machine)", "Dumbbell Bench Press").
+6. Fit each workout in the session length. Within a workout, never list the same exercise twice.
 
 Return ONLY valid JSON (no markdown, no explanation):
 {
-  "name": "Routine name",
-  "exercises": [
+  "name": "Short plan name",
+  "days": [
     {
-      "name": "Exercise name",
-      "sets": 3,
-      "reps": "8-12",
-      "muscle": "primary muscle group",
-      "weightNote": "e.g. 'Based on your 135 lb bench, start curls at 35 lbs' — or null"
+      "focus": "e.g. Upper Body or Push",
+      "exercises": [
+        { "name": "Exercise name", "sets": 3, "reps": "8-12", "muscle": "primary muscle group", "weightNote": "e.g. 'Based on your 135 lb bench, start at 35 lb dumbbells' or null" }
+      ]
     }
   ],
-  "coachFeedback": [
-    "Specific observation about the user's existing training or this routine's purpose"
-  ]
-}`;
+  "coachFeedback": ["Specific observation"]
+}
+"days" must contain exactly ${daysPerWeek} workout${daysPerWeek > 1 ? "s" : ""}.`;
 
       const msg = await client.messages.create({
         model: "claude-sonnet-4-5",
-        max_tokens: 1600,
+        max_tokens: Math.min(1600 + daysPerWeek * 900, 8000),
         messages: [{ role: "user", content: prompt }],
       });
 
@@ -2325,9 +2355,11 @@ Return ONLY valid JSON (no markdown, no explanation):
         return res.status(500).json({ message: "AI returned an unexpected format. Please try again." });
       }
       const routine = JSON.parse(stripped.slice(jsonStart, jsonEnd + 1));
-
-      // ── Auto-create template + exercises in DB ──────────────────────────────
-      const template = await storage.createTemplate({ userId, name: routine.name });
+      // Older single-routine shape: { name, exercises }
+      const aiDays: { focus?: string; exercises?: any[] }[] = Array.isArray(routine.days) && routine.days.length
+        ? routine.days.slice(0, daysPerWeek)
+        : [{ focus: routine.name, exercises: routine.exercises ?? [] }];
+      const planName = String(routine.name || goal).slice(0, 80);
 
       const muscleToCategory = (muscle: string): "compound" | "isolation" | "cardio" => {
         const m = muscle.toLowerCase();
@@ -2359,47 +2391,78 @@ Return ONLY valid JSON (no markdown, no explanation):
         return bestScore >= 0.6 ? best : undefined;
       };
 
-      const created: any[]    = [];
-      const usedNames = new Set<string>();  // skip exercises the AI listed twice verbatim
-      const usedIds   = new Set<number>();  // never add the same DB exercise twice
-      let orderIndex  = 0;
-      for (const ae of routine.exercises) {
-        if (!ae?.name) continue;
-        const key = norm(ae.name);
-        if (usedNames.has(key)) continue;   // AI repeated the same exercise — drop the dup
-        usedNames.add(key);
-
-        let match = resolveExercise(ae.name);
-        // If the match collapses onto an exercise already in this routine, treat it
-        // as a distinct movement and create it fresh rather than duplicating.
-        if (match && usedIds.has(match.id)) match = undefined;
-        if (!match) {
-          match = await storage.createExercise({
-            name: ae.name,
-            primaryMuscle: ae.muscle ?? "other",
-            secondaryMuscles: [],
-            category: muscleToCategory(ae.muscle ?? ""),
-            equipment: equipment === "bodyweight" ? "bodyweight" : "dumbbell",
-            isCustom: true,
-            userId,
-          });
-        }
-        usedIds.add((match as any).id);
-        await storage.addTemplateExercise({
-          templateId: template.id,
-          exerciseId: (match as any).id,
-          orderIndex: orderIndex++,
-          targetSets: ae.sets ?? 3,
-          targetReps: ae.reps ?? "8-12",
-          targetWeightGrams: null,
+      // ── Auto-create one template per workout ───────────────────────────────
+      const createdDays: { templateId: number; name: string; focus: string; exercises: any[] }[] = [];
+      for (const [di, day] of aiDays.entries()) {
+        const dayFocus = String(day.focus || `Day ${di + 1}`).slice(0, 60);
+        const template = await storage.createTemplate({
+          userId, name: aiDays.length > 1 ? `${planName}: ${dayFocus}` : planName,
         });
-        created.push({ ...ae, exerciseId: (match as any).id });
+        const created: any[]    = [];
+        const usedNames = new Set<string>();  // skip exercises the AI listed twice verbatim
+        const usedIds   = new Set<number>();  // never add the same DB exercise twice
+        let orderIndex  = 0;
+        for (const ae of day.exercises ?? []) {
+          if (!ae?.name) continue;
+          const key = norm(ae.name);
+          if (usedNames.has(key)) continue;
+          usedNames.add(key);
+
+          let match = resolveExercise(ae.name);
+          // If the match collapses onto an exercise already in this workout, treat it
+          // as a distinct movement and create it fresh rather than duplicating.
+          if (match && usedIds.has(match.id)) match = undefined;
+          if (!match) {
+            match = await storage.createExercise({
+              name: ae.name,
+              primaryMuscle: ae.muscle ?? "other",
+              secondaryMuscles: [],
+              category: muscleToCategory(ae.muscle ?? ""),
+              equipment: items.length === 0 ? "bodyweight" : "other",
+              isCustom: true,
+              userId,
+            });
+            allExercises.push(match);
+          }
+          usedIds.add((match as any).id);
+          await storage.addTemplateExercise({
+            templateId: template.id,
+            exerciseId: (match as any).id,
+            orderIndex: orderIndex++,
+            targetSets: ae.sets ?? 3,
+            targetReps: ae.reps ?? "8-12",
+            targetWeightGrams: null,
+          });
+          created.push({ ...ae, exerciseId: (match as any).id });
+        }
+        createdDays.push({ templateId: template.id, name: template.name, focus: dayFocus, exercises: created });
+      }
+
+      // ── Weekly plan: set as the active routine (training days spread over the week) ──
+      let activated = false;
+      if (b.makeActive && createdDays.length > 1) {
+        const pattern = WEEK_PATTERNS[createdDays.length] ?? WEEK_PATTERNS[7];
+        let next = 0;
+        const days: RoutineDay[] = pattern.map((train, i) => {
+          if (!train || next >= createdDays.length) {
+            return { dayLabel: WEEKDAYS[i], type: "rest", focus: "Rest", templateId: null, exercises: [] };
+          }
+          const d = createdDays[next++];
+          return {
+            dayLabel: WEEKDAYS[i], type: "strength", focus: d.focus, templateId: d.templateId,
+            exercises: d.exercises.map((e: any) => ({ name: e.name, sets: e.sets ?? 3, reps: String(e.reps ?? "8-12"), weightNote: e.weightNote ?? undefined })),
+          };
+        });
+        await storage.setActiveRoutine(userId, days, new Date().toISOString().slice(0, 10));
+        activated = true;
       }
 
       res.json({
-        templateId:    template.id,
-        name:          template.name,
-        exercises:     created,
+        templateId:    createdDays[0]?.templateId ?? null,
+        name:          createdDays.length > 1 ? planName : createdDays[0]?.name,
+        exercises:     createdDays[0]?.exercises ?? [],
+        days:          createdDays,
+        activated,
         coachFeedback: routine.coachFeedback ?? [],
       });
     } catch (err: any) {

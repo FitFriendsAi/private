@@ -16,6 +16,7 @@ import {
   MoreHorizontal, Pencil, Sparkles, Moon, Dumbbell, Share2, Users, Check,
   Calculator, Trophy, ChevronLeft,
 } from "lucide-react-native";
+import { AiRoutineSheet } from "@/components/routine/AiRoutineSheet";
 import { PlateCalculator } from "@/components/PlateCalculator";
 import { C, inkA, paperA } from "@/lib/theme";
 
@@ -279,9 +280,6 @@ export default function WorkoutsScreen() {
 
   // AI Generate
   const [showAiModal,     setShowAiModal]     = useState(false);
-  const [aiGoal,          setAiGoal]          = useState("Build Muscle");
-  const [aiEquipment,     setAiEquipment]     = useState<"full_gym"|"dumbbells_cables"|"dumbbells_only"|"bodyweight">("full_gym");
-  const [aiNotes,         setAiNotes]         = useState("");
   const [coachFeedback,   setCoachFeedback]   = useState<string[]>([]);
   const [pendingNavId,    setPendingNavId]     = useState<number | null>(null);
 
@@ -335,26 +333,21 @@ export default function WorkoutsScreen() {
     onError:    () => { setConfirmDeleteId(null); Alert.alert("Error", "Could not delete workout."); },
   });
 
-  const aiGenerate = useMutation({
-    mutationFn: () => apiRequest<any>("POST", "/api/routines/generate-ai", {
-      goal: aiGoal, equipment: aiEquipment, notes: aiNotes.trim() || undefined,
-    }),
-    onSuccess: (data: any) => {
-      setShowAiModal(false);
-      setAiNotes("");
-      qc.invalidateQueries({ queryKey: ["/api/templates"] });
-      if (data?.coachFeedback?.length > 0) {
-        // Show feedback card first, then let user tap to open the routine
-        setCoachFeedback(data.coachFeedback);
-        setPendingNavId(data.templateId ?? null);
-      } else if (data?.templateId) {
-        router.push({ pathname: "/routine/[templateId]", params: { templateId: String(data.templateId) } });
-      }
-    },
-    onError: (err: any) => {
-      Alert.alert("Generation Failed", err?.message ?? "Could not generate routine. Please try again.");
-    },
-  });
+  const onAiGenerated = (data: any) => {
+    setShowAiModal(false);
+    qc.invalidateQueries({ queryKey: ["/api/templates"] });
+    if (data?.activated) {
+      qc.invalidateQueries({ queryKey: ["/api/routine/active"] });
+      qc.invalidateQueries({ queryKey: ["/api/activity"] }); // weekly goal can follow the routine
+    }
+    if (data?.coachFeedback?.length > 0) {
+      // Show feedback card first, then let user tap to open the routine
+      setCoachFeedback(data.coachFeedback);
+      setPendingNavId(data.templateId ?? null);
+    } else if (data?.templateId) {
+      router.push({ pathname: "/routine/[templateId]", params: { templateId: String(data.templateId) } });
+    }
+  };
 
   const openRoutine = (template: any) =>
     router.push({ pathname: "/routine/[templateId]", params: { templateId: String(template.id) } });
@@ -957,128 +950,8 @@ export default function WorkoutsScreen() {
         />
       )}
 
-      {/* ── AI Generate Modal ── */}
-      <Modal visible={showAiModal} transparent animationType="slide" onRequestClose={() => setShowAiModal(false)}>
-        <Pressable onPress={() => !aiGenerate.isPending && setShowAiModal(false)}
-          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.65)" }} />
-        <View style={{
-          backgroundColor: C.card, borderTopLeftRadius: 28, borderTopRightRadius: 28,
-          borderWidth: 1, borderColor: C.line,
-          paddingHorizontal: 20, paddingTop: 20, paddingBottom: 44,
-        }}>
-          {/* Header */}
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Sparkles size={18} color={PURPLE} />
-              <Text style={{ fontFamily: "Sora-Bold", fontSize: 20, color: C.text }}>AI Routine Generator</Text>
-            </View>
-            {!aiGenerate.isPending && (
-              <Pressable onPress={() => setShowAiModal(false)} hitSlop={8}>
-                <X size={22} color={C.muted} />
-              </Pressable>
-            )}
-          </View>
-          <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.muted, marginBottom: 20 }}>
-            Describe your goal and available equipment — Claude will build a personalized routine and save it automatically.
-          </Text>
-
-          {/* Goal */}
-          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.text2, letterSpacing: 0.6, marginBottom: 10 }}>
-            TRAINING GOAL
-          </Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 18 }}>
-            {["Build Muscle", "Lose Fat", "Full Body", "Strength", "Upper Body", "Lower Body", "Cardio"].map(goal => {
-              const sel = aiGoal === goal;
-              return (
-                <Pressable key={goal} onPress={() => setAiGoal(goal)}
-                  style={({ pressed }) => ({
-                    borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8,
-                    backgroundColor: sel ? C.card : C.card,
-                    borderWidth: 1.5, borderColor: sel ? PURPLE : C.line,
-                    opacity: pressed ? 0.8 : 1,
-                  })}>
-                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: sel ? PURPLE : C.text }}>{goal}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {/* Equipment */}
-          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.text2, letterSpacing: 0.6, marginBottom: 10 }}>
-            AVAILABLE EQUIPMENT
-          </Text>
-          <View style={{ gap: 8, marginBottom: 18 }}>
-            {([
-              { key: "full_gym",         label: "Full Gym",             sub: "Barbells, cables, machines" },
-              { key: "dumbbells_cables", label: "Dumbbells + Cables",   sub: "No barbell"                },
-              { key: "dumbbells_only",   label: "Dumbbells Only",       sub: "Home gym"                  },
-              { key: "bodyweight",       label: "Bodyweight Only",      sub: "No weights"                },
-            ] as const).map(opt => {
-              const sel = aiEquipment === opt.key;
-              return (
-                <Pressable key={opt.key} onPress={() => setAiEquipment(opt.key)}
-                  style={({ pressed }) => ({
-                    flexDirection: "row", alignItems: "center", gap: 12,
-                    borderRadius: 14, padding: 13,
-                    backgroundColor: sel ? C.card : C.card,
-                    borderWidth: 1.5, borderColor: sel ? PURPLE : C.line,
-                    opacity: pressed ? 0.8 : 1,
-                  })}>
-                  <View style={{
-                    width: 18, height: 18, borderRadius: 9,
-                    borderWidth: 2, borderColor: sel ? PURPLE : C.faint,
-                    backgroundColor: sel ? PURPLE : "transparent",
-                    alignItems: "center", justifyContent: "center",
-                  }}>
-                    {sel && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.card }} />}
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: sel ? PURPLE : C.text }}>{opt.label}</Text>
-                    <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted, marginTop: 1 }}>{opt.sub}</Text>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {/* Optional notes */}
-          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.text2, letterSpacing: 0.6, marginBottom: 8 }}>
-            NOTES <Text style={{ fontFamily: "Sora", color: C.faint }}>(optional)</Text>
-          </Text>
-          <TextInput
-            value={aiNotes}
-            onChangeText={setAiNotes}
-            placeholder="e.g. focus on hypertrophy, no leg press, keep it under 45 min…"
-            placeholderTextColor={C.faint}
-            multiline
-            editable={!aiGenerate.isPending}
-            style={{
-              backgroundColor: C.card, borderRadius: 14, padding: 13,
-              fontFamily: "Sora", fontSize: 13, color: C.text,
-              borderWidth: 1, borderColor: C.line,
-              minHeight: 52, textAlignVertical: "top", marginBottom: 20,
-            }}
-          />
-
-          {/* Generate button */}
-          <Pressable
-            onPress={() => aiGenerate.mutate()}
-            disabled={aiGenerate.isPending}
-            style={({ pressed }) => ({
-              backgroundColor: PURPLE, borderRadius: 16, paddingVertical: 16,
-              flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10,
-              opacity: pressed || aiGenerate.isPending ? 0.7 : 1,
-            })}
-          >
-            {aiGenerate.isPending
-              ? <ActivityIndicator size="small" color={C.text} />
-              : <Sparkles size={18} color={C.text} />}
-            <Text style={{ fontFamily: "Sora-Bold", fontSize: 16, color: C.text }}>
-              {aiGenerate.isPending ? "Generating routine…" : "Generate Routine"}
-            </Text>
-          </Pressable>
-        </View>
-      </Modal>
+      {/* ── AI Generate ── */}
+      <AiRoutineSheet visible={showAiModal} onClose={() => setShowAiModal(false)} onGenerated={onAiGenerated} hasActiveRoutine={!!activeRoutine} />
 
       <PlateCalculator visible={showPlateCalc} onClose={() => setShowPlateCalc(false)} />
 
