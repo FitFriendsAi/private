@@ -13,6 +13,7 @@ import { C, inkA } from "@/lib/theme";
 import { ConsistencyDots } from "@/components/ConsistencyDots";
 import { TrainingChart } from "@/components/TrainingChart";
 import { MonthlyReport } from "@/components/MonthlyReport";
+import { TrophyCaseCard } from "@/components/badges/TrophyCaseCard";
 
 const LIME   = C.text;
 const BLUE   = C.text2;
@@ -963,6 +964,7 @@ export default function ProgressScreen() {
         <ConsistencyDots period={period} />
         <TrainingChart period={period} />
         <MonthlyReport />
+        <TrophyCaseCard />
 
         {/* ── NUTRITION ── */}
         <Text style={{ fontSize: 11, fontFamily: "Sora-SemiBold", color: muted, letterSpacing: 0.8, marginBottom: 10 }}>

@@ -17,7 +17,7 @@ export default function TabLayout() {
 
   if (!user) return <Redirect href="/login" />;
 
-  // Five tabs are shown by FloatingTabBar; the other screens are opened from Home, "+" or Profile.
+  // Five tabs are shown by FloatingTabBar; the other screens are opened from Home, "+" or the profile button on Home.
   return (
     <Tabs
       backBehavior="history"

@@ -1,7 +1,7 @@
 /** Floating pill with the five main tabs. */
 import { View, Text, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { House, Dumbbell, UtensilsCrossed, TrendingUp, User } from "lucide-react-native";
+import { House, Dumbbell, UtensilsCrossed, TrendingUp, Users } from "lucide-react-native";
 import { C, isDark } from "@/lib/theme";
 
 const TABS = [
@@ -9,7 +9,7 @@ const TABS = [
   { route: "workouts", label: "Workouts", Icon: Dumbbell,        also: [] as string[] },
   { route: "food",     label: "Food",     Icon: UtensilsCrossed, also: [] as string[] },
   { route: "progress", label: "Progress", Icon: TrendingUp,      also: [] as string[] },
-  { route: "profile",  label: "Profile",  Icon: User,       also: ["goals", "friends", "settings"] },
+  { route: "friends",  label: "Friends",  Icon: Users,           also: [] as string[] },
 ];
 
 const shadow = {

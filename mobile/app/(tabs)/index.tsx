@@ -684,6 +684,14 @@ export default function DashboardScreen() {
           <BalunceMark size={30} color={C.text} />
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <Pressable
+            onPress={() => router.navigate("/(tabs)/goals")}
+            accessibilityLabel="AI Coach"
+            style={({ pressed }) => ({ height: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: C.text, flexDirection: "row", alignItems: "center", gap: 6, opacity: pressed ? 0.8 : 1 })}
+          >
+            <Sparkles size={15} color={C.bg} />
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.bg }}>AI Coach</Text>
+          </Pressable>
+          <Pressable
             onPress={() => router.push("/schedule")}
             accessibilityLabel="Schedule"
             style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.card, alignItems: "center", justifyContent: "center" }}

@@ -12,6 +12,7 @@ import {
   ArrowLeft, Scale, Dumbbell, ChevronDown, X, Flame, BarChart2,
   GitCompareArrows, MessageCircle, ChevronRight,
 } from "lucide-react-native";
+import { ProfileHeader } from "@/components/profile/ProfileHeader";
 import { C } from "@/lib/theme";
 import { PersonAvatar, WebsiteLink, confirmUnfollow, photoUri, useFollowActions } from "@/components/social";
 
@@ -372,89 +373,41 @@ export default function FriendProfileScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: bg }} edges={["top"]}>
       <ScrollView contentContainerStyle={{ paddingBottom: 56 }} showsVerticalScrollIndicator={false}>
 
-        {/* ── Header ── */}
-        <View style={{ flexDirection: "row", alignItems: "center", padding: 16, gap: 12 }}>
-          <Pressable onPress={() => router.back()}
-            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-            <ArrowLeft size={24} color={text} />
-          </Pressable>
-          <Text style={{ fontFamily: "Sora-Bold", fontSize: 22, color: text, flex: 1 }}>
-            {friendCard ? friendCard.name : "Profile"}
-          </Text>
-        </View>
-
-        {/* ── Profile card ── */}
-        {friendCard && (
-          <View style={{ marginHorizontal: 16, marginBottom: 16, backgroundColor: card, borderRadius: 20, borderWidth: 1, borderColor: border, padding: 20, overflow: "hidden" }}>
-            {friendCard.coverUrl ? (
-              <Image source={{ uri: photoUri(friendCard.coverUrl)! }} resizeMode="cover"
-                style={{ height: 120, marginTop: -20, marginHorizontal: -20, marginBottom: 16 }} />
-            ) : null}
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 16, marginBottom: friendCard.bio || friendCard.website ? 10 : 16 }}>
-              <PersonAvatar person={friendCard} size={64} />
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: "Sora-Bold", fontSize: 22, color: text }}>{friendCard.name}</Text>
-                {friendCard.username ? <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted }}>@{friendCard.username}</Text> : null}
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 3 }}>
-                  <Flame size={13} color={C.text} />
-                  <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: muted }}>
-                    {friendCard.streak ?? 0} day streak
-                  </Text>
-                </View>
-              </View>
-              <View style={{ alignItems: "center" }}>
-                <Text style={{ ...(DOT as any), fontSize: 26, color: text }}>
-                  {(friendCard.points ?? 0).toLocaleString()}
-                </Text>
-                <Text style={{ fontFamily: "Sora", fontSize: 10, color: muted }}>pts</Text>
-              </View>
-            </View>
-
-            {friendCard.bio ? (
-              <Text style={{ fontFamily: "Sora", fontSize: 13, lineHeight: 19, color: C.text2, marginBottom: friendCard.website ? 8 : 16 }}>{friendCard.bio}</Text>
-            ) : null}
-            {friendCard.website ? <View style={{ marginBottom: 16 }}><WebsiteLink url={friendCard.website} /></View> : null}
-
-            {friendCard.id !== user?.id && (
-              <View style={{ flexDirection: "row", gap: 8, marginBottom: 8 }}>
-                <Pressable onPress={() => router.push(`/messages/${friendCard.id}` as any)}
-                  style={({ pressed }) => ({ flex: 1, height: 44, borderRadius: 999, backgroundColor: C.text, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1 })}>
-                  <MessageCircle size={16} color={C.bg} />
-                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.bg }}>Message</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => confirmUnfollow(friendCard.name, () => unfollow.mutate(friendCard.id, { onSuccess: () => router.back() }))}
-                  style={({ pressed }) => ({ flex: 1, height: 44, borderRadius: 999, borderWidth: 1, borderColor: C.line, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1 })}>
-                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text }}>Following</Text>
-                </Pressable>
-              </View>
-            )}
-
-            {/* Compare toggle */}
-            <Pressable
-              onPress={() => setCompareMode(m => !m)}
-              style={({ pressed }) => ({
-                flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
-                backgroundColor: compareMode ? LIME : C.card,
-                borderRadius: 14, paddingVertical: 12,
-                borderWidth: 1, borderColor: compareMode ? LIME : border,
-                opacity: pressed ? 0.8 : 1,
-              })}
-            >
-              <GitCompareArrows size={16} color={compareMode ? C.bg : muted} />
-              <Text style={{
-                fontFamily: "Sora-SemiBold", fontSize: 14,
-                color: compareMode ? C.bg : muted,
-              }}>
-                {compareMode ? "Comparing with you" : "Compare with me"}
+        <ProfileHeader
+          person={friendCard}
+          subtitle={friendCard?.username ? `@${friendCard.username}` : null}
+          meta={friendCard ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 4 }}>
+              <Flame size={14} color={C.text2} />
+              <Text style={{ fontFamily: "Sora", fontSize: 14, color: C.text2 }}>
+                {friendCard.streak ?? 0} day streak · {(friendCard.points ?? 0).toLocaleString()} pts
               </Text>
-            </Pressable>
-            {friendCard.id !== user?.id && (
+            </View>
+          ) : null}
+          onBack={() => (router.canGoBack() ? router.back() : router.navigate("/(tabs)/friends"))}
+          primary={friendCard && friendCard.id !== user?.id
+            ? { label: "Message", Icon: MessageCircle, onPress: () => router.push(`/messages/${friendCard.id}` as any) }
+            : { label: "Edit profile", onPress: () => router.push("/edit-profile" as any) }}
+          secondary={friendCard && friendCard.id !== user?.id
+            ? { label: "Following", onPress: () => confirmUnfollow(friendCard.name, () => unfollow.mutate(friendCard.id, { onSuccess: () => router.back() })) }
+            : undefined}
+          tabs={["Stats", "Compare"]}
+          tab={compareMode ? "Compare" : "Stats"}
+          onTab={t => setCompareMode(t === "Compare")}
+        />
+
+        {friendCard && (
+          <View style={{ marginHorizontal: 20, marginTop: 14, marginBottom: 16 }}>
+            {friendCard.bio ? (
+              <Text style={{ fontFamily: "Sora", fontSize: 14, lineHeight: 21, color: C.text2, marginBottom: 8 }}>{friendCard.bio}</Text>
+            ) : null}
+            {friendCard.website ? <View style={{ marginBottom: 8 }}><WebsiteLink url={friendCard.website} /></View> : null}
+            {compareMode && friendCard.id !== user?.id && (
               <Pressable
                 onPress={() => router.push(`/friend/compare/${friendCard.id}` as any)}
                 style={({ pressed }) => ({
                   flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-                  marginTop: 8, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 16,
+                  borderRadius: 14, paddingVertical: 12, paddingHorizontal: 16,
                   borderWidth: 1, borderColor: border, opacity: pressed ? 0.7 : 1,
                 })}
               >

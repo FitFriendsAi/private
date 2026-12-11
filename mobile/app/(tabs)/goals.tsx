@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
 import { gramsToLbs, lbsToGrams } from "@/lib/utils";
-import { Target, TrendingDown, TrendingUp, Dumbbell, Activity, Plus, X, CheckCircle2, Trash2, Search } from "lucide-react-native";
+import { Sparkles, Target, TrendingDown, TrendingUp, Dumbbell, Activity, Plus, X, CheckCircle2, Trash2, Search } from "lucide-react-native";
 import { C, inkA } from "@/lib/theme";
 import { CoachPanel } from "@/components/coach/CoachPanel";
 
@@ -255,8 +255,11 @@ export default function GoalsScreen() {
 
         <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 20, paddingTop: 4 }}>
           <View>
-            <Text style={{ fontSize: 28, fontFamily: "Sora-Bold", color: C.text, letterSpacing: -0.5 }}>Goals</Text>
-            <Text style={{ fontSize: 13, fontFamily: "Sora", color: C.muted, marginTop: 2 }}>Your coach, targets and goals</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <Sparkles size={22} color={C.text} />
+              <Text style={{ fontSize: 28, fontFamily: "Sora-Bold", color: C.text, letterSpacing: -0.5 }}>AI Coach</Text>
+            </View>
+            <Text style={{ fontSize: 13, fontFamily: "Sora", color: C.muted, marginTop: 2 }}>Your plan, check-ins, targets and goals</Text>
           </View>
           <Pressable onPress={openModal}
             style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: C.text, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 10, opacity: pressed ? 0.8 : 1, marginTop: 4 })}>

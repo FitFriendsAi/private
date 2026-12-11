@@ -1,116 +1,163 @@
-import { ScrollView, View, Text, Pressable, Image } from "react-native";
+import { useState } from "react";
+import { ScrollView, View, Text, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { Target, Users, Award, Settings, ChevronRight, MessageCircle } from "lucide-react-native";
+import { Settings, Sparkles, ChevronRight, Pencil } from "lucide-react-native";
 import { apiRequest } from "@/lib/api";
-import { PersonAvatar, WebsiteLink, photoUri, useMe, useFollows, useUnreadCount } from "@/components/social";
+import { WebsiteLink, useMe, useFollows } from "@/components/social";
+import { ProfileHeader, FeedRow, DateSquare, ago } from "@/components/profile/ProfileHeader";
+import { BadgeEmblem } from "@/components/badges/BadgeEmblem";
+import type { BadgeDef } from "@shared/badges";
 import { C, getAppearance, setAppearance, type Appearance } from "@/lib/theme";
-
-const LINKS = [
-  { title: "Goals & coach",   sub: "Targets, weight goals, AI check-in", Icon: Target,          path: "/(tabs)/goals" },
-  { title: "Friends",         sub: "Activity and shared routines",       Icon: Users,           path: "/(tabs)/friends" },
-  { title: "Chats",           sub: "Messages with friends",              Icon: MessageCircle,   path: "/messages" },
-  { title: "Badges",          sub: "Records and milestones",             Icon: Award,           path: "/badges" },
-  { title: "Settings",        sub: "Body profile, weigh-ins, sign out",  Icon: Settings,        path: "/(tabs)/settings" },
-];
 
 const MODES: { key: Appearance; label: string }[] = [
   { key: "light", label: "Light" },
   { key: "dark", label: "Dark" },
   { key: "system", label: "Auto" },
 ];
+const TABS = ["Activity", "Badges", "About"];
+type Badge = BadgeDef & { earned: boolean; earnedAt: string | null };
 
 export default function ProfileScreen() {
   const router = useRouter();
   const { data: me } = useMe();
   const { data: follows } = useFollows();
-  const unread = useUnreadCount();
-  const { data: targets } = useQuery<any>({ queryKey: ["/api/targets"], queryFn: () => apiRequest("GET", "/api/targets") });
-  const mode = getAppearance();
+  const [tab, setTab] = useState("Activity");
+  const back = () => (router.canGoBack() ? router.back() : router.navigate("/(tabs)"));
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={["top"]}>
-      <ScrollView
-        contentContainerStyle={{ padding: 20, paddingBottom: 32, width: "100%", maxWidth: 560, alignSelf: "center" }}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Cover + photo */}
-        <View style={{ height: 120, borderRadius: 22, overflow: "hidden", backgroundColor: C.card, marginTop: 8 }}>
-          {me?.coverUrl ? <Image source={{ uri: photoUri(me.coverUrl)! }} style={{ width: "100%", height: "100%" }} resizeMode="cover" /> : null}
-        </View>
-        <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginTop: -40, paddingHorizontal: 12 }}>
-          <View style={{ padding: 4, borderRadius: 50, backgroundColor: C.bg }}>
-            {me ? <PersonAvatar person={{ ...me, color: C.text }} size={84} /> : <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: C.card }} />}
-          </View>
-          <Pressable onPress={() => router.push("/edit-profile" as any)}
-            style={({ pressed }) => ({ height: 36, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: C.line, justifyContent: "center", marginBottom: 6, opacity: pressed ? 0.6 : 1 })}>
-            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text }}>Edit profile</Text>
-          </Pressable>
-        </View>
-        <View style={{ paddingHorizontal: 4, marginTop: 10, marginBottom: 22 }}>
-          <Text style={{ fontFamily: "Sora-Bold", fontSize: 24, color: C.text }} numberOfLines={1}>{me?.name ?? ""}</Text>
-          {me?.username ? <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.muted, marginTop: 1 }}>@{me.username}</Text> : null}
-          {me?.bio ? <Text style={{ fontFamily: "Sora", fontSize: 13, lineHeight: 19, color: C.text2, marginTop: 4 }}>{me.bio}</Text> : null}
-          {me?.website ? <View style={{ marginTop: 6 }}><WebsiteLink url={me.website} /></View> : null}
-          <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted, marginTop: 4 }} numberOfLines={1}>
-            {targets?.calories ? `${Math.round(targets.calories).toLocaleString()} kcal · ${Math.round(targets.proteinG ?? 0)} g protein a day` : me?.email ?? ""}
-          </Text>
-          <View style={{ flexDirection: "row", gap: 18, marginTop: 12 }}>
-            {([["followers", follows?.followers.length, "Followers"], ["following", follows?.following.length, "Following"]] as const).map(([tab, n, label]) => (
-              <Pressable key={tab} onPress={() => router.push(`/people?tab=${tab}` as any)} hitSlop={6}>
-                <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.muted }}>
-                  <Text style={{ fontFamily: "Sora-Bold", color: C.text }}>{n ?? 0}</Text> {label}
-                </Text>
-              </Pressable>
-            ))}
-            {follows?.requests.length ? (
-              <Pressable onPress={() => router.push("/people?tab=requests" as any)} hitSlop={6}>
-                <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.muted }}>
-                  <Text style={{ fontFamily: "Sora-Bold", color: C.text }}>{follows.requests.length}</Text> Requests
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
-        </View>
-
-        {LINKS.map(({ title, sub, Icon, path }) => (
-          <Pressable
-            key={title}
-            onPress={() => router.navigate(path as any)}
-            style={({ pressed }) => ({
-              flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: C.card,
-              borderRadius: 18, padding: 16, marginBottom: 8, opacity: pressed ? 0.7 : 1,
-            })}
-          >
-            <Icon size={20} color={C.text} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.text }}>{title}</Text>
-              <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted, marginTop: 2 }}>{sub}</Text>
+      <ScrollView contentContainerStyle={{ paddingBottom: 40, width: "100%", maxWidth: 560, alignSelf: "center" }} showsVerticalScrollIndicator={false}>
+        <ProfileHeader
+          person={me}
+          subtitle={me?.username ? `@${me.username}` : null}
+          meta={
+            <View style={{ flexDirection: "row", gap: 12, marginTop: 4, flexWrap: "wrap" }}>
+              {([["followers", follows?.followers.length, "followers"], ["following", follows?.following.length, "following"],
+                 ...(follows?.requests.length ? [["requests", follows.requests.length, "requests"] as const] : [])] as const).map(([t, n, label]) => (
+                <Pressable key={t} onPress={() => router.push(`/people?tab=${t}` as any)} hitSlop={6}>
+                  <Text style={{ fontFamily: "Sora", fontSize: 14, color: C.text2 }}>{n ?? 0} {n === 1 && label !== "following" ? label.slice(0, -1) : label}</Text>
+                </Pressable>
+              ))}
             </View>
-            {path === "/messages" && unread > 0 ? (
-              <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: C.text, alignItems: "center", justifyContent: "center" }}>
-                <Text style={{ fontFamily: "Sora-Bold", fontSize: 10, color: C.bg }}>{unread}</Text>
-              </View>
-            ) : null}
-            <ChevronRight size={18} color={C.muted} />
-          </Pressable>
-        ))}
-
-        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text, marginTop: 18, marginBottom: 10 }}>Appearance</Text>
-        <View style={{ flexDirection: "row", backgroundColor: C.card, borderRadius: 14, padding: 4 }}>
-          {MODES.map(m => (
-            <Pressable
-              key={m.key}
-              onPress={() => mode !== m.key && setAppearance(m.key)}
-              accessibilityState={{ selected: mode === m.key }}
-              style={{ flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: "center", backgroundColor: mode === m.key ? C.text : "transparent" }}
-            >
-              <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: mode === m.key ? C.bg : C.muted }}>{m.label}</Text>
+          }
+          onBack={back}
+          right={
+            <Pressable onPress={() => router.navigate("/(tabs)/settings")} hitSlop={10} accessibilityLabel="Settings">
+              <Settings size={23} color={C.text} strokeWidth={1.75} />
             </Pressable>
-          ))}
+          }
+          primary={{ label: "Edit profile", onPress: () => router.push("/edit-profile" as any), Icon: Pencil }}
+          secondary={{ label: "AI Coach", onPress: () => router.navigate("/(tabs)/goals"), Icon: Sparkles }}
+          tabs={TABS} tab={tab} onTab={setTab}
+        />
+        <View style={{ paddingHorizontal: 20, paddingTop: 6 }}>
+          {tab === "Activity" && <ActivityTab />}
+          {tab === "Badges" && <BadgesTab />}
+          {tab === "About" && <AboutTab me={me} />}
         </View>
       </ScrollView>
     </SafeAreaView>
   );
+}
+
+function ActivityTab() {
+  const router = useRouter();
+  const { data: workouts = [], isLoading } = useQuery<any[]>({
+    queryKey: ["/api/workouts"],
+    queryFn: () => apiRequest("GET", "/api/workouts?limit=30"),
+  });
+  const done = workouts.filter(w => w.completedAt).slice(0, 15);
+  if (isLoading) return null;
+  if (!done.length) return <Empty text="Your finished workouts show up here." />;
+  return (
+    <View>
+      {done.map((w, i) => {
+        const d = new Date(w.date + "T12:00:00");
+        return (
+          <View key={w.id} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
+            <FeedRow
+              title={w.name}
+              line1={[ago(w.date), w.durationMinutes ? `${w.durationMinutes} min` : null].filter(Boolean).join(" · ")}
+              line2={d.toLocaleDateString("en-US", { weekday: "long" })}
+              onPress={() => router.push({ pathname: "/workout-detail/[workoutId]", params: { workoutId: String(w.id) } })}
+              square={<DateSquare d={d} />}
+            />
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function BadgesTab() {
+  const router = useRouter();
+  const { data: badges = [] } = useQuery<Badge[]>({ queryKey: ["/api/badges"], queryFn: () => apiRequest("GET", "/api/badges") });
+  const earned = badges.filter(b => b.earned).sort((a, b) => (b.earnedAt ?? "").localeCompare(a.earnedAt ?? ""));
+  return (
+    <View style={{ paddingTop: 12 }}>
+      {earned.length ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+          {earned.slice(0, 9).map(b => (
+            <View key={b.id} style={{ width: "33.33%", alignItems: "center", paddingVertical: 12 }}>
+              <BadgeEmblem id={b.id} tier={b.tier} earned color={C.text} faint={C.faint} size={58} />
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.text, marginTop: 8, textAlign: "center" }} numberOfLines={2}>{b.label}</Text>
+            </View>
+          ))}
+        </View>
+      ) : <Empty text="Finish workouts and hit records to earn badges." />}
+      <Pressable onPress={() => router.push("/badges" as any)}
+        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 16, borderTopWidth: 1, borderTopColor: C.line, marginTop: 8, opacity: pressed ? 0.6 : 1 })}>
+        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text }}>Trophy case · {earned.length} of {badges.length}</Text>
+        <ChevronRight size={18} color={C.muted} />
+      </Pressable>
+    </View>
+  );
+}
+
+function AboutTab({ me }: { me: any }) {
+  const router = useRouter();
+  const mode = getAppearance();
+  const { data: targets } = useQuery<any>({ queryKey: ["/api/targets"], queryFn: () => apiRequest("GET", "/api/targets") });
+  return (
+    <View style={{ paddingTop: 14 }}>
+      {me?.bio ? <Text style={{ fontFamily: "Sora", fontSize: 15, lineHeight: 22, color: C.text }}>{me.bio}</Text> : null}
+      {me?.website ? <View style={{ marginTop: 8 }}><WebsiteLink url={me.website} /></View> : null}
+      {targets?.calories ? (
+        <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.muted, marginTop: me?.bio || me?.website ? 10 : 0 }}>
+          Daily plan: {Math.round(targets.calories).toLocaleString()} kcal · {Math.round(targets.proteinG ?? 0)} g protein
+        </Text>
+      ) : null}
+
+      {[
+        { title: "AI Coach", sub: "Your plan, weekly check-ins and goals", Icon: Sparkles, go: () => router.navigate("/(tabs)/goals") },
+        { title: "Settings", sub: "Body profile, weigh-ins, sign out", Icon: Settings, go: () => router.navigate("/(tabs)/settings") },
+      ].map(({ title, sub, Icon, go }) => (
+        <Pressable key={title} onPress={go}
+          style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 16, borderTopWidth: 1, borderTopColor: C.line, marginTop: title === "AI Coach" ? 18 : 0, opacity: pressed ? 0.6 : 1 })}>
+          <Icon size={20} color={C.text} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.text }}>{title}</Text>
+            <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted, marginTop: 2 }}>{sub}</Text>
+          </View>
+          <ChevronRight size={18} color={C.muted} />
+        </Pressable>
+      ))}
+
+      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text, marginTop: 18, marginBottom: 10 }}>Appearance</Text>
+      <View style={{ flexDirection: "row", backgroundColor: C.card, borderRadius: 14, padding: 4 }}>
+        {MODES.map(m => (
+          <Pressable key={m.key} onPress={() => mode !== m.key && setAppearance(m.key)} accessibilityState={{ selected: mode === m.key }}
+            style={{ flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: "center", backgroundColor: mode === m.key ? C.text : "transparent" }}>
+            <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: mode === m.key ? C.bg : C.muted }}>{m.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function Empty({ text }: { text: string }) {
+  return <Text style={{ fontFamily: "Sora", fontSize: 14, color: C.muted, textAlign: "center", paddingVertical: 40 }}>{text}</Text>;
 }
