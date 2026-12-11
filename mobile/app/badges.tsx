@@ -221,7 +221,7 @@ function NextUp({ badge, onPress }: { badge: Badge; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => ({ backgroundColor: C.text, borderRadius: 22, padding: 18, marginTop: 4, flexDirection: "row", alignItems: "center", gap: 16, opacity: pressed ? 0.9 : 1 })}>
       <Animated.View style={{ transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -5] }) }] }}>
-        <BadgeEmblem id={badge.id} tier={badge.tier} earned color={C.bg} faint={C.bg} size={52} />
+        <BadgeEmblem id={badge.id} tier={badge.tier} earned colored={false} color={C.bg} faint={C.bg} size={52} />
       </Animated.View>
       <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 10, color: C.muted, letterSpacing: 0.8 }}>NEXT UP</Text>
