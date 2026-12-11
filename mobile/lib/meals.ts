@@ -1,5 +1,8 @@
 /** Meal planner queries and small helpers shared by the meal screens. */
+import { Alert, Platform } from "react-native";
+import * as ImagePicker from "expo-image-picker";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { shrink } from "@/components/social";
 import { apiRequest } from "@/lib/api";
 import type { FoodPrefs, PantryItem, RecipeCard, WeekPlan } from "@shared/meals";
 
@@ -32,5 +35,24 @@ export function useRefreshMeals() {
 
 /** "420 kcal · 32g protein" */
 export const macroLine = (m: { calories: number; proteinG: number }) => `${Math.round(m.calories)} kcal · ${Math.round(m.proteinG)}g protein`;
+
+/** Choose up to `max` screenshots or photos of a recipe; returns readable JPEG data URLs. */
+export async function pickRecipeImages(max: number): Promise<string[]> {
+  if (Platform.OS !== "web") {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== "granted") { Alert.alert("Permission needed", "Allow photo library access to choose screenshots."); return []; }
+  }
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsMultipleSelection: true, selectionLimit: max,
+    quality: Platform.OS === "web" ? 1 : 0.7, base64: true,
+  });
+  if (result.canceled) return [];
+  const out: string[] = [];
+  for (const a of result.assets.slice(0, max)) {
+    const raw = a.uri.startsWith("data:") ? a.uri : a.base64 ? `data:${a.mimeType ?? "image/jpeg"};base64,${a.base64}` : null;
+    if (raw) out.push(await shrink(raw, 1700));
+  }
+  return out;
+}
 
 export const errText = (e: unknown, fallback: string) => (e as any)?.message || fallback;

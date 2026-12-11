@@ -16,14 +16,16 @@ export class RecipeAiError extends Error {
 }
 
 // ── Daily limits (each request is a paid model call) ─────────────────────────
-export const RECIPE_LIMITS = { generate: 10, analyze: 25 } as const;
+export const RECIPE_LIMITS = { generate: 10, analyze: 25, import: 15 } as const;
 const usage = new Map<string, number>();
 const today = () => new Date().toISOString().slice(0, 10);
-function quota(userId: number, kind: keyof typeof RECIPE_LIMITS) {
+export function quota(userId: number, kind: keyof typeof RECIPE_LIMITS) {
   const key = `${userId}:${kind}:${today()}`;
   if ((usage.get(key) ?? 0) >= RECIPE_LIMITS[kind]) {
     throw new RecipeAiError(kind === "generate"
       ? `That's ${RECIPE_LIMITS.generate} recipe requests today, the daily limit. Try again tomorrow.`
+      : kind === "import"
+      ? `That's ${RECIPE_LIMITS.import} imports today, the daily limit. Try again tomorrow.`
       : `That's ${RECIPE_LIMITS.analyze} ingredient checks today, the daily limit. Try again tomorrow.`, 429);
   }
   return () => {
@@ -32,7 +34,7 @@ function quota(userId: number, kind: keyof typeof RECIPE_LIMITS) {
   };
 }
 
-async function callTool<T>(prompt: string, tool: { name: string; description: string; input_schema: any }, maxTokens: number): Promise<T> {
+export async function callTool<T>(prompt: string | any[], tool: { name: string; description: string; input_schema: any }, maxTokens: number): Promise<T> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) throw new RecipeAiError("AI service is not configured. Contact support.");
   try {
@@ -55,7 +57,7 @@ async function callTool<T>(prompt: string, tool: { name: string; description: st
   }
 }
 
-const INGREDIENT_SCHEMA = {
+export const INGREDIENT_SCHEMA = {
   type: "object",
   properties: {
     text: { type: "string", description: "How it reads in the recipe, e.g. '2 chicken breasts (about 340 g)'" },
@@ -70,7 +72,7 @@ const INGREDIENT_SCHEMA = {
   required: ["text", "name", "grams", "usda_query", "calories", "protein_g", "carbs_g", "fat_g"],
 };
 
-type RawIngredient = { text: string; name: string; grams: number; usda_query: string; calories: number; protein_g: number; carbs_g: number; fat_g: number };
+export type RawIngredient = { text: string; name: string; grams: number; usda_query: string; calories: number; protein_g: number; carbs_g: number; fat_g: number };
 
 // ── USDA lookup (Foundation + SR Legacy generic foods, values per 100 g) ─────
 const usdaCache = new Map<string, Macros | null>();

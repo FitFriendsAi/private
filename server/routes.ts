@@ -32,6 +32,7 @@ import { ChallengeError, type MemberRow } from "./services/challenges.js";
 import { PostError } from "./services/posts.js";
 import { MealError } from "./services/meals.js";
 import { generateRecipes, analyzeIngredients, RecipeAiError } from "./services/recipe-ai.js";
+import { importFromUrl, importFromImages } from "./services/recipe-import.js";
 import { SLOTS, weekStart as mealWeekStart, type Slot } from "../shared/meals.js";
 import { isAudience, REPORT_REASONS, REPORT_HIDE_AT, reasonLabel } from "../shared/posts.js";
 import { mentionsIn, NUDGE_EVERY_HOURS, MAX_NUDGE_TEXT, type NoticeKind } from "../shared/notifications.js";
@@ -3303,6 +3304,22 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       });
       res.json({ recipes: drafts, goal });
     } catch (err) { mealFail(res, err, "Couldn't come up with recipes. Please try again."); }
+  });
+  /** POST /api/recipes/import-url { url } → a draft to review; nothing is saved */
+  app.post("/api/recipes/import-url", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try {
+      if (typeof req.body?.url !== "string" || req.body.url.length > 2000) return res.status(400).json({ message: "Paste a recipe link." });
+      res.json({ recipe: await importFromUrl((req.user as any).id, req.body.url) });
+    } catch (err) { mealFail(res, err, "Couldn't import that recipe. Please try again."); }
+  });
+  /** POST /api/recipes/import-photos { images: [dataUrl] } → a draft to review; nothing is saved */
+  app.post("/api/recipes/import-photos", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    try {
+      const images = Array.isArray(req.body?.images) ? req.body.images : [];
+      res.json({ recipe: await importFromImages((req.user as any).id, images) });
+    } catch (err) { mealFail(res, err, "Couldn't read that recipe. Please try again."); }
   });
   /** POST /api/recipes/analyze { lines: ["1 cup rice", …] } → ingredients with grams and macros */
   app.post("/api/recipes/analyze", async (req, res) => {

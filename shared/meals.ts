@@ -87,7 +87,8 @@ export interface RecipeCard extends Macros {
   tags: string[];
   photoUrl: string | null;
   emoji: string;
-  source: "user" | "ai";
+  /** user: written by them; ai: made by the AI; import: from a link or photos. Only "user" recipes can be shared. */
+  source: "user" | "ai" | "import";
   shared: boolean;
   saved: boolean;
   saves: number;
@@ -97,6 +98,8 @@ export interface RecipeCard extends Macros {
 
 export interface Recipe extends RecipeCard {
   description: string | null;
+  /** Where an imported recipe came from, if it was a link */
+  sourceUrl: string | null;
   ingredients: Ingredient[];
   steps: string[];
 }
@@ -113,6 +116,8 @@ export interface RecipeDraft extends Macros {
   steps: string[];
   /** Pantry items it uses */
   uses: string[];
+  /** Set when imported from a link */
+  sourceUrl?: string | null;
 }
 
 export interface PlanEntry extends Macros {

@@ -1,6 +1,6 @@
 /** One recipe: photo, nutrition, ingredients (marked against your pantry) and method. */
 import { useState } from "react";
-import { View, Text, Pressable, ScrollView, Image, ActivityIndicator, Switch, Alert, Platform } from "react-native";
+import { View, Text, Pressable, ScrollView, Image, ActivityIndicator, Switch, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -80,15 +80,22 @@ export default function RecipeScreen() {
             <Pressable disabled={r.mine} onPress={() => router.push(`/user/${r.author.id}` as any)} style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10, marginBottom: 20 }}>
               <PersonAvatar person={r.author} size={24} />
               <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.text2 }}>
-                {r.mine ? "You" : r.author.name}{r.source === "ai" ? " · made with AI" : ""}{r.saves ? ` · ${r.saves} saved` : ""}
+                {r.mine ? "You" : r.author.name}{r.source === "ai" ? " · made with AI" : r.source === "import" ? " · imported" : ""}{r.saves ? ` · ${r.saves} saved` : ""}
               </Text>
             </Pressable>
 
             {!r.mine || r.source === "ai" ? <Text style={{ fontFamily: "Sora", fontSize: 12.5, color: C.muted, lineHeight: 18, marginBottom: 16 }}>Check the ingredients against your allergies and diet before you cook.</Text> : null}
+            {r.sourceUrl ? <Pressable onPress={() => Linking.openURL(r.sourceUrl!)} style={{ marginBottom: 14 }}><Text style={{ fontFamily: "Sora", fontSize: 12.5, color: C.text2, textDecorationLine: "underline" }}>Source: {new URL(r.sourceUrl).hostname.replace(/^www\./, "")}</Text></Pressable> : null}
             <RecipeBody description={r.description} minutes={r.minutes} servings={r.servings} macros={r} ingredients={r.ingredients} steps={r.steps} />
 
             {r.mine ? (
               <View style={{ marginTop: 28, gap: 14 }}>
+                {r.source !== "user" ? (
+                  <View style={{ backgroundColor: C.card, borderRadius: 16, padding: 16 }}>
+                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.text }}>Private to you</Text>
+                    <Text style={{ fontFamily: "Sora", fontSize: 12.5, color: C.muted, marginTop: 2 }}>The community is for recipes people wrote themselves, so {r.source === "ai" ? "AI-made" : "imported"} recipes stay in your own collection.</Text>
+                  </View>
+                ) : (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: C.card, borderRadius: 16, padding: 16 }}>
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.text }}>Share with the community</Text>
@@ -96,6 +103,7 @@ export default function RecipeScreen() {
                   </View>
                   <Switch value={r.shared} onValueChange={v => patch.mutate({ shared: v })} trackColor={{ true: C.text, false: C.line }} thumbColor={C.bg} {...({ activeThumbColor: C.bg } as any)} />
                 </View>
+                )}
                 <Pressable onPress={() => confirmAction("Delete recipe?", "Delete this recipe? Meals already in your plan stay there.", () => del.mutate(), "Delete")}
                   style={{ flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", paddingVertical: 8 }}>
                   <Trash2 size={16} color={C.danger} /><Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.danger }}>Delete recipe</Text>

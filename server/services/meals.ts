@@ -37,8 +37,10 @@ export interface RecipeInput {
   tags?: string[];
   ingredients: Ingredient[];
   steps: string[];
-  source?: "user" | "ai";
+  source?: "user" | "ai" | "import";
+  /** Only honoured for recipes the person wrote themselves */
   shared?: boolean;
+  sourceUrl?: string | null;
   /** data URL to set, null to remove, undefined to leave alone */
   photo?: string | null;
 }
@@ -90,6 +92,9 @@ export function mealOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor, ready: 
         "deleted_at" timestamp,
         "created_at" timestamp DEFAULT now() NOT NULL
       )`);
+      await db.execute(sql`ALTER TABLE "recipes" ADD COLUMN IF NOT EXISTS "source_url" text`);
+      // Only recipes people wrote themselves are shared with the community
+      await db.execute(sql`UPDATE "recipes" SET "shared" = false, "shared_at" = NULL WHERE "shared" AND "source" <> 'user'`);
       await db.execute(sql`CREATE INDEX IF NOT EXISTS "recipes_user_idx" ON "recipes" ("user_id", "id")`);
       await db.execute(sql`CREATE INDEX IF NOT EXISTS "recipes_shared_idx" ON "recipes" ("shared_at") WHERE "shared" AND "deleted_at" IS NULL`);
       await db.execute(sql`CREATE TABLE IF NOT EXISTS "recipe_saves" (
@@ -258,13 +263,16 @@ export function mealOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor, ready: 
     const count = await one(sql`SELECT count(*)::int AS n FROM "recipes" WHERE "user_id" = ${userId} AND "created_at" > now() - interval '1 day'`);
     if (Number(count?.n ?? 0) >= 50) throw new MealError("That's a lot of recipes today. Try again tomorrow.", 429);
     const key = input.photo ? randomBytes(12).toString("hex") : null;
+    const source = input.source === "ai" ? "ai" : input.source === "import" ? "import" : "user";
+    if (input.shared && source !== "user") throw new MealError("Only recipes you wrote yourself can be shared.");
     const shared = !!input.shared;
+    const sourceUrl = source === "import" && typeof input.sourceUrl === "string" && /^https?:\/\//i.test(input.sourceUrl) ? input.sourceUrl.slice(0, 500) : null;
     const r = await one(sql`INSERT INTO "recipes" ("user_id", "title", "description", "emoji", "minutes", "servings", "tags", "ingredients", "steps",
-        "calories", "protein_g", "carbs_g", "fat_g", "source", "shared", "shared_at", "photo_key", "photo")
+        "calories", "protein_g", "carbs_g", "fat_g", "source", "source_url", "shared", "shared_at", "photo_key", "photo")
       VALUES (${userId}, ${c.title}, ${c.description}, ${c.emoji}, ${c.minutes}, ${c.servings}, ${JSON.stringify(c.tags)}::jsonb,
         ${JSON.stringify(c.ingredients)}::jsonb, ${JSON.stringify(c.steps)}::jsonb,
         ${c.macros.calories}, ${c.macros.proteinG}, ${c.macros.carbsG}, ${c.macros.fatG},
-        ${input.source === "ai" ? "ai" : "user"}, ${shared}, ${shared ? sql`now()` : null}, ${key}, ${input.photo ?? null})
+        ${source}, ${sourceUrl}, ${shared}, ${shared ? sql`now()` : null}, ${key}, ${input.photo ?? null})
       RETURNING "id"`);
     return Number(r.id);
   }
@@ -279,6 +287,7 @@ export function mealOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor, ready: 
       servings: input.servings ?? cur.servings, tags: input.tags ?? cur.tags,
       ingredients: input.ingredients ?? cur.ingredients, steps: input.steps ?? cur.steps, photo: input.photo,
     });
+    if (input.shared && cur.source !== "user") throw new MealError("Only recipes you wrote yourself can be shared.");
     const shared = input.shared === undefined ? !!cur.shared : !!input.shared;
     const photo = input.photo === undefined ? sql`"photo"` : sql`${input.photo}`;
     const key = input.photo === undefined ? sql`"photo_key"` : sql`${input.photo ? randomBytes(12).toString("hex") : null}`;
@@ -301,11 +310,11 @@ export function mealOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor, ready: 
 
   async function recipe(viewerId: number, id: number): Promise<Recipe | null> {
     await ensure();
-    const r = await one(sql`SELECT ${cardCols}, r."description", r."ingredients", r."steps" FROM "recipes" r JOIN "users" u ON u."id" = r."user_id"
+    const r = await one(sql`SELECT ${cardCols}, r."description", r."ingredients", r."steps", r."source_url" FROM "recipes" r JOIN "users" u ON u."id" = r."user_id"
       WHERE r."id" = ${id} AND ${canSee(viewerId)}`);
     if (!r) return null;
     const saved = await savedSet(viewerId, [id]);
-    return { ...toCard(r, viewerId, saved), description: r.description ?? null, ingredients: r.ingredients ?? [], steps: r.steps ?? [] };
+    return { ...toCard(r, viewerId, saved), description: r.description ?? null, sourceUrl: r.source_url ?? null, ingredients: r.ingredients ?? [], steps: r.steps ?? [] };
   }
 
   async function recipes(viewerId: number, o: { scope: "mine" | "saved" | "community"; q?: string; tag?: string; sort?: "new" | "popular"; before?: number; limit?: number }): Promise<RecipeCard[]> {
