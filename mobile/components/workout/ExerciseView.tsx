@@ -1,7 +1,7 @@
 /** The open view for a single exercise: record banner, stats, then one row per set. */
 import { View, Text, Pressable } from "react-native";
 import { ChevronUp, ChevronDown, Repeat, X, Lightbulb, TrendingUp } from "lucide-react-native";
-import { C, inkA } from "@/lib/theme";
+import { C } from "@/lib/theme";
 import { gramsToLbs } from "@/lib/utils";
 import { exerciseStats, type ActiveEx, type Session, type SetActions } from "./model";
 import { CheckCircle, NumberField, RecordBanner, IconButton, AddRemove, NextButton } from "./parts";
@@ -124,14 +124,8 @@ export function ExerciseView({
         return (
           <View key={si} style={{
             backgroundColor: C.card, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 6,
-            borderWidth: 1.5, borderColor: active ? C.text : C.card, overflow: "hidden",
+            borderWidth: 1.5, borderColor: active ? C.text : C.card,
           }}>
-            <Text pointerEvents="none" style={{
-              position: "absolute", right: 8, top: 2,
-              fontFamily: "Sora-Bold", fontSize: 46, color: inkA(0.07), letterSpacing: -2,
-            }}>
-              {String(si + 1).padStart(2, "0")}
-            </Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <CheckCircle
                 done={s.done}
