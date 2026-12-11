@@ -257312,6 +257312,71 @@ var STREAK_WEEK_BADGES = [
 ];
 var VOLUME_THRESHOLDS = [1e4, 5e4, 1e5, 5e5, 1e6];
 var WORKOUT_COUNT_THRESHOLDS = [1, 10, 50, 100, 250, 500];
+var STEPS_DAY_THRESHOLDS = [1e4, 15e3, 2e4, 3e4];
+var STEPS_TOTAL_THRESHOLDS = [1e5, 5e5, 1e6, 5e6, 1e7];
+var STEP_STREAK_THRESHOLDS = [7, 30, 100];
+var LONG_RUN_METERS = [5e3, 1e4, 21097, 42195];
+var LONG_RUN_LABELS = { 5e3: "5K", 1e4: "10K", 21097: "Half Marathon", 42195: "Marathon" };
+var LONG_RUN_TOLERANCE = 0.995;
+var DISTANCE_MILE_THRESHOLDS = [25, 100, 250, 500, 1e3];
+var RUN_COUNT_THRESHOLDS = [1, 10, 50, 100];
+var fmtCount = (n2) => n2 >= 1e6 ? `${n2 / 1e6}M` : n2 >= 1e3 ? `${n2 / 1e3}K` : String(n2);
+function stepBadges() {
+  return [
+    ...STEPS_DAY_THRESHOLDS.map((n2, i2) => ({
+      id: `stepsday_${n2}`,
+      category: "steps",
+      label: `${fmtCount(n2)} Step Day`,
+      description: `Walk ${n2.toLocaleString()} steps in one day`,
+      emoji: "\u{1F45F}",
+      tier: tierFor(i2)
+    })),
+    ...STEPS_TOTAL_THRESHOLDS.map((n2, i2) => ({
+      id: `stepstotal_${n2}`,
+      category: "steps",
+      label: `${fmtCount(n2)} Steps`,
+      description: `Walk ${n2.toLocaleString()} steps in total`,
+      emoji: "\u{1F6B6}",
+      tier: tierFor(i2)
+    })),
+    ...STEP_STREAK_THRESHOLDS.map((n2, i2) => ({
+      id: `stepstreak_${n2}`,
+      category: "steps",
+      label: `${n2}-Day Step Streak`,
+      description: `Hit your daily step goal ${n2} days in a row`,
+      emoji: "\u{1F525}",
+      tier: tierFor(i2)
+    }))
+  ];
+}
+function distanceBadges() {
+  return [
+    ...LONG_RUN_METERS.map((m3, i2) => ({
+      id: `longrun_${m3}`,
+      category: "distance",
+      label: LONG_RUN_LABELS[m3],
+      description: m3 === 5e3 || m3 === 1e4 ? `Log a single run or walk of ${m3 / 1e3} km (${(m3 / 1609.344).toFixed(1)} mi) or more` : `Log a single run or walk of ${(m3 / 1e3).toFixed(1)} km (${(m3 / 1609.344).toFixed(1)} mi) or more`,
+      emoji: "\u{1F3C5}",
+      tier: tierFor(i2)
+    })),
+    ...DISTANCE_MILE_THRESHOLDS.map((n2, i2) => ({
+      id: `distance_${n2}`,
+      category: "distance",
+      label: `${n2.toLocaleString()} Miles`,
+      description: `Cover ${n2.toLocaleString()} miles running and walking in total`,
+      emoji: "\u{1F5FA}\uFE0F",
+      tier: tierFor(i2)
+    })),
+    ...RUN_COUNT_THRESHOLDS.map((n2, i2) => ({
+      id: `runs_${n2}`,
+      category: "distance",
+      label: n2 === 1 ? "First Run" : `${n2} Runs & Walks`,
+      description: n2 === 1 ? "Log your first run or walk" : `Log ${n2} runs or walks`,
+      emoji: "\u23F1\uFE0F",
+      tier: tierFor(i2)
+    }))
+  ];
+}
 function strengthBadges() {
   const out = [];
   for (const [lift, thresholds] of Object.entries(LIFT_THRESHOLDS)) {
@@ -257362,7 +257427,9 @@ var BADGE_CATALOG = [
   ...strengthBadges(),
   ...streakBadges(),
   ...volumeBadges(),
-  ...consistencyBadges()
+  ...consistencyBadges(),
+  ...stepBadges(),
+  ...distanceBadges()
 ];
 var BADGE_BY_ID = Object.fromEntries(
   BADGE_CATALOG.map((b2) => [b2.id, b2])
@@ -257371,11 +257438,54 @@ var BADGE_BY_ID = Object.fromEntries(
 // server/services/badges.ts
 var LBS_PER_GRAM = 1 / 453.592;
 var KG_TO_LBS = 2.20462;
+var DAY_MS = 864e5;
+var METERS_PER_MILE = 1609.344;
+async function activityMetrics(userId) {
+  const [days, runs, goals2] = await Promise.all([
+    storage.getActivity(userId, "2000-01-02", "9999-12-31"),
+    storage.getDistanceEntries(userId, "2000-01-02", "9999-12-31"),
+    storage.getActivityGoals(userId)
+  ]);
+  return activityMetricsFrom(days, runs, goals2.steps > 0 ? goals2.steps : DEFAULT_STEP_GOAL);
+}
+function activityMetricsFrom(days, runs, goal) {
+  let bestDaySteps = 0, totalSteps = 0, stepStreakDays = 0, run = 0, prev = -Infinity;
+  for (const d2 of days) {
+    const steps = d2.steps ?? 0;
+    totalSteps += steps;
+    bestDaySteps = Math.max(bestDaySteps, steps);
+    const t2 = Date.parse(String(d2.date).slice(0, 10) + "T00:00:00Z");
+    if (steps >= goal) {
+      run = t2 - prev === DAY_MS ? run + 1 : 1;
+      prev = t2;
+      stepStreakDays = Math.max(stepStreakDays, run);
+    } else {
+      run = 0;
+      prev = -Infinity;
+    }
+  }
+  const perDay = /* @__PURE__ */ new Map();
+  const at2 = (date2) => {
+    let v2 = perDay.get(date2);
+    if (!v2) perDay.set(date2, v2 = { device: 0, logged: 0 });
+    return v2;
+  };
+  for (const d2 of days) if (d2.distanceM) at2(String(d2.date).slice(0, 10)).device += d2.distanceM;
+  let longestRunM = 0;
+  for (const r2 of runs) {
+    at2(String(r2.date).slice(0, 10)).logged += r2.meters;
+    longestRunM = Math.max(longestRunM, r2.meters);
+  }
+  let meters = 0;
+  for (const v2 of perDay.values()) meters += Math.max(v2.device, v2.logged);
+  return { bestDaySteps, totalSteps, stepStreakDays, longestRunM, totalMiles: Math.round(meters / METERS_PER_MILE * 10) / 10, runCount: runs.length };
+}
 async function computeBadgeMetrics(userId) {
-  const [allSets, allWorkouts, weekly] = await Promise.all([
+  const [allSets, allWorkouts, weekly, activity] = await Promise.all([
     storage.getAllSetsWithExerciseNames(userId),
     storage.getWorkouts(userId, 5e3),
-    storage.getWeeklyStreak(userId)
+    storage.getWeeklyStreak(userId),
+    activityMetrics(userId)
   ]);
   const lifts = {};
   for (const [lift, matcher] of Object.entries(LIFT_MATCHERS)) {
@@ -257392,7 +257502,8 @@ async function computeBadgeMetrics(userId) {
     lifts,
     streakWeeks: weekly.weeks,
     volumeLbs: allSets.reduce((sum, s2) => sum + s2.weightGrams * LBS_PER_GRAM * s2.reps, 0),
-    workouts: allWorkouts.length
+    workouts: allWorkouts.length,
+    ...activity
   };
 }
 function badgeProgress(id, m3) {
@@ -257405,6 +257516,15 @@ function badgeProgress(id, m3) {
   }
   if (kind2 === "volume") return { current: Math.round(m3.volumeLbs), target: n2, unit: "lb" };
   if (kind2 === "workouts") return { current: m3.workouts, target: n2, unit: "workouts" };
+  if (kind2 === "stepsday") return { current: m3.bestDaySteps, target: n2, unit: "steps" };
+  if (kind2 === "stepstotal") return { current: m3.totalSteps, target: n2, unit: "steps" };
+  if (kind2 === "stepstreak") return { current: m3.stepStreakDays, target: n2, unit: "days" };
+  if (kind2 === "longrun") {
+    const km = m3.longestRunM >= n2 * LONG_RUN_TOLERANCE ? n2 / 1e3 : Math.round(m3.longestRunM / 100) / 10;
+    return { current: km, target: n2 / 1e3, unit: "km" };
+  }
+  if (kind2 === "distance") return { current: m3.totalMiles, target: n2, unit: "mi" };
+  if (kind2 === "runs") return { current: m3.runCount, target: n2, unit: "runs" };
   return null;
 }
 async function checkAndAwardBadges(userId, metrics) {
@@ -260718,8 +260838,12 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     if (b2.distanceM !== void 0) await storage.replaceDistanceEntries(req.user.id, date2, b2.distanceM);
     if (!Object.keys(values).length && b2.distanceM === void 0) return res.status(400).json({ message: "Nothing to save" });
     if (Object.keys(values).length) await storage.upsertActivity(req.user.id, date2, values);
+    awardActivityBadges(req.user.id);
     res.json({ ok: true });
   });
+  const awardActivityBadges = (userId) => {
+    void checkAndAwardBadges(userId).catch((err) => console.warn("[activity] badge check failed:", err?.message ?? err));
+  };
   const distEntry = external_exports.object({
     meters: external_exports.number().positive().max(5e5),
     durationSec: external_exports.number().int().min(1).max(48 * 3600).nullable().optional()
@@ -260731,7 +260855,9 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       return res.status(400).json({ message: "Invalid entry" });
     }
     const { date: date2, meters, durationSec } = parsed.data;
-    res.status(201).json(await storage.addDistanceEntry(req.user.id, date2, meters, durationSec ?? null));
+    const entry = await storage.addDistanceEntry(req.user.id, date2, meters, durationSec ?? null);
+    awardActivityBadges(req.user.id);
+    res.status(201).json(entry);
   });
   app2.patch("/api/activity/distance/:id", async (req, res) => {
     if (!requireAuth(req, res)) return;
@@ -260739,6 +260865,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     if (!parsed.success || !Object.keys(parsed.data).length) return res.status(400).json({ message: "Invalid entry" });
     const row = await storage.updateDistanceEntry(Number(req.params.id), req.user.id, parsed.data);
     if (!row) return res.sendStatus(404);
+    awardActivityBadges(req.user.id);
     res.json(row);
   });
   app2.delete("/api/activity/distance/:id", async (req, res) => {
@@ -260829,6 +260956,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     if (kcal != null && kcal >= 0 && kcal <= 15e3) Object.assign(values, { activeKcal: Math.round(kcal), activeKcalSource: "apple_health" });
     if (!Object.keys(values).length) return res.status(400).json({ message: "No steps, sleep, distance or calories in the request" });
     await storage.upsertActivity(userId, date2, values);
+    awardActivityBadges(userId);
     res.json({ ok: true, date: date2, saved: Object.keys(values).filter((k2) => !k2.endsWith("Source")) });
   });
   app2.get("/api/friends/distance-leaderboard", async (req, res) => {

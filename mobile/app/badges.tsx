@@ -22,13 +22,17 @@ const NATIVE = Platform.OS !== "web";
 const SEEN_KEY = "trophy_seen_ids";
 const CATEGORY_LABELS: Record<BadgeCategory, string> = {
   strength: "Strength", streak: "Streaks", volume: "Volume", consistency: "Consistency",
+  steps: "Steps", distance: "Running & walking",
 };
-const CATEGORY_ORDER: BadgeCategory[] = ["strength", "streak", "volume", "consistency"];
+const CATEGORY_ORDER: BadgeCategory[] = ["strength", "streak", "volume", "consistency", "steps", "distance"];
 
 const frac = (p: Progress) => (p && p.target > 0 ? Math.max(0, Math.min(1, p.current / p.target)) : 0);
 function fmtAmount(v: number, unit: string): string {
   if (unit === "lb" && v >= 10_000) return `${v >= 1_000_000 ? (v / 1_000_000).toFixed(1) + "M" : Math.round(v / 1000) + "K"} lb`;
   if (unit === "lb") return `${Math.round(v * 10) / 10} lb`;
+  if (unit === "km" || unit === "mi") return `${Math.round(v * 10) / 10} ${unit}`;
+  if (unit === "steps") return `${v >= 1_000_000 ? +(v / 1_000_000).toFixed(1) + "M" : Math.round(v).toLocaleString()} steps`;
+  if (unit === "days" || unit === "runs") return `${Math.round(v)} ${Math.round(v) === 1 ? unit.slice(0, -1) : unit}`;
   return `${Math.round(v)} ${unit}`;
 }
 const toGo = (p: Progress) => (p ? `${fmtAmount(Math.max(0, p.target - p.current), p.unit)} to go` : "");

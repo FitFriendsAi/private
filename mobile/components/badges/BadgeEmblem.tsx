@@ -2,7 +2,7 @@
  * Line-drawn badge emblems for the Trophy Case: one emblem per badge family,
  * drawn with a single thin stroke, and 1–5 small stars underneath for the tier.
  */
-import Svg, { Path, Circle, Rect } from "react-native-svg";
+import Svg, { Path, Circle, Rect, Ellipse } from "react-native-svg";
 import { View } from "react-native";
 import type { BadgeTier } from "@shared/badges";
 
@@ -31,12 +31,26 @@ function sealPath(cx: number, cy: number, r: number, bumps = 12): string {
   return `M${pts.join(" L")} Z`;
 }
 
-type Family = "bench" | "squat" | "deadlift" | "ohp" | "curl" | "streak" | "volume" | "workouts" | "first";
+type Family = "bench" | "squat" | "deadlift" | "ohp" | "curl" | "streak" | "volume" | "workouts" | "first"
+  | "steps" | "stepstreak" | "longrun" | "distance" | "runs";
+
+const FAMILIES = ["bench", "squat", "deadlift", "ohp", "curl", "streak", "volume", "workouts", "stepstreak", "longrun", "distance", "runs"];
 
 function familyOf(id: string): Family {
   if (id === "workouts_1") return "first";
   const f = id.split("_")[0];
-  return (["bench", "squat", "deadlift", "ohp", "curl", "streak", "volume", "workouts"].includes(f) ? f : "workouts") as Family;
+  if (f === "stepsday" || f === "stepstotal") return "steps";
+  return (FAMILIES.includes(f) ? f : "workouts") as Family;
+}
+
+/** One footprint (sole + toes) centred on (cx, cy). */
+function Foot({ cx, cy, sole, toes }: { cx: number; cy: number; sole: object; toes: object }) {
+  return (<>
+    <Ellipse cx={cx} cy={cy} rx={6.5} ry={10} {...sole} />
+    <Circle cx={cx - 4.5} cy={cy - 14} r={2} {...toes} />
+    <Circle cx={cx} cy={cy - 15.5} r={2} {...toes} />
+    <Circle cx={cx + 4.5} cy={cy - 14} r={2} {...toes} />
+  </>);
 }
 
 /** Gold used to fill earned emblems. */
@@ -100,6 +114,38 @@ function Emblem({ family, color, sw, fill }: { family: Family; color: string; sw
         <Rect x={43} y={25} width={8} height={30} {...gold} />
         <Path d="M12 30 L25 18 L33 24 L50 9" {...p} />
         <Path d="M42 9 H50 V17" {...p} />
+      </>);
+    case "steps": // two footprints: gold soles, black toes
+      return (<>
+        <Foot cx={23} cy={42} sole={gold} toes={ink} />
+        <Foot cx={41} cy={30} sole={gold} toes={ink} />
+      </>);
+    case "stepstreak": // gold seal with a black footprint
+      return (<>
+        <Path d={sealPath(32, 32, 26)} {...gold} />
+        <Foot cx={32} cy={37} sole={ink} toes={ink} />
+      </>);
+    case "longrun": // race bib: black bib, gold number panel, pins at the corners
+      return (<>
+        <Rect x={10} y={14} width={44} height={36} rx={4} {...ink} />
+        <Rect x={17} y={22} width={30} height={20} rx={2} {...gold} />
+        <Path d="M25 28 H39 M25 36 H35" {...p} />
+        {[[14, 18], [50, 18], [14, 46], [50, 46]].map(([x, y]) => <Circle key={`${x}${y}`} cx={x} cy={y} r={1.6} {...p} />)}
+      </>);
+    case "distance": // gold disc, a winding route ending at a black pin
+      return (<>
+        <Circle cx={32} cy={32} r={26} {...gold} />
+        <Path d="M14 46 C22 46 22 36 30 36 C38 36 38 28 44 26" {...p} strokeDasharray="3 3.5" />
+        <Path d="M44 27 C40 22 38 19.5 38 16.5 C38 13 40.7 10.5 44 10.5 C47.3 10.5 50 13 50 16.5 C50 19.5 48 22 44 27 Z" {...ink} />
+        <Circle cx={14} cy={46} r={2.2} {...p} />
+      </>);
+    case "runs": // stopwatch: gold face, black button and hand
+      return (<>
+        <Rect x={28} y={5} width={8} height={5} rx={1.5} {...ink} />
+        <Path d="M32 10 V13 M46 15 L49 12" {...p} />
+        <Circle cx={32} cy={36} r={21} {...gold} />
+        <Path d="M32 36 L32 23 M32 36 L40 41" {...p} {...(fill ? { stroke: fill.ink, strokeWidth: sw * 1.4 } : {})} />
+        <Circle cx={32} cy={36} r={2} {...ink} />
       </>);
     case "first": // gold flag on a black pole
       return (<>

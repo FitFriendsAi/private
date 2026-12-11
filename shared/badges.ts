@@ -6,7 +6,7 @@
  * trophy-case UI (mobile/app/badges.tsx) so both read from the same list.
  */
 
-export type BadgeCategory = "strength" | "streak" | "volume" | "consistency";
+export type BadgeCategory = "strength" | "streak" | "volume" | "consistency" | "steps" | "distance";
 export type BadgeTier = "bronze" | "silver" | "gold" | "platinum" | "diamond";
 
 export interface BadgeDef {
@@ -78,6 +78,62 @@ export const VOLUME_THRESHOLDS = [10_000, 50_000, 100_000, 500_000, 1_000_000];
 // ── Total workouts ever logged ───────────────────────────────────────────────
 export const WORKOUT_COUNT_THRESHOLDS = [1, 10, 50, 100, 250, 500];
 
+// ── Steps (daily totals from Apple Health or typed in) ──────────────────────
+export const STEPS_DAY_THRESHOLDS = [10_000, 15_000, 20_000, 30_000];
+export const STEPS_TOTAL_THRESHOLDS = [100_000, 500_000, 1_000_000, 5_000_000, 10_000_000];
+/** Days in a row hitting the daily step goal. */
+export const STEP_STREAK_THRESHOLDS = [7, 30, 100];
+
+// ── Running & walking ───────────────────────────────────────────────────────
+/** Longest single logged run or walk, in meters: 5K, 10K, half and full marathon. */
+export const LONG_RUN_METERS = [5000, 10000, 21097, 42195];
+const LONG_RUN_LABELS: Record<number, string> = { 5000: "5K", 10000: "10K", 21097: "Half Marathon", 42195: "Marathon" };
+/** A distance typed as 3.1 mi is 4,989 m: count it as a 5K (and 6.2 mi as a 10K, and so on). */
+export const LONG_RUN_TOLERANCE = 0.995;
+/** Lifetime miles covered running and walking. */
+export const DISTANCE_MILE_THRESHOLDS = [25, 100, 250, 500, 1000];
+/** Runs and walks logged one at a time. */
+export const RUN_COUNT_THRESHOLDS = [1, 10, 50, 100];
+
+const fmtCount = (n: number) => n >= 1_000_000 ? `${n / 1_000_000}M` : n >= 1000 ? `${n / 1000}K` : String(n);
+
+function stepBadges(): BadgeDef[] {
+  return [
+    ...STEPS_DAY_THRESHOLDS.map((n, i) => ({
+      id: `stepsday_${n}`, category: "steps" as const, label: `${fmtCount(n)} Step Day`,
+      description: `Walk ${n.toLocaleString()} steps in one day`, emoji: "👟", tier: tierFor(i),
+    })),
+    ...STEPS_TOTAL_THRESHOLDS.map((n, i) => ({
+      id: `stepstotal_${n}`, category: "steps" as const, label: `${fmtCount(n)} Steps`,
+      description: `Walk ${n.toLocaleString()} steps in total`, emoji: "🚶", tier: tierFor(i),
+    })),
+    ...STEP_STREAK_THRESHOLDS.map((n, i) => ({
+      id: `stepstreak_${n}`, category: "steps" as const, label: `${n}-Day Step Streak`,
+      description: `Hit your daily step goal ${n} days in a row`, emoji: "🔥", tier: tierFor(i),
+    })),
+  ];
+}
+
+function distanceBadges(): BadgeDef[] {
+  return [
+    ...LONG_RUN_METERS.map((m, i) => ({
+      id: `longrun_${m}`, category: "distance" as const, label: LONG_RUN_LABELS[m],
+      description: m === 5000 || m === 10000
+        ? `Log a single run or walk of ${m / 1000} km (${(m / 1609.344).toFixed(1)} mi) or more`
+        : `Log a single run or walk of ${(m / 1000).toFixed(1)} km (${(m / 1609.344).toFixed(1)} mi) or more`,
+      emoji: "🏅", tier: tierFor(i),
+    })),
+    ...DISTANCE_MILE_THRESHOLDS.map((n, i) => ({
+      id: `distance_${n}`, category: "distance" as const, label: `${n.toLocaleString()} Miles`,
+      description: `Cover ${n.toLocaleString()} miles running and walking in total`, emoji: "🗺️", tier: tierFor(i),
+    })),
+    ...RUN_COUNT_THRESHOLDS.map((n, i) => ({
+      id: `runs_${n}`, category: "distance" as const, label: n === 1 ? "First Run" : `${n} Runs & Walks`,
+      description: n === 1 ? "Log your first run or walk" : `Log ${n} runs or walks`, emoji: "⏱️", tier: tierFor(i),
+    })),
+  ];
+}
+
 function strengthBadges(): BadgeDef[] {
   const out: BadgeDef[] = [];
   for (const [lift, thresholds] of Object.entries(LIFT_THRESHOLDS)) {
@@ -135,6 +191,8 @@ export const BADGE_CATALOG: BadgeDef[] = [
   ...streakBadges(),
   ...volumeBadges(),
   ...consistencyBadges(),
+  ...stepBadges(),
+  ...distanceBadges(),
 ];
 
 export const BADGE_BY_ID: Record<string, BadgeDef> = Object.fromEntries(

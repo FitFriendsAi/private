@@ -3177,8 +3177,14 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     if (b.distanceM !== undefined) await storage.replaceDistanceEntries((req.user as any).id, date, b.distanceM);
     if (!Object.keys(values).length && b.distanceM === undefined) return res.status(400).json({ message: "Nothing to save" });
     if (Object.keys(values).length) await storage.upsertActivity((req.user as any).id, date, values);
+    awardActivityBadges((req.user as any).id);
     res.json({ ok: true });
   });
+
+  /** Step and distance badges, checked in the background after activity is saved. */
+  const awardActivityBadges = (userId: number) => {
+    void checkAndAwardBadges(userId).catch(err => console.warn("[activity] badge check failed:", err?.message ?? err));
+  };
 
   // ── Logged runs/walks: several a day, each with an optional time ──
   const distEntry = z.object({
@@ -3194,7 +3200,9 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       return res.status(400).json({ message: "Invalid entry" });
     }
     const { date, meters, durationSec } = parsed.data;
-    res.status(201).json(await storage.addDistanceEntry((req.user as any).id, date, meters, durationSec ?? null));
+    const entry = await storage.addDistanceEntry((req.user as any).id, date, meters, durationSec ?? null);
+    awardActivityBadges((req.user as any).id);
+    res.status(201).json(entry);
   });
 
   /** PATCH /api/activity/distance/:id { meters?, durationSec? } */
@@ -3204,6 +3212,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     if (!parsed.success || !Object.keys(parsed.data).length) return res.status(400).json({ message: "Invalid entry" });
     const row = await storage.updateDistanceEntry(Number(req.params.id), (req.user as any).id, parsed.data);
     if (!row) return res.sendStatus(404);
+    awardActivityBadges((req.user as any).id);
     res.json(row);
   });
 
@@ -3306,6 +3315,7 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
 
     if (!Object.keys(values).length) return res.status(400).json({ message: "No steps, sleep, distance or calories in the request" });
     await storage.upsertActivity(userId, date, values);
+    awardActivityBadges(userId);
     res.json({ ok: true, date, saved: Object.keys(values).filter(k => !k.endsWith("Source")) });
   });
 
