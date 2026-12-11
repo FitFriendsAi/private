@@ -30,9 +30,11 @@ const AXES = [
 ] as const;
 type Axis = typeof AXES[number]["key"];
 
-type Side = { workouts: number; minutes: number; volumeLbs: number; split: Record<Axis, number> };
+type Totals = { workouts: number; minutes: number; volumeLbs: number };
+type Gain = { name: string; pct: number; fromLbs: number; toLbs: number } | null;
+type Side = Totals & { previous: Totals | null; split: Record<Axis, number>; bestGain: Gain };
 type Stats = { period: number; me: Side; friend: Side; common: { name: string; muscle: string; meSets: number; friendSets: number }[] };
-type ExSide = { e1rmLbs: number; heaviestLbs: number; bestSetLbs: number; bestSetText: string; mostReps: number; sets: number; sessions: number } | null;
+type ExSide = { heaviestLbs: number; bestSetLbs: number; bestSetText: string; mostReps: number; sets: number; sessions: number; perBodyweight: number | null; gainPct: number | null } | null;
 type ExCompare = { name: string; muscle: string; me: ExSide; friend: ExSide };
 
 const ME = C.text;
@@ -45,6 +47,23 @@ const fmtTime = (min: number) => {
 };
 const fmtLbs = (n: number) => `${n.toLocaleString()} lbs`;
 const titleCase = (s: string) => s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
+
+/** Each person's own change vs the previous period, in %. */
+function change(cur: number, prev: number | undefined | null): number | null {
+  if (prev == null || prev <= 0) return null;
+  return Math.round(((cur - prev) / prev) * 100);
+}
+const fmtPct = (n: number) => `${n > 0 ? "+" : ""}${n}%`;
+
+function ChangeTag({ pct }: { pct: number | null | undefined }) {
+  if (pct == null) return <Text style={{ width: 48, textAlign: "right", fontFamily: "Sora", fontSize: 11, color: C.faint }}>—</Text>;
+  const up = pct >= 0;
+  return (
+    <Text style={{ width: 48, textAlign: "right", fontFamily: "Sora-Medium", fontSize: 11, color: up ? C.text2 : C.danger }}>
+      {up ? "▲" : "▼"}{Math.abs(pct)}%
+    </Text>
+  );
+}
 
 /** How far ahead the leader is, from your side: positive when you lead. */
 function lead(me: number, them: number): number | null {
@@ -66,27 +85,34 @@ function LeadTag({ me, them }: { me: number; them: number }) {
   );
 }
 
-function PairBars({ label, me, them, format, meP, themP }: {
+function PairBars({ label, me, them, format, meP, themP, meChange, themChange, showChange, meNote, themNote, hideLead }: {
   label: string; me: number; them: number; format: (n: number) => string; meP: any; themP: any;
+  /** Each person's own % change vs their previous period (shown in a column on the right) */
+  meChange?: number | null; themChange?: number | null; showChange?: boolean;
+  meNote?: string; themNote?: string; hideLead?: boolean;
 }) {
   const max = Math.max(me, them, 1);
-  const row = (v: number, color: string, person: any, bold: boolean) => (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 8 }}>
-      {person ? <PersonAvatar person={person} size={22} /> : <View style={{ width: 22 }} />}
-      <View style={{ flex: 1 }}>
-        <View style={{ height: 10, borderRadius: 5, backgroundColor: color, width: `${Math.max((v / max) * 100, v > 0 ? 3 : 1.5)}%` as any }} />
+  const row = (v: number, color: string, person: any, bold: boolean, chg: number | null | undefined, note?: string) => (
+    <View style={{ marginTop: 8 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        {person ? <PersonAvatar person={person} size={22} /> : <View style={{ width: 22 }} />}
+        <View style={{ flex: 1 }}>
+          <View style={{ height: 10, borderRadius: 5, backgroundColor: color, width: `${Math.max((Math.max(v, 0) / max) * 100, v > 0 ? 3 : 1.5)}%` as any }} />
+        </View>
+        <Text numberOfLines={1} style={{ minWidth: 44, flexShrink: 0, textAlign: "right", fontFamily: bold ? "Sora-SemiBold" : "Sora", fontSize: 13, color: bold ? C.text : C.muted }}>{format(v)}</Text>
+        {showChange ? <ChangeTag pct={chg} /> : null}
       </View>
-      <Text numberOfLines={1} style={{ minWidth: 44, flexShrink: 0, textAlign: "right", fontFamily: bold ? "Sora-SemiBold" : "Sora", fontSize: 13, color: bold ? C.text : C.muted }}>{format(v)}</Text>
+      {note ? <Text numberOfLines={1} style={{ fontFamily: "Sora", fontSize: 11, color: C.muted, marginLeft: 32, marginTop: 3 }}>{note}</Text> : null}
     </View>
   );
   return (
     <View style={{ marginBottom: 20 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.text }}>{label}</Text>
-        <LeadTag me={me} them={them} />
+        {hideLead ? null : <LeadTag me={me} them={them} />}
       </View>
-      {row(me, ME, meP, me >= them)}
-      {row(them, THEM, themP, them > me)}
+      {row(me, ME, meP, me >= them, meChange, meNote)}
+      {row(them, THEM, themP, them > me, themChange, themNote)}
     </View>
   );
 }
@@ -128,11 +154,26 @@ function ExerciseSheet({ friendId, name, meP, themP, onClose }: { friendId: numb
     queryFn: () => apiRequest("GET", `/api/friends/${friendId}/compare/exercise?name=${encodeURIComponent(name!)}`),
     enabled: !!name,
   });
+  const [mode, setMode] = useState<"actual" | "fair">("actual");
   const me = data?.me, them = data?.friend;
   const weighted = (me?.heaviestLbs ?? 0) > 0 || (them?.heaviestLbs ?? 0) > 0;
-  const score = (s: ExSide) => !s ? 0 : weighted ? (s.e1rmLbs || s.heaviestLbs) : s.mostReps;
-  const winner = me && them && score(me) !== score(them) ? (score(me) > score(them) ? "me" : "them") : null;
+  const fair = weighted && mode === "fair";
+  const bothBw = me?.perBodyweight != null && them?.perBodyweight != null;
+  // Actual: heaviest weight actually lifted (most reps for bodyweight moves).
+  // Fair: heaviest ÷ bodyweight, or each person's own gain when a weigh-in is missing.
+  const score = (s: ExSide): number => {
+    if (!s) return 0;
+    if (!weighted) return s.mostReps;
+    if (!fair) return s.heaviestLbs;
+    return bothBw ? s.perBodyweight ?? 0 : s.gainPct ?? 0;
+  };
+  const tie = (s: ExSide) => s?.bestSetLbs ?? 0;
+  const winner = me && them
+    ? score(me) !== score(them) ? (score(me) > score(them) ? "me" : "them")
+      : !fair && tie(me) !== tie(them) ? (tie(me) > tie(them) ? "me" : "them") : null
+    : null;
   const lbs = (n: number) => `${n.toLocaleString()} lbs`;
+  const themName = themP?.name?.split(" ")[0] ?? "them";
 
   const person = (p: any, isWinner: boolean, mine: boolean) => (
     <View style={{ flex: 1, alignItems: "center" }}>
@@ -156,7 +197,8 @@ function ExerciseSheet({ friendId, name, meP, themP, onClose }: { friendId: numb
       <View style={{ backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 36, maxHeight: "85%" }}>
         <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 16 }}>
           <View style={{ flex: 1, paddingRight: 12 }}>
-            <Text style={{ fontFamily: "Sora-Bold", fontSize: 20, color: C.text }}>{name}</Text>
+            <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, letterSpacing: 1, color: C.muted }}>STRENGTH</Text>
+            <Text style={{ fontFamily: "Sora-Bold", fontSize: 20, color: C.text, marginTop: 2 }}>{name}</Text>
             {data?.muscle ? <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.muted, marginTop: 2 }}>{titleCase(data.muscle)} · all time</Text> : null}
           </View>
           <Pressable onPress={onClose} hitSlop={10}><X size={22} color={C.text} /></Pressable>
@@ -170,21 +212,43 @@ function ExerciseSheet({ friendId, name, meP, themP, onClose }: { friendId: numb
               <Text style={{ fontFamily: "Sora-Bold", fontSize: 13, color: C.muted }}>VS</Text>
               {person(themP, winner === "them", false)}
             </View>
-            {weighted ? (
+            {weighted && (
+              <View style={{ flexDirection: "row", backgroundColor: C.card, borderRadius: 999, padding: 3, marginBottom: 18 }}>
+                {(["actual", "fair"] as const).map(m => (
+                  <Pressable key={m} onPress={() => setMode(m)}
+                    style={{ flex: 1, paddingVertical: 8, borderRadius: 999, alignItems: "center", backgroundColor: mode === m ? C.text : "transparent" }}>
+                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: mode === m ? C.bg : C.muted }}>{m === "actual" ? "Actual" : "Fair"}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+            {!weighted ? (
               <>
-                <PairBars label="Est. one-rep max" me={me?.e1rmLbs ?? 0} them={them?.e1rmLbs ?? 0} format={lbs} meP={meP} themP={themP} />
+                <PairBars label="Most reps in a set" me={me?.mostReps ?? 0} them={them?.mostReps ?? 0} format={n => `${n} reps`} meP={meP} themP={themP} />
+                <PairBars label="Sessions" me={me?.sessions ?? 0} them={them?.sessions ?? 0} format={n => String(n)} meP={meP} themP={themP} />
+              </>
+            ) : !fair ? (
+              <>
                 <PairBars label="Heaviest weight" me={me?.heaviestLbs ?? 0} them={them?.heaviestLbs ?? 0} format={lbs} meP={meP} themP={themP} />
-                <PairBars label="Best set (volume)" me={me?.bestSetLbs ?? 0} them={them?.bestSetLbs ?? 0} format={lbs} meP={meP} themP={themP} />
+                <PairBars label="Best set (volume)" me={me?.bestSetLbs ?? 0} them={them?.bestSetLbs ?? 0} format={lbs} meP={meP} themP={themP}
+                  meNote={me?.bestSetText || undefined} themNote={them?.bestSetText || undefined} />
+                <PairBars label="Sessions" me={me?.sessions ?? 0} them={them?.sessions ?? 0} format={n => String(n)} meP={meP} themP={themP} />
               </>
             ) : (
-              <PairBars label="Most reps in a set" me={me?.mostReps ?? 0} them={them?.mostReps ?? 0} format={n => `${n} reps`} meP={meP} themP={themP} />
+              <>
+                {bothBw ? (
+                  <PairBars label="Heaviest weight × bodyweight" me={me!.perBodyweight!} them={them!.perBodyweight!} format={n => `${n.toFixed(2)}×`} meP={meP} themP={themP} />
+                ) : (
+                  <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted, lineHeight: 18, marginBottom: 16 }}>
+                    Bodyweight comparison needs a weigh-in from {me?.perBodyweight == null && them?.perBodyweight == null ? "both of you" : me?.perBodyweight == null ? "you" : themName}.
+                  </Text>
+                )}
+                <PairBars label="Gain since first session" me={me?.gainPct ?? 0} them={them?.gainPct ?? 0} format={fmtPct} meP={meP} themP={themP} hideLead />
+                <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted, lineHeight: 18 }}>
+                  Fair compares you to your own body and starting point, so size and experience matter less. Heaviest weight is from any set, warm-ups left out.
+                </Text>
+              </>
             )}
-            <PairBars label="Sessions" me={me?.sessions ?? 0} them={them?.sessions ?? 0} format={n => String(n)} meP={meP} themP={themP} />
-            {weighted && (me?.bestSetText || them?.bestSetText) ? (
-              <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted, lineHeight: 18 }}>
-                Best sets: you {me?.bestSetText || "—"}, {themP?.name?.split(" ")[0] ?? "them"} {them?.bestSetText || "—"}. One-rep max is estimated from sets of 12 reps or fewer.
-              </Text>
-            ) : null}
           </ScrollView>
         )}
       </View>
@@ -292,9 +356,29 @@ export default function CompareScreen() {
             {/* Stats */}
             <View style={{ backgroundColor: C.card, borderRadius: 20, padding: 18, paddingBottom: 0, marginBottom: 16 }}>
               <SectionTitle>{period === 9999 ? "Stats · all time" : `Stats · last ${periodLabel}`}</SectionTitle>
-              <PairBars label="Workouts" me={stats.me.workouts} them={stats.friend.workouts} format={n => String(n)} meP={me} themP={friend} />
-              <PairBars label="Workout time" me={stats.me.minutes} them={stats.friend.minutes} format={fmtTime} meP={me} themP={friend} />
-              <PairBars label="Total volume" me={stats.me.volumeLbs} them={stats.friend.volumeLbs} format={fmtLbs} meP={me} themP={friend} />
+              {(() => {
+                const showChange = stats.me.previous != null;
+                const chg = (side: Side, key: keyof Totals) => change(side[key], side.previous?.[key]);
+                const gainNote = (g: Gain) => g ? `${g.name} · ${g.fromLbs} → ${g.toLbs} lbs` : "No gain to show on a shared exercise";
+                return (
+                  <>
+                    <PairBars label="Workouts" me={stats.me.workouts} them={stats.friend.workouts} format={n => String(n)} meP={me} themP={friend}
+                      showChange={showChange} meChange={chg(stats.me, "workouts")} themChange={chg(stats.friend, "workouts")} />
+                    <PairBars label="Workout time" me={stats.me.minutes} them={stats.friend.minutes} format={fmtTime} meP={me} themP={friend}
+                      showChange={showChange} meChange={chg(stats.me, "minutes")} themChange={chg(stats.friend, "minutes")} />
+                    <PairBars label="Total volume" me={stats.me.volumeLbs} them={stats.friend.volumeLbs} format={fmtLbs} meP={me} themP={friend}
+                      showChange={showChange} meChange={chg(stats.me, "volumeLbs")} themChange={chg(stats.friend, "volumeLbs")} />
+                    <PairBars label="Biggest gain on a shared exercise" hideLead
+                      me={stats.me.bestGain?.pct ?? 0} them={stats.friend.bestGain?.pct ?? 0} format={fmtPct} meP={me} themP={friend}
+                      meNote={gainNote(stats.me.bestGain)} themNote={gainNote(stats.friend.bestGain)} />
+                    {showChange && (
+                      <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted, marginTop: -8, marginBottom: 16, lineHeight: 16 }}>
+                        ▲▼ is each person's change from the {periodLabel} before. Biggest gain compares the heaviest weight in this period with the best before it.
+                      </Text>
+                    )}
+                  </>
+                );
+              })()}
             </View>
 
             {/* Exercises in common */}

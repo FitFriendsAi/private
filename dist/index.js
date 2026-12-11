@@ -259835,46 +259835,86 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     }
     return { userId, friendId };
   }
-  async function periodStats(userId, sinceStr) {
-    const [sessions, sets] = await Promise.all([storage.getTrainingSessions(userId), storage.getNamedSets(userId)]);
-    const inWindow = sessions.filter((s2) => s2.date >= sinceStr);
-    const split = Object.fromEntries(SPLIT_AXES.map((a2) => [a2, 0]));
-    for (const s2 of sets) {
-      if (s2.date < sinceStr) continue;
-      const a2 = splitAxis(s2.muscle);
-      if (a2) split[a2]++;
-    }
-    const byExercise = /* @__PURE__ */ new Map();
-    for (const s2 of sets) {
-      const k2 = exKey(s2.name);
-      const cur = byExercise.get(k2) ?? { name: s2.name, muscle: s2.muscle, sets: 0 };
-      cur.sets++;
-      byExercise.set(k2, cur);
-    }
+  function liftGain(sets, sinceStr) {
+    const byDate = /* @__PURE__ */ new Map();
+    for (const s2 of sets) if (s2.weightGrams > 0) byDate.set(s2.date, Math.max(byDate.get(s2.date) ?? 0, s2.weightGrams));
+    const dates = [...byDate.keys()].sort();
+    const before = dates.filter((d2) => d2 < sinceStr);
+    const during = dates.filter((d2) => d2 >= sinceStr);
+    if (during.length === 0) return null;
+    let base;
+    if (before.length) base = Math.max(...before.map((d2) => byDate.get(d2)));
+    else if (during.length >= 2) base = byDate.get(during[0]);
+    else return null;
+    const best = Math.max(...during.map((d2) => byDate.get(d2)));
+    if (base <= 0) return null;
+    return { pct: Math.round((best - base) / base * 100), fromLbs: Math.round(base * LBS), toLbs: Math.round(best * LBS) };
+  }
+  function windowTotals(sessions, from, to) {
+    const w2 = sessions.filter((s2) => s2.date >= from && s2.date < to);
     return {
-      workouts: inWindow.length,
-      minutes: Math.round(inWindow.reduce((t2, s2) => t2 + (s2.minutes || 0), 0)),
-      volumeLbs: Math.round(inWindow.reduce((t2, s2) => t2 + (s2.volumeGrams || 0), 0) * LBS),
-      split,
-      byExercise
+      workouts: w2.length,
+      minutes: Math.round(w2.reduce((t2, s2) => t2 + (s2.minutes || 0), 0)),
+      volumeLbs: Math.round(w2.reduce((t2, s2) => t2 + (s2.volumeGrams || 0), 0) * LBS)
     };
   }
   app2.get("/api/friends/:id/compare/stats", async (req, res) => {
     const ids = await compareFriendAccess(req, res);
     if (!ids) return;
     const periodDays = Math.max(1, Math.min(Number(req.query.period) || 30, 9999));
-    const since = /* @__PURE__ */ new Date();
-    since.setDate(since.getDate() - periodDays);
-    const sinceStr = periodDays >= 9999 ? "0000-00-00" : since.toISOString().slice(0, 10);
-    const [me2, fr2] = await Promise.all([periodStats(ids.userId, sinceStr), periodStats(ids.friendId, sinceStr)]);
-    const common = [];
-    for (const [k2, mine] of me2.byExercise) {
-      const theirs = fr2.byExercise.get(k2);
-      if (theirs) common.push({ name: mine.name, muscle: mine.muscle || theirs.muscle, meSets: mine.sets, friendSets: theirs.sets });
-    }
-    common.sort((a2, b2) => b2.meSets + b2.friendSets - (a2.meSets + a2.friendSets));
-    const strip2 = ({ byExercise, ...rest }) => rest;
-    res.json({ period: periodDays, me: strip2(me2), friend: strip2(fr2), common: common.slice(0, 40) });
+    const allTime = periodDays >= 9999;
+    const day = (back) => {
+      const d2 = /* @__PURE__ */ new Date();
+      d2.setDate(d2.getDate() - back);
+      return d2.toISOString().slice(0, 10);
+    };
+    const sinceStr = allTime ? "0000-00-00" : day(periodDays);
+    const prevStr = allTime ? null : day(periodDays * 2);
+    const endStr = "9999-12-31";
+    const load = async (uid) => {
+      const [sessions, sets] = await Promise.all([storage.getTrainingSessions(uid), storage.getNamedSets(uid)]);
+      return { sessions, sets };
+    };
+    const [meData, frData] = await Promise.all([load(ids.userId), load(ids.friendId)]);
+    const groupByExercise = (sets) => {
+      const m3 = /* @__PURE__ */ new Map();
+      for (const s2 of sets) {
+        const k2 = exKey(s2.name);
+        const cur = m3.get(k2) ?? { name: s2.name, muscle: s2.muscle, sets: [] };
+        cur.sets.push(s2);
+        m3.set(k2, cur);
+      }
+      return m3;
+    };
+    const meEx = groupByExercise(meData.sets), frEx = groupByExercise(frData.sets);
+    const sharedKeys = [...meEx.keys()].filter((k2) => frEx.has(k2));
+    const side = (data, ex) => {
+      const split = Object.fromEntries(SPLIT_AXES.map((a2) => [a2, 0]));
+      for (const s2 of data.sets) {
+        if (s2.date < sinceStr) continue;
+        const a2 = splitAxis(s2.muscle);
+        if (a2) split[a2]++;
+      }
+      let bestGain = null;
+      for (const k2 of sharedKeys) {
+        const g2 = liftGain(ex.get(k2).sets, sinceStr);
+        if (g2 && (!bestGain || g2.pct > bestGain.pct)) bestGain = { name: ex.get(k2).name, ...g2 };
+      }
+      return {
+        ...windowTotals(data.sessions, sinceStr, endStr),
+        // Same-length period right before this one, for each person's own change
+        previous: prevStr ? windowTotals(data.sessions, prevStr, sinceStr) : null,
+        split,
+        bestGain
+      };
+    };
+    const common = sharedKeys.map((k2) => ({
+      name: meEx.get(k2).name,
+      muscle: meEx.get(k2).muscle || frEx.get(k2).muscle,
+      meSets: meEx.get(k2).sets.length,
+      friendSets: frEx.get(k2).sets.length
+    })).sort((a2, b2) => b2.meSets + b2.friendSets - (a2.meSets + a2.friendSets));
+    res.json({ period: periodDays, me: side(meData, meEx), friend: side(frData, frEx), common: common.slice(0, 40) });
   });
   app2.get("/api/friends/:id/compare/exercise", async (req, res) => {
     const ids = await compareFriendAccess(req, res);
@@ -259883,12 +259923,12 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     if (!name) return res.status(400).json({ message: "name required" });
     const key = exKey(name);
     const statsFor = async (uid) => {
-      const sets = (await storage.getNamedSets(uid)).filter((s2) => exKey(s2.name) === key);
+      const [all, latest] = await Promise.all([storage.getNamedSets(uid), storage.getLatestMeasurement(uid)]);
+      const sets = all.filter((s2) => exKey(s2.name) === key);
       if (sets.length === 0) return null;
-      let e1rm = 0, heaviest = 0, bestSet = 0, bestSetText = "", mostReps = 0;
+      let heaviest = 0, bestSet = 0, bestSetText = "", mostReps = 0;
       for (const s2 of sets) {
         const w2 = s2.weightGrams * LBS;
-        if (s2.reps <= 12 && w2 > 0) e1rm = Math.max(e1rm, w2 * (1 + s2.reps / 30));
         heaviest = Math.max(heaviest, w2);
         if (w2 * s2.reps > bestSet) {
           bestSet = w2 * s2.reps;
@@ -259896,14 +259936,18 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
         }
         mostReps = Math.max(mostReps, s2.reps);
       }
+      const bwLbs = latest ? latest.weightGrams * LBS : 0;
+      const gain = liftGain(sets, "0000-00-00");
       return {
-        e1rmLbs: Math.round(e1rm),
         heaviestLbs: Math.round(heaviest),
         bestSetLbs: Math.round(bestSet),
         bestSetText,
         mostReps,
         sets: sets.length,
         sessions: new Set(sets.map((s2) => s2.date)).size,
+        // Fair mode: relative to bodyweight and to their own starting point (bodyweight itself isn't sent)
+        perBodyweight: bwLbs > 0 && heaviest > 0 ? Math.round(heaviest / bwLbs * 100) / 100 : null,
+        gainPct: gain?.pct ?? null,
         muscle: sets[0].muscle
       };
     };
