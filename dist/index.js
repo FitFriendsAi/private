@@ -227201,7 +227201,7 @@ var require_util = __commonJS({
         method: "GET",
         allow: true
       });
-      var tasks = new TaskRouterCapability_1.Policy({
+      var tasks2 = new TaskRouterCapability_1.Policy({
         url: [
           TASKROUTER_BASE_URL,
           version3,
@@ -227239,7 +227239,7 @@ var require_util = __commonJS({
         method: "GET",
         allow: true
       });
-      return [activities, tasks, reservations, workerFetch];
+      return [activities, tasks2, reservations, workerFetch];
     }
     function defaultEventBridgePolicies(accountSid, channelId) {
       var url = [EVENT_URL_BASE, accountSid, channelId].join("/");
@@ -245861,6 +245861,18 @@ var userBadges = pgTable("user_badges", {
   earnedAt: timestamp("earned_at").defaultNow().notNull()
 });
 var insertUserBadgeSchema = c(userBadges).omit({ id: true, earnedAt: true });
+var tasks = pgTable("tasks", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  date: date("date").notNull(),
+  title: text("title").notNull(),
+  time: text("time"),
+  // optional "HH:MM" (24-hour)
+  done: boolean("done").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow().notNull()
+}, (t2) => ({
+  userDateIdx: index("tasks_user_date_idx").on(t2.userId, t2.date)
+}));
 
 // server/storage.ts
 var _rawDbUrl = process.env.DATABASE_URL ?? "";
@@ -245886,6 +245898,26 @@ var pool = new esm_default.Pool({
   connectionTimeoutMillis: 5e3
 });
 var db = drizzle(pool);
+var tasksReady = null;
+function ensureTasksTable() {
+  tasksReady ??= (async () => {
+    await db.execute(sql`CREATE TABLE IF NOT EXISTS "tasks" (
+      "id" serial PRIMARY KEY NOT NULL,
+      "user_id" integer NOT NULL,
+      "date" date NOT NULL,
+      "title" text NOT NULL,
+      "time" text,
+      "done" boolean DEFAULT false NOT NULL,
+      "created_at" timestamp DEFAULT now() NOT NULL,
+      CONSTRAINT "tasks_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "users"("id")
+    )`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS "tasks_user_date_idx" ON "tasks" ("user_id", "date")`);
+  })().catch((err) => {
+    tasksReady = null;
+    throw err;
+  });
+  return tasksReady;
+}
 var FASTED_MEAL = "fasted";
 var storage = {
   // ── Users ──────────────────────────────────────────────────────────────────
@@ -247010,6 +247042,30 @@ var storage = {
     }));
   },
   // ── Active Routine ─────────────────────────────────────────────────────────
+  // ── Tasks ──
+  async getTasks(userId, start, end) {
+    await ensureTasksTable();
+    return db.select().from(tasks).where(and(eq(tasks.userId, userId), gte(tasks.date, start), lte(tasks.date, end))).orderBy(tasks.date, sql`${tasks.time} NULLS LAST`, tasks.id);
+  },
+  async createTask(userId, values) {
+    await ensureTasksTable();
+    const [row] = await db.insert(tasks).values({ userId, date: values.date, title: values.title, time: values.time ?? null }).returning();
+    return row;
+  },
+  async updateTask(userId, id, patch) {
+    await ensureTasksTable();
+    const [row] = await db.update(tasks).set(patch).where(and(eq(tasks.id, id), eq(tasks.userId, userId))).returning();
+    return row;
+  },
+  async deleteTask(userId, id) {
+    await ensureTasksTable();
+    const rows = await db.delete(tasks).where(and(eq(tasks.id, id), eq(tasks.userId, userId))).returning({ id: tasks.id });
+    return rows.length > 0;
+  },
+  /** Workouts on dates in [start, end], for the Schedule page. */
+  async getWorkoutsBetween(userId, start, end) {
+    return db.select().from(workouts).where(and(eq(workouts.userId, userId), gte(workouts.date, start), lte(workouts.date, end))).orderBy(workouts.date, workouts.startedAt);
+  },
   async getActiveRoutine(userId) {
     const [row] = await db.select().from(activeRoutines).where(eq(activeRoutines.userId, userId));
     return row;
@@ -259564,6 +259620,67 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       console.error("Apply routine error:", err);
       res.status(500).json({ message: "Failed to apply routine. Please try again." });
     }
+  });
+  const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const taskTime = external_exports.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Time must be HH:MM");
+  const taskCreate = external_exports.object({
+    date: external_exports.string().regex(ISO_DATE),
+    title: external_exports.string().trim().min(1, "Add a task name").max(200),
+    time: taskTime.nullable().optional()
+  });
+  const taskPatch = external_exports.object({
+    date: external_exports.string().regex(ISO_DATE).optional(),
+    title: external_exports.string().trim().min(1).max(200).optional(),
+    time: taskTime.nullable().optional(),
+    done: external_exports.boolean().optional()
+  }).strict();
+  app2.get("/api/schedule", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const start = String(req.query.start ?? ""), end = String(req.query.end ?? "");
+    if (!ISO_DATE.test(start) || !ISO_DATE.test(end) || end < start) return res.status(400).json({ message: "Invalid date range" });
+    if ((Date.parse(end) - Date.parse(start)) / 864e5 > 62) return res.status(400).json({ message: "Range too long" });
+    const userId = req.user.id;
+    try {
+      const [taskRows, workoutRows] = await Promise.all([
+        storage.getTasks(userId, start, end),
+        storage.getWorkoutsBetween(userId, start, end)
+      ]);
+      res.json({
+        tasks: taskRows.map((t2) => ({ id: t2.id, date: t2.date, title: t2.title, time: t2.time, done: t2.done })),
+        workouts: workoutRows.map((w2) => ({
+          id: w2.id,
+          date: w2.date,
+          name: w2.name,
+          durationMinutes: w2.durationMinutes,
+          startedAt: w2.startedAt,
+          completed: !!w2.completedAt
+        }))
+      });
+    } catch (err) {
+      console.error("schedule error:", err.message);
+      res.status(500).json({ message: "Couldn't load your schedule" });
+    }
+  });
+  app2.post("/api/tasks", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const parsed = taskCreate.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? "Invalid task" });
+    res.status(201).json(await storage.createTask(req.user.id, parsed.data));
+  });
+  app2.patch("/api/tasks/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = Number(req.params.id);
+    const parsed = taskPatch.safeParse(req.body);
+    if (!Number.isInteger(id) || !parsed.success) return res.status(400).json({ message: "Invalid task" });
+    const row = await storage.updateTask(req.user.id, id, parsed.data);
+    if (!row) return res.sendStatus(404);
+    res.json(row);
+  });
+  app2.delete("/api/tasks/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) return res.sendStatus(400);
+    res.sendStatus(await storage.deleteTask(req.user.id, id) ? 204 : 404);
   });
   app2.get("/api/routine/active", async (req, res) => {
     if (!requireAuth(req, res)) return;

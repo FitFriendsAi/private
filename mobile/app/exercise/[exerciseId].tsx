@@ -438,9 +438,8 @@ function SessionList({ history }: { history: any[] }) {
 }
 
 // ── Strength level constants ───────────────────────────────────────────────────
-const LEVEL_COLORS = [C.faint, C.muted, "#E89C4C", "#E8C84C", "#4CE87C", LIME] as const;
+// Black and white like the rest of the app: the level reads from the label and the bar, not a color
 const LEVEL_LABELS = ["Untrained", "Beginner", "Novice", "Intermediate", "Advanced", "Elite"] as const;
-const BAR_ZONE_COLORS = [C.line, C.card, C.card, C.card, C.card, LIME + "30"] as const;
 
 // ── Strength level card ────────────────────────────────────────────────────────
 function StrengthLevelCard({
@@ -492,7 +491,6 @@ function StrengthLevelCard({
     if (rawE1rm >= thresholdArr[i]) { levelIndex = i + 1; break; }
   }
   const levelName  = LEVEL_LABELS[levelIndex];
-  const color      = LEVEL_COLORS[levelIndex] as string;
   const nextLevelName  = levelIndex < LEVEL_LABELS.length - 1 ? LEVEL_LABELS[levelIndex + 1] : null;
   const nextLevelGrams = levelIndex < thresholdArr.length ? thresholdArr[levelIndex] : null;
 
@@ -505,15 +503,6 @@ function StrengthLevelCard({
   // Marker always uses raw logged weight (already in the correct display unit)
   const markerX = toX(rawE1rm);
 
-  // Zone boundaries (left edge of each colored segment)
-  const zones = [
-    { to: thresholds.beginner,     bg: BAR_ZONE_COLORS[0] },
-    { to: thresholds.novice,       bg: BAR_ZONE_COLORS[1] },
-    { to: thresholds.intermediate, bg: BAR_ZONE_COLORS[2] },
-    { to: thresholds.advanced,     bg: BAR_ZONE_COLORS[3] },
-    { to: thresholds.elite,        bg: BAR_ZONE_COLORS[4] },
-    { to: scaleMax,                bg: BAR_ZONE_COLORS[5] },
-  ];
 
   const thresholdEntries = [
     { label: "Beginner",     g: thresholds.beginner },
@@ -530,11 +519,11 @@ function StrengthLevelCard({
     <View style={{
       backgroundColor: CARD, borderRadius: 16, padding: 16,
       marginBottom: 20, borderWidth: 1,
-      borderColor: color + "40",
+      borderColor: C.line,
     }}>
       {/* Header */}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: perArm ? 10 : 12 }}>
-        <TrendingUp size={14} color={color} />
+        <TrendingUp size={14} color={C.text} />
         <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text }}>
           How You Compare
         </Text>
@@ -585,11 +574,11 @@ function StrengthLevelCard({
       <View style={{ alignItems: "center", marginBottom: 16 }}>
         <View style={{
           paddingHorizontal: 16, paddingVertical: 6,
-          borderRadius: 20, backgroundColor: color + "22",
-          borderWidth: 1, borderColor: color + "60",
-          marginBottom: 4,
+          borderRadius: 20, backgroundColor: levelIndex > 0 ? C.text : "transparent",
+          borderWidth: 1, borderColor: levelIndex > 0 ? C.text : inkA(0.25),
+          marginBottom: 6,
         }}>
-          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 18, color }}>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 18, color: levelIndex > 0 ? C.bg : C.text }}>
             {levelName}
           </Text>
         </View>
@@ -605,20 +594,14 @@ function StrengthLevelCard({
 
       {/* Progress bar */}
       <View style={{ width: BAR_W, height: BAR_H + 48, position: "relative" }}>
-        {/* Colored zone segments */}
+        {/* Track, filled up to your lift */}
         <View style={{
           position: "absolute", top: 16, left: 0,
           width: BAR_W, height: BAR_H,
           borderRadius: BAR_H / 2, overflow: "hidden",
-          flexDirection: "row",
+          backgroundColor: inkA(0.1),
         }}>
-          {zones.map((z, i) => {
-            const prevTo = i === 0 ? 0 : zones[i - 1].to;
-            const segW = toX(z.to) - toX(prevTo);
-            return segW > 0 ? (
-              <View key={i} style={{ width: segW, backgroundColor: z.bg }} />
-            ) : null;
-          })}
+          <View style={{ width: markerX, height: "100%", backgroundColor: C.text }} />
         </View>
 
         {/* Threshold tick marks */}
@@ -688,17 +671,17 @@ function StrengthLevelCard({
               paddingVertical: 2,
               paddingHorizontal: isCurrentLevel ? 6 : 0,
               borderRadius: 6,
-              backgroundColor: isCurrentLevel ? color + "15" : "transparent",
+              backgroundColor: isCurrentLevel ? inkA(0.07) : "transparent",
             }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <View style={{
                   width: 6, height: 6, borderRadius: 3,
-                  backgroundColor: isCurrentLevel ? color : MUTED + "40",
+                  backgroundColor: isCurrentLevel ? C.text : inkA(0.2),
                 }} />
                 <Text style={{
                   fontFamily: isCurrentLevel ? "Sora-SemiBold" : "Sora",
                   fontSize: 11,
-                  color: isCurrentLevel ? color : MUTED,
+                  color: isCurrentLevel ? C.text : MUTED,
                 }}>
                   {t.label}
                 </Text>

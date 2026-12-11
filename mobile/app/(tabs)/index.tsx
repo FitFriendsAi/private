@@ -9,8 +9,10 @@ import { useTheme } from "@/hooks/use-theme";
 import { useHealth } from "@/hooks/use-health";
 import { todayStr, gramsToLbs, mlToOz, ozToMl, nowTimeStr, timeStrToISO, fmtTime, formatDate } from "@/lib/utils";
 import {
-  Droplets, Pill, Flame, ChevronRight, Sparkles, Trash2, Scale, Plus, Minus, TrendingDown, TrendingUp, Dumbbell,
+  Droplets, Pill, Flame, ChevronRight, Sparkles, Trash2, Scale, Plus, Minus, TrendingDown, TrendingUp, Dumbbell, CalendarDays,
 } from "lucide-react-native";
+import { useWeather } from "@/lib/weather";
+import { WeatherIcon } from "@/components/weather/WeatherIcon";
 import Svg, { Circle, Polyline, Line as SvgLine } from "react-native-svg";
 const AnimatedPolyline = Animated.createAnimatedComponent(Polyline);
 import { ExpandCardModal } from "@/components/ExpandCardModal";
@@ -685,6 +687,7 @@ export default function DashboardScreen() {
     return workoutDates.has(d.toLocaleDateString("en-CA"));
   });
   const dateLine = new Date().toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long" });
+  const { data: weather, place: weatherPlace, placeFetched: weatherPlaceFetched } = useWeather();
 
   // Shorthand used by the detail modals below
   const card = C.card, border = C.line, text = C.text, muted = C.muted, sec = C.line;
@@ -700,6 +703,14 @@ export default function DashboardScreen() {
         {/* ── Header ── */}
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 22 }}>
           <BalunceMark size={30} color={C.text} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <Pressable
+            onPress={() => router.push("/schedule")}
+            accessibilityLabel="Schedule"
+            style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.card, alignItems: "center", justifyContent: "center" }}
+          >
+            <CalendarDays size={18} color={C.text} strokeWidth={1.75} />
+          </Pressable>
           <Pressable
             onPress={() => router.navigate("/(tabs)/profile")}
             accessibilityLabel="Profile"
@@ -709,9 +720,35 @@ export default function DashboardScreen() {
               {(user?.name ?? "").slice(0, 1).toUpperCase()}
             </Text>
           </Pressable>
+          </View>
         </View>
-        <Text style={{ fontFamily: "Sora-Bold", fontSize: 34, color: C.text, letterSpacing: -1 }}>Today</Text>
-        <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.muted, marginBottom: 18 }}>{dateLine}</Text>
+        <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginBottom: 18 }}>
+          <Pressable onPress={() => router.push("/schedule")} accessibilityLabel="Open schedule" style={{ flexShrink: 1 }}>
+            <Text style={{ fontFamily: "Sora-Bold", fontSize: 34, color: C.text, letterSpacing: -1 }}>Today</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
+              <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.muted }}>{dateLine}</Text>
+              <ChevronRight size={14} color={C.muted} />
+            </View>
+          </Pressable>
+          {weatherPlaceFetched && (
+            <Pressable onPress={() => router.push("/weather")} accessibilityLabel="Weather" hitSlop={6}
+              style={({ pressed }) => ({ alignItems: "flex-end", opacity: pressed ? 0.6 : 1 })}>
+              {weather ? (
+                <>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    <WeatherIcon code={weather.code} isDay={weather.isDay} size={22} color={C.text} />
+                    <Text style={{ fontFamily: "Sora-Bold", fontSize: 26, color: C.text, letterSpacing: -1 }}>{weather.temp}°</Text>
+                  </View>
+                  <Text style={{ fontFamily: "Sora", fontSize: 11, color: C.muted, maxWidth: 140 }} numberOfLines={1}>
+                    {(weatherPlace?.name ?? "").split(",")[0]} · H {weather.days[0]?.max}° L {weather.days[0]?.min}°
+                  </Text>
+                </>
+              ) : !weatherPlace ? (
+                <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: C.muted }}>Add weather ›</Text>
+              ) : null}
+            </Pressable>
+          )}
+        </View>
 
         {/* ── Weekly coach check-in reminder ── */}
         {(() => {

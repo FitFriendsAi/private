@@ -414,3 +414,19 @@ export const userBadges = pgTable("user_badges", {
 export const insertUserBadgeSchema = createInsertSchema(userBadges).omit({ id: true, earnedAt: true });
 export type UserBadge = typeof userBadges.$inferSelect;
 export type InsertUserBadge = z.infer<typeof insertUserBadgeSchema>;
+
+// ─── Tasks (the Schedule page's to-do list) ──────────────────────────────────
+// The server creates this table on first use (storage.ensureTasksTable), so it
+// matches what drizzle would generate here.
+export const tasks = pgTable("tasks", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  date: date("date").notNull(),
+  title: text("title").notNull(),
+  time: text("time"), // optional "HH:MM" (24-hour)
+  done: boolean("done").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => ({
+  userDateIdx: index("tasks_user_date_idx").on(t.userId, t.date),
+}));
+export type Task = typeof tasks.$inferSelect;

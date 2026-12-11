@@ -2648,6 +2648,73 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
    * Returns the user's active routine rolled forward to today, plus the
    * "next up" day. Returns null if no routine is active.
    */
+  // ── Schedule: tasks + workouts by day ──────────────────────────────────────
+  const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const taskTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Time must be HH:MM");
+  const taskCreate = z.object({
+    date: z.string().regex(ISO_DATE),
+    title: z.string().trim().min(1, "Add a task name").max(200),
+    time: taskTime.nullable().optional(),
+  });
+  const taskPatch = z.object({
+    date: z.string().regex(ISO_DATE).optional(),
+    title: z.string().trim().min(1).max(200).optional(),
+    time: taskTime.nullable().optional(),
+    done: z.boolean().optional(),
+  }).strict();
+
+  /**
+   * GET /api/schedule?start=YYYY-MM-DD&end=YYYY-MM-DD  (at most 62 days)
+   * Tasks and logged workouts for each date in the range.
+   */
+  app.get("/api/schedule", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const start = String(req.query.start ?? ""), end = String(req.query.end ?? "");
+    if (!ISO_DATE.test(start) || !ISO_DATE.test(end) || end < start) return res.status(400).json({ message: "Invalid date range" });
+    if ((Date.parse(end) - Date.parse(start)) / 86_400_000 > 62) return res.status(400).json({ message: "Range too long" });
+    const userId = (req.user as any).id;
+    try {
+      const [taskRows, workoutRows] = await Promise.all([
+        storage.getTasks(userId, start, end),
+        storage.getWorkoutsBetween(userId, start, end),
+      ]);
+      res.json({
+        tasks: taskRows.map(t => ({ id: t.id, date: t.date, title: t.title, time: t.time, done: t.done })),
+        workouts: workoutRows.map(w => ({
+          id: w.id, date: w.date, name: w.name, durationMinutes: w.durationMinutes,
+          startedAt: w.startedAt, completed: !!w.completedAt,
+        })),
+      });
+    } catch (err) {
+      console.error("schedule error:", (err as Error).message);
+      res.status(500).json({ message: "Couldn't load your schedule" });
+    }
+  });
+
+  app.post("/api/tasks", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const parsed = taskCreate.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? "Invalid task" });
+    res.status(201).json(await storage.createTask((req.user as any).id, parsed.data));
+  });
+
+  app.patch("/api/tasks/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = Number(req.params.id);
+    const parsed = taskPatch.safeParse(req.body);
+    if (!Number.isInteger(id) || !parsed.success) return res.status(400).json({ message: "Invalid task" });
+    const row = await storage.updateTask((req.user as any).id, id, parsed.data);
+    if (!row) return res.sendStatus(404);
+    res.json(row);
+  });
+
+  app.delete("/api/tasks/:id", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) return res.sendStatus(400);
+    res.sendStatus((await storage.deleteTask((req.user as any).id, id)) ? 204 : 404);
+  });
+
   app.get("/api/routine/active", async (req, res) => {
     if (!requireAuth(req, res)) return;
     const userId = (req.user as any).id;

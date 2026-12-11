@@ -9,8 +9,8 @@ import {
   users, userProfiles, goals, bodyMeasurements, progressPhotos, foodItems, foodLog,
   nutritionTargets, waterLog, supplementLog, exercises, workoutTemplates,
   templateExercises, workouts, workoutSets, heartRateLog, savedMeals, mealIngredients,
-  friendships, aiCoachPlans, activeRoutines, userBadges, messages, userPhotos,
-  type Message, type User, type UserProfile, type Goal, type BodyMeasurement, type ProgressPhoto, type FoodItem,
+  friendships, aiCoachPlans, activeRoutines, userBadges, messages, userPhotos, tasks,
+  type Message, type Task, type User, type UserProfile, type Goal, type BodyMeasurement, type ProgressPhoto, type FoodItem,
   type FoodLogEntry, type NutritionTarget, type WaterLogEntry, type SupplementLogEntry,
   type Exercise, type WorkoutTemplate, type TemplateExercise, type Workout, type WorkoutSet,
   type HeartRateLogEntry, type InsertHeartRateLogEntry,
@@ -49,6 +49,26 @@ const pool = new pg.Pool({
   connectionTimeoutMillis: 5_000,
 });
 const db = drizzle(pool);
+
+// The tasks table was added without a db:push, so it is created here the first
+// time it's needed. Same columns, names and constraints drizzle would generate.
+let tasksReady: Promise<void> | null = null;
+function ensureTasksTable(): Promise<void> {
+  tasksReady ??= (async () => {
+    await db.execute(sql`CREATE TABLE IF NOT EXISTS "tasks" (
+      "id" serial PRIMARY KEY NOT NULL,
+      "user_id" integer NOT NULL,
+      "date" date NOT NULL,
+      "title" text NOT NULL,
+      "time" text,
+      "done" boolean DEFAULT false NOT NULL,
+      "created_at" timestamp DEFAULT now() NOT NULL,
+      CONSTRAINT "tasks_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "users"("id")
+    )`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS "tasks_user_date_idx" ON "tasks" ("user_id", "date")`);
+  })().catch((err) => { tasksReady = null; throw err; });
+  return tasksReady;
+}
 
 /** Meal type of the entry that marks a day as "didn't eat anything". */
 export const FASTED_MEAL = "fasted";
@@ -1469,6 +1489,39 @@ export const storage = {
   },
 
   // ── Active Routine ─────────────────────────────────────────────────────────
+  // ── Tasks ──
+  async getTasks(userId: number, start: string, end: string): Promise<Task[]> {
+    await ensureTasksTable();
+    return db.select().from(tasks)
+      .where(and(eq(tasks.userId, userId), gte(tasks.date, start), lte(tasks.date, end)))
+      .orderBy(tasks.date, sql`${tasks.time} NULLS LAST`, tasks.id);
+  },
+
+  async createTask(userId: number, values: { date: string; title: string; time?: string | null }): Promise<Task> {
+    await ensureTasksTable();
+    const [row] = await db.insert(tasks).values({ userId, date: values.date, title: values.title, time: values.time ?? null }).returning();
+    return row;
+  },
+
+  async updateTask(userId: number, id: number, patch: Partial<Pick<Task, "date" | "title" | "time" | "done">>): Promise<Task | undefined> {
+    await ensureTasksTable();
+    const [row] = await db.update(tasks).set(patch).where(and(eq(tasks.id, id), eq(tasks.userId, userId))).returning();
+    return row;
+  },
+
+  async deleteTask(userId: number, id: number): Promise<boolean> {
+    await ensureTasksTable();
+    const rows = await db.delete(tasks).where(and(eq(tasks.id, id), eq(tasks.userId, userId))).returning({ id: tasks.id });
+    return rows.length > 0;
+  },
+
+  /** Workouts on dates in [start, end], for the Schedule page. */
+  async getWorkoutsBetween(userId: number, start: string, end: string): Promise<Workout[]> {
+    return db.select().from(workouts)
+      .where(and(eq(workouts.userId, userId), gte(workouts.date, start), lte(workouts.date, end)))
+      .orderBy(workouts.date, workouts.startedAt);
+  },
+
   async getActiveRoutine(userId: number): Promise<ActiveRoutine | undefined> {
     const [row] = await db.select().from(activeRoutines).where(eq(activeRoutines.userId, userId));
     return row;
