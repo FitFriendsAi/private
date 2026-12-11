@@ -127,7 +127,7 @@ export default function NewRecipe() {
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontFamily: "Sora", fontSize: 14, color: C.text }}>{i.text}</Text>
                     <Text style={{ fontFamily: "Sora", fontSize: 11.5, color: C.muted, marginTop: 2 }}>
-                      {i.source === "product" ? "📦 Product" : i.source === "usda" ? "USDA" : "Estimate"} · {i.grams} g
+                      {i.source === "product" ? "Product" : i.source === "usda" ? "USDA" : "Estimate"} · {i.grams} g
                     </Text>
                   </View>
                   <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted }}>{Math.round(i.calories)} kcal</Text>

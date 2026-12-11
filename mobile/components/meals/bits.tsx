@@ -3,7 +3,8 @@ import { useState, type ReactNode } from "react";
 import { View, Text, Pressable, Image, Modal, ScrollView, ActivityIndicator, TextInput } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { ArrowLeft, Minus, Plus, X } from "lucide-react-native";
+import { ArrowLeft, Minus, Plus, Utensils, X } from "lucide-react-native";
+import { MealIcon } from "@/components/meals/icons";
 import { useMutation } from "@tanstack/react-query";
 import { C, inkA } from "@/lib/theme";
 import { apiRequest } from "@/lib/api";
@@ -24,23 +25,23 @@ export function Header({ title, right, onBack }: { title: string; right?: ReactN
   );
 }
 
-/** Photo, or the recipe's emoji on a soft tile. */
-export function Thumb({ photoUrl, emoji, size, radius = 14 }: { photoUrl: string | null; emoji: string; size: number; radius?: number }) {
+/** Photo, or a plain fork-and-knife on a soft tile. */
+export function Thumb({ photoUrl, size, radius = 14 }: { photoUrl: string | null; size: number; radius?: number }) {
   const uri = photoUri(photoUrl);
   return uri
     ? <Image source={{ uri }} style={{ width: size, height: size, borderRadius: radius, backgroundColor: C.card }} />
     : <View style={{ width: size, height: size, borderRadius: radius, backgroundColor: C.card, alignItems: "center", justifyContent: "center" }}>
-        <Text style={{ fontSize: size * 0.45 }}>{emoji}</Text>
+        <Utensils size={size * 0.4} color={C.muted} strokeWidth={1.5} />
       </View>;
 }
 
 /** Outlined pill; solid black when on. */
-export function Chip({ label, emoji, on, onPress, small }: { label: string; emoji?: string; on?: boolean; onPress: () => void; small?: boolean }) {
+export function Chip({ label, icon, on, onPress, small }: { label: string; icon?: string; on?: boolean; onPress: () => void; small?: boolean }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!on }}
       style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: small ? 12 : 16, paddingVertical: small ? 7 : 11, borderRadius: 999,
         borderWidth: 1.5, borderColor: on ? C.text : C.line, backgroundColor: on ? C.text : "transparent" }}>
-      {emoji ? <Text style={{ fontSize: small ? 13 : 16 }}>{emoji}</Text> : null}
+      {icon ? <MealIcon name={icon} size={small ? 14 : 17} color={on ? C.bg : C.text} /> : null}
       <Text style={{ fontFamily: "Sora-SemiBold", fontSize: small ? 12.5 : 14, color: on ? C.bg : C.text }}>{label}</Text>
     </Pressable>
   );

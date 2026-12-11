@@ -14,7 +14,7 @@ import { ScanningOverlay } from "@/components/ScanningOverlay";
 import { startLiveScan } from "@/lib/live-scan";
 import { FoodWeekStrip } from "@/components/food/FoodWeekStrip";
 import { todayStr, nowTimeStr, timeStrToISO, fmtTime, shiftDateStr, formatDate, FOOD_UNITS, unitToServings, hasGramBasis, resolveServingGrams, confirmAction, type FoodUnit } from "@/lib/utils";
-import { Plus, Minus, Search, X, ChevronRight, UtensilsCrossed, Trash2, ScanLine, Camera, PenLine, ChevronDown, ChevronLeft, Sparkles, Upload } from "lucide-react-native";
+import { Plus, Minus, Search, X, ChevronRight, Utensils, UtensilsCrossed, Trash2, ScanLine, Camera, PenLine, ChevronDown, ChevronLeft, Sparkles, Upload } from "lucide-react-native";
 
 /** A food line-item estimated by Claude from text or a photo (macros are TOTALS for the amount eaten). */
 type ParsedMealItem = {
@@ -1223,7 +1223,7 @@ export default function FoodScreen() {
         {/* ── Meal planner ── */}
         <Pressable onPress={() => addRouter.push("/meals" as any)} accessibilityLabel="Meal plan"
           style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: card, borderRadius: 18, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: border, opacity: pressed ? 0.7 : 1 })}>
-          <Text style={{ fontSize: 28 }}>🍽️</Text>
+          <Utensils size={26} color={C.text} strokeWidth={1.5} />
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.text }}>Meal plan</Text>
             <Text style={{ fontFamily: "Sora", fontSize: 12.5, color: muted, marginTop: 2 }}>Plan your week, use your pantry, find recipes</Text>

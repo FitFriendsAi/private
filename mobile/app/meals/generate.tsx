@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMutation } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp, Sparkles } from "lucide-react-native";
+import { ChefHat } from "lucide-react-native";
 import { C } from "@/lib/theme";
 import { apiRequest, ApiError } from "@/lib/api";
 import { todayStr } from "@/lib/utils";
@@ -84,7 +85,7 @@ export default function Generate() {
         {gen.data?.recipes.map((d, i) => (
           <View key={i} style={{ backgroundColor: C.card, borderRadius: 20, overflow: "hidden" }}>
             <Pressable onPress={() => setOpen(open === i ? null : i)} style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 16 }}>
-              <Text style={{ fontSize: 34 }}>{d.emoji}</Text>
+              <ChefHat size={30} color={C.text} strokeWidth={1.5} />
               <View style={{ flex: 1 }}>
                 <Text style={{ fontFamily: "Sora-Bold", fontSize: 16, color: C.text, lineHeight: 21 }}>{d.title}</Text>
                 <Text style={{ fontFamily: "Sora", fontSize: 12.5, color: C.muted, marginTop: 3 }}>{d.calories} kcal · {Math.round(d.proteinG)}g protein · {d.minutes} min</Text>

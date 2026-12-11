@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Bookmark, Camera, CalendarPlus, Flag, Package, Trash2 } from "lucide-react-native";
+import { Utensils } from "lucide-react-native";
 import { C } from "@/lib/theme";
 import { apiRequest } from "@/lib/api";
 import { confirmAction } from "@/lib/utils";
@@ -71,7 +72,7 @@ export default function RecipeScreen() {
           <View style={{ paddingHorizontal: 20 }}>
             <View>
               {uri ? <Image source={{ uri }} style={{ width: "100%", aspectRatio: 4 / 3, borderRadius: 22, backgroundColor: C.card }} />
-                : <View style={{ width: "100%", aspectRatio: 16 / 9, borderRadius: 22, backgroundColor: C.card, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 64 }}>{r.emoji}</Text></View>}
+                : <View style={{ width: "100%", aspectRatio: 16 / 9, borderRadius: 22, backgroundColor: C.card, alignItems: "center", justifyContent: "center" }}><Utensils size={56} color={C.muted} strokeWidth={1.25} /></View>}
               {r.mine ? (
                 <Pressable onPress={changePhoto} accessibilityLabel={uri ? "Change photo" : "Add photo"}
                   style={{ position: "absolute", right: 12, bottom: 12, flexDirection: "row", gap: 6, alignItems: "center", backgroundColor: C.bg, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9 }}>

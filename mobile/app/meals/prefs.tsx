@@ -57,7 +57,7 @@ export default function MealPrefs() {
 
         {step === 0 && (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-            {DIETS.map(d => <Chip key={d.key} label={d.label} emoji={d.emoji} on={diet === d.key} onPress={() => setDiet(d.key)} />)}
+            {DIETS.map(d => <Chip key={d.key} label={d.label} icon={d.icon} on={diet === d.key} onPress={() => setDiet(d.key)} />)}
           </View>
         )}
         {step === 1 && (
@@ -68,7 +68,7 @@ export default function MealPrefs() {
         {step === 2 && (
           <View style={{ gap: 18 }}>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-              {FOOD_GOALS.map(g => <Chip key={g.key} label={g.label} emoji={g.emoji} on={goals.includes(g.key)} onPress={() => setGoals(toggle(goals, g.key))} />)}
+              {FOOD_GOALS.map(g => <Chip key={g.key} label={g.label} icon={g.icon} on={goals.includes(g.key)} onPress={() => setGoals(toggle(goals, g.key))} />)}
             </View>
             <View style={{ gap: 8 }}>
               <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text }}>Anything you won't eat?</Text>

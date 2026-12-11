@@ -8,27 +8,27 @@ export type Slot = typeof SLOTS[number];
 export const SLOT_LABEL: Record<Slot, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" };
 
 export const DIETS = [
-  { key: "none", label: "None", emoji: "🚫" },
-  { key: "vegetarian", label: "Vegetarian", emoji: "🥕" },
-  { key: "vegan", label: "Vegan", emoji: "🌱" },
-  { key: "pescatarian", label: "Pescatarian", emoji: "🐟" },
-  { key: "low_carb", label: "Low-carb", emoji: "🥑" },
-  { key: "paleo", label: "Paleo", emoji: "🥚" },
-  { key: "keto", label: "Keto", emoji: "🧀" },
-  { key: "mediterranean", label: "Mediterranean", emoji: "🫒" },
+  { key: "none", label: "None", icon: "none" },
+  { key: "vegetarian", label: "Vegetarian", icon: "vegetarian" },
+  { key: "vegan", label: "Vegan", icon: "vegan" },
+  { key: "pescatarian", label: "Pescatarian", icon: "pescatarian" },
+  { key: "low_carb", label: "Low-carb", icon: "low_carb" },
+  { key: "paleo", label: "Paleo", icon: "paleo" },
+  { key: "keto", label: "Keto", icon: "keto" },
+  { key: "mediterranean", label: "Mediterranean", icon: "mediterranean" },
 ] as const;
 export type Diet = typeof DIETS[number]["key"];
 
 export const ALLERGENS = ["Gluten", "Dairy", "Egg", "Soy", "Peanut", "Tree nut", "Fish", "Shellfish", "Sesame"] as const;
 
 export const FOOD_GOALS = [
-  { key: "healthy", label: "Eat healthy", emoji: "❤️" },
-  { key: "plan", label: "Plan better", emoji: "📅" },
-  { key: "quick", label: "Quick & easy", emoji: "⏱️" },
-  { key: "budget", label: "Save money", emoji: "💰" },
-  { key: "muscle", label: "Build muscle", emoji: "💪" },
-  { key: "lean", label: "Lose fat", emoji: "🔥" },
-  { key: "waste", label: "Waste less", emoji: "♻️" },
+  { key: "healthy", label: "Eat healthy", icon: "healthy" },
+  { key: "plan", label: "Plan better", icon: "plan" },
+  { key: "quick", label: "Quick & easy", icon: "quick" },
+  { key: "budget", label: "Save money", icon: "budget" },
+  { key: "muscle", label: "Build muscle", icon: "muscle" },
+  { key: "lean", label: "Lose fat", icon: "lean" },
+  { key: "waste", label: "Waste less", icon: "waste" },
 ] as const;
 
 export interface FoodPrefs {
@@ -42,14 +42,14 @@ export interface FoodPrefs {
 export const DEFAULT_PREFS: FoodPrefs = { diet: "none", allergies: [], goals: [], dislikes: "", done: false };
 
 export const PANTRY_CATEGORIES = [
-  { key: "produce", label: "Fruit & veg", emoji: "🥦" },
-  { key: "protein", label: "Meat & fish", emoji: "🍗" },
-  { key: "dairy", label: "Dairy & eggs", emoji: "🧀" },
-  { key: "grains", label: "Grains & bread", emoji: "🍞" },
-  { key: "canned", label: "Cans & jars", emoji: "🥫" },
-  { key: "spices", label: "Spices & sauces", emoji: "🧂" },
-  { key: "frozen", label: "Frozen", emoji: "🧊" },
-  { key: "other", label: "Other", emoji: "🛒" },
+  { key: "produce", label: "Fruit & veg", icon: "produce" },
+  { key: "protein", label: "Meat & fish", icon: "protein" },
+  { key: "dairy", label: "Dairy & eggs", icon: "dairy" },
+  { key: "grains", label: "Grains & bread", icon: "grains" },
+  { key: "canned", label: "Cans & jars", icon: "canned" },
+  { key: "spices", label: "Spices & sauces", icon: "spices" },
+  { key: "frozen", label: "Frozen", icon: "frozen" },
+  { key: "other", label: "Other", icon: "other" },
 ] as const;
 export type PantryCategory = typeof PANTRY_CATEGORIES[number]["key"];
 

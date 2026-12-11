@@ -4,6 +4,7 @@ import { View, Text, Pressable, ScrollView, ActivityIndicator, TextInput, useWin
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Plus, Search, Sparkles, Bookmark } from "lucide-react-native";
+import { Utensils } from "lucide-react-native";
 import { C } from "@/lib/theme";
 import { useRecipes } from "@/lib/meals";
 import { Chip, Header, Thumb } from "@/components/meals/bits";
@@ -64,7 +65,7 @@ export default function Browse() {
 function Card({ r, w, onPress }: { r: RecipeCard; w: number; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => ({ width: w, opacity: pressed ? 0.7 : 1 })} accessibilityLabel={r.title}>
-      <Thumb photoUrl={r.photoUrl} emoji={r.emoji} size={w} radius={18} />
+      <Thumb photoUrl={r.photoUrl} size={w} radius={18} />
       {r.saved ? <View style={{ position: "absolute", right: 8, top: 8, backgroundColor: C.bg, borderRadius: 999, padding: 6 }}><Bookmark size={13} color={C.text} fill={C.text} /></View> : null}
       <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14.5, color: C.text, marginTop: 8, lineHeight: 19 }} numberOfLines={2}>{r.title}</Text>
       <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted, marginTop: 3 }} numberOfLines={1}>
@@ -79,9 +80,9 @@ function Empty({ scope, filtered, onMake }: { scope: string; filtered: boolean; 
   const text = filtered ? "Nothing matches that. Try different words." : scope === "community" ? "No shared recipes yet. Make one and share it." : scope === "saved" ? "Tap the bookmark on a recipe to keep it here." : "You haven't made any recipes yet.";
   return (
     <View style={{ alignItems: "center", paddingVertical: 40, gap: 12 }}>
-      <Text style={{ fontSize: 40 }}>🍳</Text>
+      <Utensils size={40} color={C.muted} strokeWidth={1.25} />
       <Text style={{ fontFamily: "Sora", fontSize: 14, color: C.muted, textAlign: "center" }}>{text}</Text>
-      {!filtered ? <Chip label="Make one for me" emoji="✨" onPress={onMake} /> : null}
+      {!filtered ? <Chip label="Make one for me" icon="sparkles" onPress={onMake} /> : null}
     </View>
   );
 }

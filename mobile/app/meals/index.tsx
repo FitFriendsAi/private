@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, ChevronLeft, ChevronRight, Plus, Refrigerator, ShoppingCart, SlidersHorizontal, Sparkles } from "lucide-react-native";
+import { Container } from "lucide-react-native";
 import { C } from "@/lib/theme";
 import { apiRequest } from "@/lib/api";
 import { todayStr } from "@/lib/utils";
@@ -92,7 +93,7 @@ export default function MealPlan() {
                     <SectionLabel>{SLOT_LABEL[slot]}</SectionLabel>
                     {es.map(e => (
                       <Pressable key={e.id} onPress={() => setEditing(e)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, opacity: pressed ? 0.7 : 1 })} accessibilityLabel={e.title}>
-                        <Thumb photoUrl={e.photoUrl} emoji={e.emoji} size={64} radius={14} />
+                        <Thumb photoUrl={e.photoUrl} size={64} radius={14} />
                         <View style={{ flex: 1, minWidth: 0 }}>
                           <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.text }} numberOfLines={2}>{e.title}</Text>
                           <Text style={{ fontFamily: "Sora", fontSize: 12.5, color: C.muted, marginTop: 3 }}>{macroLine(e)}{e.servings !== 1 ? ` · ${e.servings} servings` : ""}</Text>
@@ -115,7 +116,7 @@ export default function MealPlan() {
             {/* Pantry nudge */}
             <Pressable onPress={() => router.push((pantry?.length ? "/meals/generate?pantry=1" : "/meals/pantry") as any)}
               style={{ flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: C.card, borderRadius: 18, padding: 16 }}>
-              <Text style={{ fontSize: 28 }}>🥫</Text>
+              <Container size={28} color={C.text} strokeWidth={1.5} />
               <View style={{ flex: 1 }}>
                 <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.text }}>{pantry?.length ? (soon ? `${soon} ${soon === 1 ? "item expires" : "items expire"} soon` : "Cook with what you have") : "Add what's in your pantry"}</Text>
                 <Text style={{ fontFamily: "Sora", fontSize: 12.5, color: C.muted, marginTop: 2 }}>{pantry?.length ? "Get meals that use it up" : "We'll suggest meals that use it"}</Text>

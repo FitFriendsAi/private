@@ -5,6 +5,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useMutation } from "@tanstack/react-query";
 import { Camera, Package, Plus, Receipt, ShoppingCart, Sparkles, Trash2 } from "lucide-react-native";
+import { Container } from "lucide-react-native";
+import { MealIcon } from "@/components/meals/icons";
 import { C } from "@/lib/theme";
 import { apiRequest } from "@/lib/api";
 import { todayStr } from "@/lib/utils";
@@ -17,7 +19,6 @@ const KEEPS = [
   { label: "No date", days: null }, { label: "3 days", days: 3 }, { label: "1 week", days: 7 },
   { label: "2 weeks", days: 14 }, { label: "1 month", days: 30 }, { label: "3 months", days: 90 },
 ] as const;
-const emojiOf = (c: PantryCategory) => PANTRY_CATEGORIES.find(x => x.key === c)?.emoji ?? "🛒";
 
 export default function Pantry() {
   const router = useRouter();
@@ -38,7 +39,7 @@ export default function Pantry() {
         {isError ? <Text style={{ fontFamily: "Sora", color: C.danger }}>Couldn't load your pantry.</Text> : null}
         {items && !items.length ? (
           <View style={{ alignItems: "center", paddingVertical: 48, gap: 8 }}>
-            <Text style={{ fontSize: 44 }}>🥫</Text>
+            <Container size={44} color={C.muted} strokeWidth={1.25} />
             <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 16, color: C.text }}>Your pantry is empty</Text>
             <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.muted, textAlign: "center" }}>Add a few things, like eggs, rice or spinach.</Text>
           </View>
@@ -52,12 +53,12 @@ export default function Pantry() {
               <Pressable key={i.id} onPress={() => setEditing(i)} accessibilityLabel={`${i.name}${e ? `, ${e.label}` : ""}`}
                 style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: C.card, borderRadius: 18, padding: 14, opacity: pressed ? 0.7 : 1 })}>
                 <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.bg, alignItems: "center", justifyContent: "center" }}>
-                  <Text style={{ fontSize: 22 }}>{emojiOf(i.category)}</Text>
+                  <MealIcon name={i.category} size={20} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.text }} numberOfLines={1}>{i.name}</Text>
                   <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted, marginTop: 2 }} numberOfLines={1}>
-                    {i.product ? `📦 ${productLabel(i.product)}` : PANTRY_CATEGORIES.find(c => c.key === i.category)?.label}{i.qty ? ` · ${i.qty}` : ""}
+                    {i.product ? productLabel(i.product) : PANTRY_CATEGORIES.find(c => c.key === i.category)?.label}{i.qty ? ` · ${i.qty}` : ""}
                   </Text>
                 </View>
                 {e ? (
@@ -117,7 +118,7 @@ function ItemSheet({ item, onClose, onSaved, today }: { item: PantryItem | null;
       <Field value={qty} onChangeText={setQty} placeholder="Amount (optional), e.g. 12 or 1 bag" maxLength={30} />
       {product ? (
         <View style={{ backgroundColor: C.card, borderRadius: 14, padding: 14, gap: 4 }}>
-          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text }}>📦 {productLabel(product)}</Text>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text }}>{productLabel(product)}</Text>
           <Text style={{ fontFamily: "Sora", fontSize: 12.5, color: C.muted }}>{Math.round(product.per100g.calories)} kcal · {Math.round(product.per100g.proteinG)}g protein per 100 g</Text>
           <Pressable onPress={() => setProduct(null)}><Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text2, textDecorationLine: "underline" }}>Remove product details</Text></Pressable>
         </View>
@@ -126,7 +127,7 @@ function ItemSheet({ item, onClose, onSaved, today }: { item: PantryItem | null;
       )}
       <SectionLabel>Type</SectionLabel>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {PANTRY_CATEGORIES.map(c => <Chip key={c.key} small emoji={c.emoji} label={c.label} on={cat === c.key} onPress={() => setCat(c.key)} />)}
+        {PANTRY_CATEGORIES.map(c => <Chip key={c.key} small icon={c.icon} label={c.label} on={cat === c.key} onPress={() => setCat(c.key)} />)}
       </View>
       <SectionLabel>Use within</SectionLabel>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>

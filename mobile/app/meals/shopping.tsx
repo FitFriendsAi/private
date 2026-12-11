@@ -3,7 +3,8 @@ import { useState } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Check, ExternalLink, Plus, ScanLine, ShoppingBag, Trash2 } from "lucide-react-native";
+import { CalendarDays, Check, ExternalLink, Plus, ScanLine, ShoppingBag, ShoppingCart, Trash2 } from "lucide-react-native";
+import { MealIcon } from "@/components/meals/icons";
 import { C } from "@/lib/theme";
 import { apiRequest } from "@/lib/api";
 import { todayStr } from "@/lib/utils";
@@ -109,7 +110,7 @@ export default function Shopping() {
         {isError ? <Text style={{ fontFamily: "Sora", color: C.danger }}>Couldn't load your list.</Text> : null}
         {items && !items.length ? (
           <View style={{ alignItems: "center", paddingVertical: 40, gap: 8 }}>
-            <Text style={{ fontSize: 44 }}>🛒</Text>
+            <ShoppingCart size={44} color={C.muted} strokeWidth={1.25} />
             <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 16, color: C.text }}>Your list is empty</Text>
             <Text style={{ ...hint, textAlign: "center" }}>Add items above, or let your planned meals fill it in.</Text>
           </View>
@@ -117,7 +118,10 @@ export default function Shopping() {
 
         {aisles.map(k => (
           <View key={k} style={{ gap: 6 }}>
-            <SectionLabel>{`${aisleLabel(k)?.emoji} ${aisleLabel(k)?.label}`}</SectionLabel>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <View style={{ marginBottom: 10 }}><MealIcon name={k} size={14} color={C.muted} /></View>
+              <SectionLabel>{aisleLabel(k)?.label ?? ""}</SectionLabel>
+            </View>
             <View style={{ backgroundColor: C.card, borderRadius: 16, paddingHorizontal: 14 }}>
               {todo.filter(i => i.category === k).map((i, n, all) => <Row key={i.id} i={i} last={n === all.length - 1} onTick={() => tick.mutate(i)} onEdit={() => setEditing(i)} />)}
             </View>
@@ -190,7 +194,7 @@ function EditSheet({ item, onClose, onSaved }: { item: ShoppingItem; onClose: ()
       <Field value={store} onChangeText={setStore} placeholder="Store (optional), e.g. Costco" maxLength={30} />
       <SectionLabel>Aisle</SectionLabel>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {PANTRY_CATEGORIES.map(c => <Chip key={c.key} small emoji={c.emoji} label={c.label} on={cat === c.key} onPress={() => setCat(c.key)} />)}
+        {PANTRY_CATEGORIES.map(c => <Chip key={c.key} small icon={c.icon} label={c.label} on={cat === c.key} onPress={() => setCat(c.key)} />)}
       </View>
       {save.isError || del.isError ? <Text style={{ ...hint, color: C.danger }}>{errText(save.error ?? del.error, "Couldn't save.")}</Text> : null}
       <BigButton label="Save" onPress={() => save.mutate()} busy={save.isPending} disabled={!name.trim()} />

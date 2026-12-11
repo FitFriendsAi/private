@@ -40,7 +40,7 @@ export function RecipeBody({ description, minutes, servings, macros, ingredients
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontFamily: "Sora", fontSize: 14.5, color: C.text }}>{i.text}</Text>
-                {i.source === "product" ? <Text style={{ fontFamily: "Sora", fontSize: 11.5, color: C.muted, marginTop: 1 }}>📦 Your product, from its label</Text> : null}
+                {i.source === "product" ? <Text style={{ fontFamily: "Sora", fontSize: 11.5, color: C.muted, marginTop: 1 }}>Your product, from its label</Text> : null}
               </View>
               <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted }}>{Math.round(i.calories)} kcal</Text>
               {onEditIngredient ? <Pencil size={14} color={C.muted} /> : null}
