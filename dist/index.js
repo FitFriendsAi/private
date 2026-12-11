@@ -256872,21 +256872,25 @@ var TIER_BY_INDEX = ["bronze", "silver", "gold", "platinum", "diamond", "diamond
 var tierFor = (i2) => TIER_BY_INDEX[i2] ?? "diamond";
 var LIFT_THRESHOLDS = {
   bench: [135, 185, 225, 275, 315, 405],
-  squat: [135, 185, 225, 275, 315, 405, 495],
+  squat: [135, 185, 225, 275, 315, 405],
   deadlift: [135, 225, 315, 405, 495, 585],
-  ohp: [95, 135, 185, 225]
+  ohp: [95, 135, 185, 225],
+  curl: [20, 25, 30, 35, 40, 45, 50]
 };
+var LIFT_METRIC = { curl: "heaviest" };
 var LIFT_LABELS = {
   bench: "Bench Press",
   squat: "Squat",
   deadlift: "Deadlift",
-  ohp: "Overhead Press"
+  ohp: "Overhead Press",
+  curl: "Dumbbell Curl"
 };
 var LIFT_EMOJI = {
   bench: "\u{1F3CB}\uFE0F",
   squat: "\u{1F9B5}",
   deadlift: "\u{1F480}",
-  ohp: "\u{1F64C}"
+  ohp: "\u{1F64C}",
+  curl: "\u{1F4AA}"
 };
 var LIFT_MATCHERS = {
   bench: (n2) => n2.toLowerCase().includes("bench press"),
@@ -256895,6 +256899,11 @@ var LIFT_MATCHERS = {
   ohp: (n2) => {
     const lower = n2.toLowerCase();
     return (lower.includes("overhead press") || lower.includes("military press")) && !lower.includes("dumbbell");
+  },
+  // Dumbbell biceps curls only: not hammer, reverse, wrist, leg/hamstring, barbell, EZ-bar, cable or machine
+  curl: (n2) => {
+    const lower = n2.toLowerCase();
+    return lower.includes("curl") && (lower.includes("dumbbell") || lower.includes("concentration")) && !/hammer|reverse|wrist|leg|hamstring|barbell|ez|cable|machine/.test(lower);
   }
 };
 var STREAK_WEEK_BADGES = [
@@ -256913,7 +256922,7 @@ function strengthBadges() {
         id: `${lift}_${t2}`,
         category: "strength",
         label: `${t2} lb ${LIFT_LABELS[lift]}`,
-        description: `Hit an estimated ${t2} lb 1-rep max on ${LIFT_LABELS[lift]}`,
+        description: LIFT_METRIC[lift] === "heaviest" ? `Curl a ${t2} lb dumbbell for at least one rep` : `Hit an estimated ${t2} lb 1-rep max on ${LIFT_LABELS[lift]}`,
         emoji: LIFT_EMOJI[lift],
         tier: tierFor(i2)
       });
@@ -256964,40 +256973,52 @@ var BADGE_BY_ID = Object.fromEntries(
 // server/services/badges.ts
 var LBS_PER_GRAM = 1 / 453.592;
 var KG_TO_LBS = 2.20462;
-async function checkAndAwardBadges(userId) {
-  const alreadyEarned = await storage.getUserBadgeIds(userId);
-  const toAward = [];
-  const [allSets, allWorkouts] = await Promise.all([
+async function computeBadgeMetrics(userId) {
+  const [allSets, allWorkouts, weekly] = await Promise.all([
     storage.getAllSetsWithExerciseNames(userId),
-    storage.getWorkouts(userId, 5e3)
+    storage.getWorkouts(userId, 5e3),
+    storage.getWeeklyStreak(userId)
   ]);
+  const lifts = {};
   for (const [lift, matcher] of Object.entries(LIFT_MATCHERS)) {
+    const heaviest = LIFT_METRIC[lift] === "heaviest";
     let bestKg = 0;
     for (const s2 of allSets) {
       if (s2.weightGrams <= 0 || s2.reps <= 0) continue;
       if (!matcher(s2.exerciseName)) continue;
-      const e1 = estimate1RMKg(s2.weightGrams / 1e3, s2.reps);
-      if (e1 > bestKg) bestKg = e1;
+      const kg = heaviest ? s2.weightGrams / 1e3 : estimate1RMKg(s2.weightGrams / 1e3, s2.reps);
+      if (kg > bestKg) bestKg = kg;
     }
-    const bestLbs = bestKg * KG_TO_LBS;
-    for (const threshold of LIFT_THRESHOLDS[lift]) {
-      const id = `${lift}_${threshold}`;
-      if (!alreadyEarned.has(id) && bestLbs >= threshold) toAward.push(id);
-    }
+    lifts[lift] = Math.round(bestKg * KG_TO_LBS * 10) / 10;
   }
-  const streak = (await storage.getWeeklyStreak(userId)).weeks;
-  for (const { id, weeks } of STREAK_WEEK_BADGES) {
-    if (!alreadyEarned.has(id) && streak >= weeks) toAward.push(id);
+  return {
+    lifts,
+    streakWeeks: weekly.weeks,
+    volumeLbs: allSets.reduce((sum, s2) => sum + s2.weightGrams * LBS_PER_GRAM * s2.reps, 0),
+    workouts: allWorkouts.length
+  };
+}
+function badgeProgress(id, m3) {
+  const [kind2, raw] = id.split("_");
+  const n2 = Number(raw);
+  if (kind2 in LIFT_THRESHOLDS) return { current: m3.lifts[kind2] ?? 0, target: n2, unit: "lb" };
+  if (kind2 === "streak") {
+    const w2 = STREAK_WEEK_BADGES.find((b2) => b2.id === id);
+    return w2 ? { current: m3.streakWeeks, target: w2.weeks, unit: "weeks" } : null;
   }
-  const totalVolumeLbs = allSets.reduce((sum, s2) => sum + s2.weightGrams * LBS_PER_GRAM * s2.reps, 0);
-  for (const threshold of VOLUME_THRESHOLDS) {
-    const id = `volume_${threshold}`;
-    if (!alreadyEarned.has(id) && totalVolumeLbs >= threshold) toAward.push(id);
-  }
-  for (const threshold of WORKOUT_COUNT_THRESHOLDS) {
-    const id = `workouts_${threshold}`;
-    if (!alreadyEarned.has(id) && allWorkouts.length >= threshold) toAward.push(id);
-  }
+  if (kind2 === "volume") return { current: Math.round(m3.volumeLbs), target: n2, unit: "lb" };
+  if (kind2 === "workouts") return { current: m3.workouts, target: n2, unit: "workouts" };
+  return null;
+}
+async function checkAndAwardBadges(userId, metrics) {
+  const [alreadyEarned, m3] = await Promise.all([
+    storage.getUserBadgeIds(userId),
+    metrics ? Promise.resolve(metrics) : computeBadgeMetrics(userId)
+  ]);
+  const toAward = BADGE_CATALOG.filter((b2) => !alreadyEarned.has(b2.id)).filter((b2) => {
+    const p3 = badgeProgress(b2.id, m3);
+    return !!p3 && p3.current >= p3.target;
+  }).map((b2) => b2.id);
   if (toAward.length > 0) {
     await storage.awardBadges(userId, toAward);
   }
@@ -259371,12 +259392,15 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
   app2.get("/api/badges", async (req, res) => {
     if (!requireAuth(req, res)) return;
     const userId = req.user.id;
+    const metrics = await computeBadgeMetrics(userId);
+    await checkAndAwardBadges(userId, metrics);
     const earned = await storage.getUserBadges(userId);
     const earnedMap = new Map(earned.map((b2) => [b2.badgeId, b2.earnedAt]));
     const badges = BADGE_CATALOG.map((b2) => ({
       ...b2,
       earned: earnedMap.has(b2.id),
-      earnedAt: earnedMap.get(b2.id) ?? null
+      earnedAt: earnedMap.get(b2.id) ?? null,
+      progress: badgeProgress(b2.id, metrics)
     }));
     res.json(badges);
   });

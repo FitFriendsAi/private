@@ -31,12 +31,12 @@ function sealPath(cx: number, cy: number, r: number, bumps = 12): string {
   return `M${pts.join(" L")} Z`;
 }
 
-type Family = "bench" | "squat" | "deadlift" | "ohp" | "streak" | "volume" | "workouts" | "first";
+type Family = "bench" | "squat" | "deadlift" | "ohp" | "curl" | "streak" | "volume" | "workouts" | "first";
 
 function familyOf(id: string): Family {
   if (id === "workouts_1") return "first";
   const f = id.split("_")[0];
-  return (["bench", "squat", "deadlift", "ohp", "streak", "volume", "workouts"].includes(f) ? f : "workouts") as Family;
+  return (["bench", "squat", "deadlift", "ohp", "curl", "streak", "volume", "workouts"].includes(f) ? f : "workouts") as Family;
 }
 
 function Emblem({ family, color, sw }: { family: Family; color: string; sw: number }) {
@@ -68,6 +68,15 @@ function Emblem({ family, color, sw }: { family: Family; color: string; sw: numb
         <Circle cx={32} cy={14} r={5} {...p} />
         <Path d="M32 21 V38 M32 25 L22 11 M32 25 L42 11 M32 38 L25 54 M32 38 L39 54" {...p} />
         <Path d="M12 22 L16 24 M52 22 L48 24 M11 33 H16 M53 33 H48 M14 44 L18 42 M50 44 L46 42" {...p} />
+      </>);
+    case "curl": // dumbbell in a ring, with motion marks
+      return (<>
+        <Circle cx={32} cy={32} r={26} {...p} />
+        <Path d="M22 32 H42" {...p} />
+        <Rect x={15} y={24} width={7} height={16} rx={2} {...p} />
+        <Rect x={42} y={24} width={7} height={16} rx={2} {...p} />
+        <Path d="M11 30 V34 M53 30 V34" {...p} />
+        <Path d="M24 17 C28 14.5 36 14.5 40 17 M26 47 C29.5 49 34.5 49 38 47" {...p} />
       </>);
     case "streak": // flame in a seal
       return (<>

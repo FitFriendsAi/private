@@ -12,7 +12,7 @@ import { fetchExerciseGif } from "./services/exercise-gif.js";
 import { sendInviteEmail, sendInviteSms, sendPasswordResetEmail, emailConfigured } from "./services/notifications.js";
 import { rollForward, completeCurrentDay, buildDaysFromSchedule, type ActiveRoutineState } from "./services/active-routine.js";
 import { generateAdaptiveProposals } from "./services/training-coach.js";
-import { checkAndAwardBadges } from "./services/badges.js";
+import { checkAndAwardBadges, computeBadgeMetrics, badgeProgress } from "./services/badges.js";
 import { BADGE_CATALOG } from "../shared/badges.js";
 import {
   insertUserSchema, insertUserProfileSchema, insertGoalSchema, insertBodyMeasurementSchema,
@@ -2166,12 +2166,16 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
   app.get("/api/badges", async (req, res) => {
     if (!requireAuth(req, res)) return;
     const userId = (req.user as any).id;
+    // Award anything already reached (e.g. badges added since the last workout), then report progress
+    const metrics = await computeBadgeMetrics(userId);
+    await checkAndAwardBadges(userId, metrics);
     const earned = await storage.getUserBadges(userId);
     const earnedMap = new Map(earned.map(b => [b.badgeId, b.earnedAt]));
     const badges = BADGE_CATALOG.map(b => ({
       ...b,
       earned: earnedMap.has(b.id),
       earnedAt: earnedMap.get(b.id) ?? null,
+      progress: badgeProgress(b.id, metrics),
     }));
     res.json(badges);
   });
