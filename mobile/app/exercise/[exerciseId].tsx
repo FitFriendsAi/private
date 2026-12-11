@@ -12,6 +12,7 @@ import { ChevronLeft, Dumbbell, TrendingUp, ListOrdered } from "lucide-react-nat
 import { apiRequest } from "@/lib/api";
 import { gramsToLbs } from "@/lib/utils";
 import { C, inkA } from "@/lib/theme";
+import { MoveSetsSheet } from "@/components/workout/MoveSetsSheet";
 
 // Animated SVG polyline for the glow line
 const AnimatedPolyline = Animated.createAnimatedComponent(Polyline);
@@ -351,7 +352,7 @@ function Badge({ label, color }: { label: string; color: string }) {
 }
 
 // ── Session history list ───────────────────────────────────────────────────────
-function SessionList({ history }: { history: any[] }) {
+function SessionList({ history, onMove }: { history: any[]; onMove?: (date: string) => void }) {
   if (!history.length) return null;
 
   // Compute all-time records across the full history
@@ -394,6 +395,12 @@ function SessionList({ history }: { history: any[] }) {
               {isWeightPR && <Badge label="🏋️ Weight PR" color={LIME} />}
               {isE1rmPR   && <Badge label="💪 1RM PR"    color={C.text2} />}
               {isVolumePR && <Badge label="📈 Vol PR"    color={C.muted} />}
+              {onMove && (
+                <Pressable onPress={() => onMove(row.date)} hitSlop={8} style={{ marginLeft: "auto" }}
+                  accessibilityLabel={`Move the sets from ${row.date} to another exercise`}>
+                  <Text style={{ fontFamily: "Sora", fontSize: 12, color: MUTED }}>Move…</Text>
+                </Pressable>
+              )}
             </View>
 
             {/* Per-set chips */}
@@ -709,6 +716,9 @@ export default function ExerciseDetailPage() {
   const { exerciseId } = useLocalSearchParams<{ exerciseId: string }>();
   const router  = useRouter();
   const [metric, setMetric] = useState<Metric>("heaviest");
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [moveDate, setMoveDate] = useState<string | null>(null);
+  const [movedNote, setMovedNote] = useState<{ text: string; toId: number } | null>(null);
   const { width } = Dimensions.get("window");
 
   const { data: exercise, isLoading: loadEx } = useQuery({
@@ -881,9 +891,45 @@ export default function ExerciseDetailPage() {
           </View>
         )}
 
+        {movedNote && (
+          <Pressable onPress={() => router.push(`/exercise/${movedNote.toId}` as any)} style={{
+            backgroundColor: CARD, borderRadius: 14, padding: 12, marginBottom: 12,
+            borderWidth: 1, borderColor: C.line,
+          }}>
+            <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: C.text }}>{movedNote.text}</Text>
+            <Text style={{ fontFamily: "Sora", fontSize: 12, color: MUTED, marginTop: 2 }}>Tap to open it</Text>
+          </Pressable>
+        )}
+
         {/* Session history */}
-        <SessionList history={history} />
+        <SessionList history={history} onMove={(date) => { setMoveDate(date); setMoveOpen(true); }} />
+
+        {/* Fix sets an import filed under the wrong exercise */}
+        {history.length > 0 && (
+          <Pressable onPress={() => { setMoveDate(null); setMoveOpen(true); }} style={({ pressed }) => ({
+            marginTop: 6, paddingVertical: 12, borderRadius: 14, alignItems: "center",
+            borderWidth: 1, borderColor: C.line, opacity: pressed ? 0.6 : 1,
+          })}>
+            <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: C.text2 }}>Wrong exercise? Move these sets to…</Text>
+          </Pressable>
+        )}
       </ScrollView>
+
+      {!!exerciseId && (
+        <MoveSetsSheet
+          visible={moveOpen}
+          onClose={() => setMoveOpen(false)}
+          exerciseId={Number(exerciseId)}
+          exerciseName={exercise?.name ?? "this exercise"}
+          source={exercise}
+          history={history}
+          initialDate={moveDate}
+          onMoved={(r) => setMovedNote({
+            text: `Moved ${r.moved} set${r.moved === 1 ? "" : "s"} to ${r.toExerciseName}.`,
+            toId: r.toExerciseId,
+          })}
+        />
+      )}
     </SafeAreaView>
   );
 }
