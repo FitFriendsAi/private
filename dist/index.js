@@ -246435,6 +246435,18 @@ var storage = {
   async removeTemplateExercise(id) {
     await db.delete(templateExercises).where(eq(templateExercises.id, id));
   },
+  /** Every working set (warm-ups left out) with its exercise name and primary muscle — for friend comparisons. */
+  async getNamedSets(userId) {
+    const rows = await db.select({
+      date: workouts.date,
+      name: exercises.name,
+      muscle: exercises.primaryMuscle,
+      reps: workoutSets.reps,
+      weightGrams: workoutSets.weightGrams
+    }).from(workoutSets).innerJoin(workouts, eq(workoutSets.workoutId, workouts.id)).innerJoin(exercises, eq(workoutSets.exerciseId, exercises.id)).where(and(eq(workouts.userId, userId), sql`coalesce(${workoutSets.isWarmup}, false) = false`, gt(workoutSets.reps, 0)));
+    const norm2 = (raw) => raw instanceof Date ? raw.toISOString().slice(0, 10) : String(raw).slice(0, 10);
+    return rows.map((r2) => ({ date: norm2(r2.date), name: r2.name, muscle: r2.muscle ?? "", reps: r2.reps ?? 0, weightGrams: r2.weightGrams ?? 0 }));
+  },
   /** All sets since a date with each exercise's muscle info — for the muscle heatmap. */
   async getSetsWithMuscles(userId, sinceDate) {
     const rows = await db.select({
@@ -259795,6 +259807,108 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
       overall: tally(rounds),
       overallAbsolute: tally(roundsAbsolute)
     });
+  });
+  const SPLIT_AXES = ["back", "chest", "core", "shoulders", "arms", "legs"];
+  const splitAxis = (muscle) => {
+    const m3 = muscle.toLowerCase();
+    if (m3.includes("chest") || m3.includes("pec")) return "chest";
+    if (m3.includes("delt") || m3.includes("shoulder") || m3.includes("rotator")) return "shoulders";
+    if (m3.includes("bicep") || m3.includes("tricep") || m3.includes("forearm") || m3.includes("brachialis") || m3.includes("arm")) return "arms";
+    if (m3.includes("core") || m3.includes("abs") || m3.includes("abdom") || m3.includes("oblique") || m3.includes("hip flexor")) return "core";
+    if (m3.includes("glute") || m3.includes("quad") || m3.includes("hamstring") || m3.includes("calf") || m3.includes("calves") || m3.includes("adductor") || m3.includes("abductor") || m3.includes("leg")) return "legs";
+    if (m3.includes("back") || m3.includes("lat") || m3.includes("trap") || m3.includes("rhomboid")) return "back";
+    return null;
+  };
+  const exKey = (name) => name.trim().toLowerCase().replace(/\s+/g, " ");
+  const LBS = 2.20462 / 1e3;
+  async function compareFriendAccess(req, res) {
+    if (!requireAuth(req, res)) return null;
+    const userId = req.user.id;
+    const friendId = Number(req.params.id);
+    if (!Number.isInteger(friendId) || friendId <= 0) {
+      res.status(400).json({ message: "Invalid user" });
+      return null;
+    }
+    if (userId !== friendId && !await storage.areFriends(userId, friendId)) {
+      res.status(403).json({ message: "Not friends" });
+      return null;
+    }
+    return { userId, friendId };
+  }
+  async function periodStats(userId, sinceStr) {
+    const [sessions, sets] = await Promise.all([storage.getTrainingSessions(userId), storage.getNamedSets(userId)]);
+    const inWindow = sessions.filter((s2) => s2.date >= sinceStr);
+    const split = Object.fromEntries(SPLIT_AXES.map((a2) => [a2, 0]));
+    for (const s2 of sets) {
+      if (s2.date < sinceStr) continue;
+      const a2 = splitAxis(s2.muscle);
+      if (a2) split[a2]++;
+    }
+    const byExercise = /* @__PURE__ */ new Map();
+    for (const s2 of sets) {
+      const k2 = exKey(s2.name);
+      const cur = byExercise.get(k2) ?? { name: s2.name, muscle: s2.muscle, sets: 0 };
+      cur.sets++;
+      byExercise.set(k2, cur);
+    }
+    return {
+      workouts: inWindow.length,
+      minutes: Math.round(inWindow.reduce((t2, s2) => t2 + (s2.minutes || 0), 0)),
+      volumeLbs: Math.round(inWindow.reduce((t2, s2) => t2 + (s2.volumeGrams || 0), 0) * LBS),
+      split,
+      byExercise
+    };
+  }
+  app2.get("/api/friends/:id/compare/stats", async (req, res) => {
+    const ids = await compareFriendAccess(req, res);
+    if (!ids) return;
+    const periodDays = Math.max(1, Math.min(Number(req.query.period) || 30, 9999));
+    const since = /* @__PURE__ */ new Date();
+    since.setDate(since.getDate() - periodDays);
+    const sinceStr = periodDays >= 9999 ? "0000-00-00" : since.toISOString().slice(0, 10);
+    const [me2, fr2] = await Promise.all([periodStats(ids.userId, sinceStr), periodStats(ids.friendId, sinceStr)]);
+    const common = [];
+    for (const [k2, mine] of me2.byExercise) {
+      const theirs = fr2.byExercise.get(k2);
+      if (theirs) common.push({ name: mine.name, muscle: mine.muscle || theirs.muscle, meSets: mine.sets, friendSets: theirs.sets });
+    }
+    common.sort((a2, b2) => b2.meSets + b2.friendSets - (a2.meSets + a2.friendSets));
+    const strip2 = ({ byExercise, ...rest }) => rest;
+    res.json({ period: periodDays, me: strip2(me2), friend: strip2(fr2), common: common.slice(0, 40) });
+  });
+  app2.get("/api/friends/:id/compare/exercise", async (req, res) => {
+    const ids = await compareFriendAccess(req, res);
+    if (!ids) return;
+    const name = typeof req.query.name === "string" ? req.query.name.slice(0, 120) : "";
+    if (!name) return res.status(400).json({ message: "name required" });
+    const key = exKey(name);
+    const statsFor = async (uid) => {
+      const sets = (await storage.getNamedSets(uid)).filter((s2) => exKey(s2.name) === key);
+      if (sets.length === 0) return null;
+      let e1rm = 0, heaviest = 0, bestSet = 0, bestSetText = "", mostReps = 0;
+      for (const s2 of sets) {
+        const w2 = s2.weightGrams * LBS;
+        if (s2.reps <= 12 && w2 > 0) e1rm = Math.max(e1rm, w2 * (1 + s2.reps / 30));
+        heaviest = Math.max(heaviest, w2);
+        if (w2 * s2.reps > bestSet) {
+          bestSet = w2 * s2.reps;
+          bestSetText = `${Math.round(w2)} lbs \xD7 ${s2.reps}`;
+        }
+        mostReps = Math.max(mostReps, s2.reps);
+      }
+      return {
+        e1rmLbs: Math.round(e1rm),
+        heaviestLbs: Math.round(heaviest),
+        bestSetLbs: Math.round(bestSet),
+        bestSetText,
+        mostReps,
+        sets: sets.length,
+        sessions: new Set(sets.map((s2) => s2.date)).size,
+        muscle: sets[0].muscle
+      };
+    };
+    const [me2, friend] = await Promise.all([statsFor(ids.userId), statsFor(ids.friendId)]);
+    res.json({ name, muscle: me2?.muscle || friend?.muscle || "", me: me2, friend });
   });
   app2.get("/api/friends/requests", async (req, res) => {
     if (!requireAuth(req, res)) return;

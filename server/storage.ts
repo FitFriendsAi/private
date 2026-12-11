@@ -703,6 +703,24 @@ export const storage = {
     await db.delete(templateExercises).where(eq(templateExercises.id, id));
   },
 
+  /** Every working set (warm-ups left out) with its exercise name and primary muscle — for friend comparisons. */
+  async getNamedSets(userId: number): Promise<{ date: string; name: string; muscle: string; reps: number; weightGrams: number }[]> {
+    const rows = await db
+      .select({
+        date:        workouts.date,
+        name:        exercises.name,
+        muscle:      exercises.primaryMuscle,
+        reps:        workoutSets.reps,
+        weightGrams: workoutSets.weightGrams,
+      })
+      .from(workoutSets)
+      .innerJoin(workouts, eq(workoutSets.workoutId, workouts.id))
+      .innerJoin(exercises, eq(workoutSets.exerciseId, exercises.id))
+      .where(and(eq(workouts.userId, userId), sql`coalesce(${workoutSets.isWarmup}, false) = false`, gt(workoutSets.reps, 0)));
+    const norm = (raw: unknown) => raw instanceof Date ? raw.toISOString().slice(0, 10) : String(raw).slice(0, 10);
+    return rows.map(r => ({ date: norm(r.date), name: r.name, muscle: r.muscle ?? "", reps: r.reps ?? 0, weightGrams: r.weightGrams ?? 0 }));
+  },
+
   /** All sets since a date with each exercise's muscle info — for the muscle heatmap. */
   async getSetsWithMuscles(userId: number, sinceDate: string): Promise<
     { date: string; reps: number; weightGrams: number; primaryMuscle: string; secondaryMuscles: string[] }[]

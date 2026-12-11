@@ -10,7 +10,7 @@ import { gramsToLbs } from "@/lib/utils";
 import Svg, { Circle, Polyline, Rect, Line } from "react-native-svg";
 import {
   ArrowLeft, Scale, Dumbbell, ChevronDown, X, Flame, BarChart2,
-  GitCompareArrows, MessageCircle,
+  GitCompareArrows, MessageCircle, ChevronRight,
 } from "lucide-react-native";
 import { C } from "@/lib/theme";
 import { PersonAvatar, WebsiteLink, confirmUnfollow, photoUri, useFollowActions } from "@/components/social";
@@ -449,6 +449,19 @@ export default function FriendProfileScreen() {
                 {compareMode ? "Comparing with you" : "Compare with me"}
               </Text>
             </Pressable>
+            {friendCard.id !== user?.id && (
+              <Pressable
+                onPress={() => router.push(`/friend/compare/${friendCard.id}` as any)}
+                style={({ pressed }) => ({
+                  flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+                  marginTop: 8, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 16,
+                  borderWidth: 1, borderColor: border, opacity: pressed ? 0.7 : 1,
+                })}
+              >
+                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: text }}>Side-by-side: stats, muscles, lifts</Text>
+                <ChevronRight size={16} color={muted} />
+              </Pressable>
+            )}
           </View>
         )}
 
