@@ -13,7 +13,7 @@ import type { PostAuthor } from "../../shared/posts.js";
 import {
   ALLERGENS, DEFAULT_PREFS, DIETS, FOOD_GOALS, MAX_INGREDIENTS, MAX_STEPS, MAX_TITLE, PANTRY_CATEGORIES, SLOTS,
   addDays, addMacros, perServing, projectLb, projectionDays, ZERO,
-  type FoodPrefs, type Ingredient, type Macros, type PantryItem, type PlanDay, type PlanEntry, type Recipe, type RecipeCard, type Slot, type WeekPlan,
+  type FoodPrefs, type Ingredient, type Macros, type PantryItem, type Product, type ProductRef, type PlanDay, type PlanEntry, type Recipe, type RecipeCard, type Slot, type WeekPlan,
 } from "../../shared/meals.js";
 
 const rowsOf = (r: any): any[] => r?.rows ?? [];
@@ -40,7 +40,6 @@ export interface RecipeInput {
   source?: "user" | "ai" | "import";
   /** Only honoured for recipes the person wrote themselves */
   shared?: boolean;
-  sourceUrl?: string | null;
   /** data URL to set, null to remove, undefined to leave alone */
   photo?: string | null;
 }
@@ -67,6 +66,7 @@ export function mealOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor, ready: 
         "expires_on" date,
         "created_at" timestamp DEFAULT now() NOT NULL
       )`);
+      await db.execute(sql`ALTER TABLE "pantry_items" ADD COLUMN IF NOT EXISTS "product" jsonb`);
       await db.execute(sql`CREATE INDEX IF NOT EXISTS "pantry_items_user_idx" ON "pantry_items" ("user_id")`);
       await db.execute(sql`CREATE TABLE IF NOT EXISTS "recipes" (
         "id" serial PRIMARY KEY NOT NULL,
@@ -92,7 +92,6 @@ export function mealOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor, ready: 
         "deleted_at" timestamp,
         "created_at" timestamp DEFAULT now() NOT NULL
       )`);
-      await db.execute(sql`ALTER TABLE "recipes" ADD COLUMN IF NOT EXISTS "source_url" text`);
       // Only recipes people wrote themselves are shared with the community
       await db.execute(sql`UPDATE "recipes" SET "shared" = false, "shared_at" = NULL WHERE "shared" AND "source" <> 'user'`);
       await db.execute(sql`CREATE INDEX IF NOT EXISTS "recipes_user_idx" ON "recipes" ("user_id", "id")`);
@@ -190,15 +189,34 @@ export function mealOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor, ready: 
     return prefs(userId);
   }
 
+  // ── Products ─────────────────────────────────────────────────────────────
+  const num = (v: unknown, max: number) => Math.min(max, Math.max(0, Math.round((Number(v) || 0) * 10) / 10));
+  const cleanRef = (p: any): ProductRef | null => {
+    const name = typeof p?.name === "string" ? p.name.trim().slice(0, 80) : "";
+    if (!name) return null;
+    const brand = typeof p.brand === "string" && p.brand.trim() ? p.brand.trim().slice(0, 60) : null;
+    const barcode = typeof p.barcode === "string" && /^\d{6,20}$/.test(p.barcode) ? p.barcode : null;
+    return { name, brand, barcode };
+  };
+  function cleanProduct(p: any): Product | null {
+    const ref = cleanRef(p);
+    if (!ref || !p.per100g) return null;
+    return {
+      ...ref,
+      per100g: { calories: num(p.per100g.calories, 1000), proteinG: num(p.per100g.proteinG, 100), carbsG: num(p.per100g.carbsG, 100), fatG: num(p.per100g.fatG, 100) },
+      servingG: p.servingG ? num(p.servingG, 5000) || null : null,
+    };
+  }
+
   // ── Pantry ───────────────────────────────────────────────────────────────
-  const toPantry = (r: any): PantryItem => ({ id: Number(r.id), name: r.name, category: r.category, qty: r.qty ?? null, expiresOn: ymd(r.expires_on) });
+  const toPantry = (r: any): PantryItem => ({ id: Number(r.id), name: r.name, category: r.category, qty: r.qty ?? null, expiresOn: ymd(r.expires_on), product: r.product ?? null });
   const cleanPantry = (p: Partial<PantryItem>) => {
     const name = String(p.name ?? "").trim().slice(0, 60);
     if (!name) throw new MealError("Give the item a name.");
     const category = PANTRY_CATEGORIES.some(c => c.key === p.category) ? p.category! : "other";
     const qty = p.qty ? String(p.qty).trim().slice(0, 30) || null : null;
     const expiresOn = p.expiresOn && DAY_RE.test(p.expiresOn) ? p.expiresOn : null;
-    return { name, category, qty, expiresOn };
+    return { name, category, qty, expiresOn, product: cleanProduct(p.product) };
   };
 
   async function pantry(userId: number): Promise<PantryItem[]> {
@@ -214,8 +232,8 @@ export function mealOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor, ready: 
     const count = await one(sql`SELECT count(*)::int AS n FROM "pantry_items" WHERE "user_id" = ${userId}`);
     if (Number(count?.n ?? 0) + clean.length > 300) throw new MealError("Your pantry is full (300 items). Remove a few first.");
     for (const c of clean) {
-      await db.execute(sql`INSERT INTO "pantry_items" ("user_id", "name", "category", "qty", "expires_on")
-        VALUES (${userId}, ${c.name}, ${c.category}, ${c.qty}, ${c.expiresOn})`);
+      await db.execute(sql`INSERT INTO "pantry_items" ("user_id", "name", "category", "qty", "expires_on", "product")
+        VALUES (${userId}, ${c.name}, ${c.category}, ${c.qty}, ${c.expiresOn}, ${c.product ? JSON.stringify(c.product) : null}::jsonb)`);
     }
     return pantry(userId);
   }
@@ -224,8 +242,8 @@ export function mealOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor, ready: 
     await ensure();
     const cur = await one(sql`SELECT * FROM "pantry_items" WHERE "id" = ${id} AND "user_id" = ${userId}`);
     if (!cur) throw new MealError("Not found", 404);
-    const c = cleanPantry({ ...toPantry(cur), ...p });
-    const r = await one(sql`UPDATE "pantry_items" SET "name" = ${c.name}, "category" = ${c.category}, "qty" = ${c.qty}, "expires_on" = ${c.expiresOn}
+    const c = cleanPantry({ ...toPantry(cur), ...p }); // a product left out of the update is kept; null removes it
+    const r = await one(sql`UPDATE "pantry_items" SET "name" = ${c.name}, "category" = ${c.category}, "qty" = ${c.qty}, "expires_on" = ${c.expiresOn}, "product" = ${c.product ? JSON.stringify(c.product) : null}::jsonb
       WHERE "id" = ${id} AND "user_id" = ${userId} RETURNING *`);
     return toPantry(r);
   }
@@ -244,7 +262,8 @@ export function mealOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor, ready: 
       text: String(i.text ?? "").slice(0, 120), name: String(i.name ?? "").slice(0, 60), grams: Math.max(0, Math.round(Number(i.grams) || 0)),
       calories: Math.max(0, Math.round(Number(i.calories) || 0)), proteinG: Math.max(0, Number(i.proteinG) || 0),
       carbsG: Math.max(0, Number(i.carbsG) || 0), fatG: Math.max(0, Number(i.fatG) || 0),
-      source: (i.source === "usda" ? "usda" : "estimate") as Ingredient["source"],
+      source: (i.source === "usda" || i.source === "product" ? i.source : "estimate") as Ingredient["source"],
+      product: i.source === "product" ? cleanRef(i.product) : null,
     })).filter(i => i.text || i.name);
     if (!ingredients.length) throw new MealError("Add at least one ingredient.");
     const steps = (Array.isArray(input.steps) ? input.steps : []).map(s => String(s).trim().slice(0, 400)).filter(Boolean).slice(0, MAX_STEPS);
@@ -266,13 +285,12 @@ export function mealOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor, ready: 
     const source = input.source === "ai" ? "ai" : input.source === "import" ? "import" : "user";
     if (input.shared && source !== "user") throw new MealError("Only recipes you wrote yourself can be shared.");
     const shared = !!input.shared;
-    const sourceUrl = source === "import" && typeof input.sourceUrl === "string" && /^https?:\/\//i.test(input.sourceUrl) ? input.sourceUrl.slice(0, 500) : null;
     const r = await one(sql`INSERT INTO "recipes" ("user_id", "title", "description", "emoji", "minutes", "servings", "tags", "ingredients", "steps",
-        "calories", "protein_g", "carbs_g", "fat_g", "source", "source_url", "shared", "shared_at", "photo_key", "photo")
+        "calories", "protein_g", "carbs_g", "fat_g", "source", "shared", "shared_at", "photo_key", "photo")
       VALUES (${userId}, ${c.title}, ${c.description}, ${c.emoji}, ${c.minutes}, ${c.servings}, ${JSON.stringify(c.tags)}::jsonb,
         ${JSON.stringify(c.ingredients)}::jsonb, ${JSON.stringify(c.steps)}::jsonb,
         ${c.macros.calories}, ${c.macros.proteinG}, ${c.macros.carbsG}, ${c.macros.fatG},
-        ${source}, ${sourceUrl}, ${shared}, ${shared ? sql`now()` : null}, ${key}, ${input.photo ?? null})
+        ${source}, ${shared}, ${shared ? sql`now()` : null}, ${key}, ${input.photo ?? null})
       RETURNING "id"`);
     return Number(r.id);
   }
@@ -310,11 +328,11 @@ export function mealOps(db: any, toAuthor: (u: AuthorRow) => PostAuthor, ready: 
 
   async function recipe(viewerId: number, id: number): Promise<Recipe | null> {
     await ensure();
-    const r = await one(sql`SELECT ${cardCols}, r."description", r."ingredients", r."steps", r."source_url" FROM "recipes" r JOIN "users" u ON u."id" = r."user_id"
+    const r = await one(sql`SELECT ${cardCols}, r."description", r."ingredients", r."steps" FROM "recipes" r JOIN "users" u ON u."id" = r."user_id"
       WHERE r."id" = ${id} AND ${canSee(viewerId)}`);
     if (!r) return null;
     const saved = await savedSet(viewerId, [id]);
-    return { ...toCard(r, viewerId, saved), description: r.description ?? null, sourceUrl: r.source_url ?? null, ingredients: r.ingredients ?? [], steps: r.steps ?? [] };
+    return { ...toCard(r, viewerId, saved), description: r.description ?? null, ingredients: r.ingredients ?? [], steps: r.steps ?? [] };
   }
 
   async function recipes(viewerId: number, o: { scope: "mine" | "saved" | "community"; q?: string; tag?: string; sort?: "new" | "popular"; before?: number; limit?: number }): Promise<RecipeCard[]> {

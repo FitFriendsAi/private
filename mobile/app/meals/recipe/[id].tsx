@@ -1,18 +1,19 @@
 /** One recipe: photo, nutrition, ingredients (marked against your pantry) and method. */
 import { useState } from "react";
-import { View, Text, Pressable, ScrollView, Image, ActivityIndicator, Switch, Linking } from "react-native";
+import { View, Text, Pressable, ScrollView, Image, ActivityIndicator, Switch } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Bookmark, Camera, CalendarPlus, Flag, Trash2 } from "lucide-react-native";
+import { ArrowLeft, Bookmark, Camera, CalendarPlus, Flag, Package, Trash2 } from "lucide-react-native";
 import { C } from "@/lib/theme";
 import { apiRequest } from "@/lib/api";
 import { confirmAction } from "@/lib/utils";
 import { RECIPES_KEY, errText, useRefreshMeals } from "@/lib/meals";
 import { AddToPlanSheet, BigButton, Thumb } from "@/components/meals/bits";
 import { RecipeBody } from "@/components/meals/RecipeBody";
+import { AddProductIngredient, IngredientSheet } from "@/components/meals/IngredientSheet";
 import { PersonAvatar, photoUri, pickPhoto } from "@/components/social";
-import type { Recipe, Slot } from "@shared/meals";
+import type { Ingredient, Recipe, Slot } from "@shared/meals";
 
 export default function RecipeScreen() {
   const router = useRouter();
@@ -22,6 +23,8 @@ export default function RecipeScreen() {
   const key = [RECIPES_KEY, "one", id];
   const { data: r, isLoading, isError } = useQuery<Recipe>({ queryKey: key, queryFn: () => apiRequest("GET", `${RECIPES_KEY}/${id}`) });
   const [planning, setPlanning] = useState(false);
+  const [editing, setEditing] = useState<number | null>(null);
+  const [addingProduct, setAddingProduct] = useState(false);
   const [note, setNote] = useState("");
   const flash = (t: string) => { setNote(t); setTimeout(() => setNote(""), 2400); };
   const set = (p: Recipe) => { qc.setQueryData(key, p); refresh.recipes(); };
@@ -85,8 +88,13 @@ export default function RecipeScreen() {
             </Pressable>
 
             {!r.mine || r.source === "ai" ? <Text style={{ fontFamily: "Sora", fontSize: 12.5, color: C.muted, lineHeight: 18, marginBottom: 16 }}>Check the ingredients against your allergies and diet before you cook.</Text> : null}
-            {r.sourceUrl ? <Pressable onPress={() => Linking.openURL(r.sourceUrl!)} style={{ marginBottom: 14 }}><Text style={{ fontFamily: "Sora", fontSize: 12.5, color: C.text2, textDecorationLine: "underline" }}>Source: {new URL(r.sourceUrl).hostname.replace(/^www\./, "")}</Text></Pressable> : null}
-            <RecipeBody description={r.description} minutes={r.minutes} servings={r.servings} macros={r} ingredients={r.ingredients} steps={r.steps} />
+            <RecipeBody description={r.description} minutes={r.minutes} servings={r.servings} macros={r} ingredients={r.ingredients} steps={r.steps}
+              onEditIngredient={r.mine ? setEditing : undefined} />
+            {r.mine ? (
+              <Pressable onPress={() => setAddingProduct(true)} style={{ flexDirection: "row", gap: 8, alignItems: "center", marginTop: 12 }} accessibilityLabel="Add a product">
+                <Package size={16} color={C.text} /><Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text, textDecorationLine: "underline" }}>Add a product (scan or search)</Text>
+              </Pressable>
+            ) : null}
 
             {r.mine ? (
               <View style={{ marginTop: 28, gap: 14 }}>
@@ -120,6 +128,12 @@ export default function RecipeScreen() {
           <BigButton Icon={CalendarPlus} label="Add to meal plan" onPress={() => setPlanning(true)} />
         </View>
       ) : null}
+      {r?.mine && editing !== null && r.ingredients[editing] ? (
+        <IngredientSheet ingredient={r.ingredients[editing]} onClose={() => setEditing(null)}
+          onSave={i => { patch.mutate({ ingredients: r.ingredients.map((x, n) => (n === editing ? i : x)) }); setEditing(null); }}
+          onRemove={r.ingredients.length > 1 ? () => { patch.mutate({ ingredients: r.ingredients.filter((_, n) => n !== editing) }); setEditing(null); } : undefined} />
+      ) : null}
+      {r?.mine && addingProduct ? <AddProductIngredient onClose={() => setAddingProduct(false)} onAdd={(i: Ingredient) => { patch.mutate({ ingredients: [...r.ingredients, i] }); setAddingProduct(false); }} /> : null}
       {r && planning ? (
         <AddToPlanSheet recipeId={r.id} title={r.title} open onClose={() => setPlanning(false)} day={day} slot={slot as Slot | undefined}
           onAdded={() => { if (day) router.replace("/meals" as any); else flash("Added to your plan"); }} />

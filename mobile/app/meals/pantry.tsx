@@ -4,13 +4,14 @@ import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-nati
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useMutation } from "@tanstack/react-query";
-import { Plus, Sparkles, Trash2 } from "lucide-react-native";
+import { Package, Plus, Sparkles, Trash2 } from "lucide-react-native";
 import { C } from "@/lib/theme";
 import { apiRequest } from "@/lib/api";
 import { todayStr } from "@/lib/utils";
 import { errText, usePantry, useRefreshMeals } from "@/lib/meals";
 import { BigButton, Chip, Field, Header, SectionLabel, Sheet } from "@/components/meals/bits";
-import { PANTRY_CATEGORIES, addDays, expiresLabel, type PantryCategory, type PantryItem } from "@shared/meals";
+import { ProductPicker } from "@/components/meals/ProductPicker";
+import { PANTRY_CATEGORIES, addDays, expiresLabel, productLabel, type PantryCategory, type PantryItem, type Product } from "@shared/meals";
 
 const KEEPS = [
   { label: "No date", days: null }, { label: "3 days", days: 3 }, { label: "1 week", days: 7 },
@@ -56,7 +57,7 @@ export default function Pantry() {
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.text }} numberOfLines={1}>{i.name}</Text>
                   <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted, marginTop: 2 }} numberOfLines={1}>
-                    {PANTRY_CATEGORIES.find(c => c.key === i.category)?.label}{i.qty ? ` · ${i.qty}` : ""}
+                    {i.product ? `📦 ${productLabel(i.product)}` : PANTRY_CATEGORIES.find(c => c.key === i.category)?.label}{i.qty ? ` · ${i.qty}` : ""}
                   </Text>
                 </View>
                 {e ? (
@@ -90,14 +91,16 @@ function ItemSheet({ item, onClose, onSaved, today }: { item: PantryItem | null;
   const [qty, setQty] = useState(item?.qty ?? "");
   const [cat, setCat] = useState<PantryCategory>(item?.category ?? "produce");
   const [days, setDays] = useState<number | null | "keep">(item ? "keep" : null);
+  const [product, setProduct] = useState<Product | null>(item?.product ?? null);
+  const [finding, setFinding] = useState(false);
   const expiresOn = days === "keep" ? item?.expiresOn ?? null : days == null ? null : addDays(today, days);
 
   const save = useMutation({
     mutationFn: async () => {
-      if (item) return apiRequest("PATCH", `/api/pantry/${item.id}`, { name, qty, category: cat, expiresOn });
+      if (item) return apiRequest("PATCH", `/api/pantry/${item.id}`, { name, qty, category: cat, expiresOn, product });
       // "eggs, rice, spinach" adds three items
       const names = name.split(",").map(s => s.trim()).filter(Boolean);
-      return apiRequest("POST", "/api/pantry", { items: names.map(n => ({ name: n, qty: names.length === 1 ? qty : null, category: cat, expiresOn })) });
+      return apiRequest("POST", "/api/pantry", { items: names.map(n => ({ name: n, qty: names.length === 1 ? qty : null, category: cat, expiresOn, product: names.length === 1 ? product : null })) });
     },
     onSuccess: onSaved,
   });
@@ -108,6 +111,15 @@ function ItemSheet({ item, onClose, onSaved, today }: { item: PantryItem | null;
       <Field value={name} onChangeText={setName} placeholder={item ? "Name" : "e.g. eggs, rice, spinach"} maxLength={item ? 60 : 300} />
       {!item ? <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted, marginTop: -6 }}>Separate with commas to add several at once.</Text> : null}
       <Field value={qty} onChangeText={setQty} placeholder="Amount (optional), e.g. 12 or 1 bag" maxLength={30} />
+      {product ? (
+        <View style={{ backgroundColor: C.card, borderRadius: 14, padding: 14, gap: 4 }}>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.text }}>📦 {productLabel(product)}</Text>
+          <Text style={{ fontFamily: "Sora", fontSize: 12.5, color: C.muted }}>{Math.round(product.per100g.calories)} kcal · {Math.round(product.per100g.proteinG)}g protein per 100 g</Text>
+          <Pressable onPress={() => setProduct(null)}><Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text2, textDecorationLine: "underline" }}>Remove product details</Text></Pressable>
+        </View>
+      ) : (
+        <BigButton Icon={Package} outline label="Scan or find the exact product" onPress={() => setFinding(true)} />
+      )}
       <SectionLabel>Type</SectionLabel>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {PANTRY_CATEGORIES.map(c => <Chip key={c.key} small emoji={c.emoji} label={c.label} on={cat === c.key} onPress={() => setCat(c.key)} />)}
@@ -124,6 +136,7 @@ function ItemSheet({ item, onClose, onSaved, today }: { item: PantryItem | null;
           <Trash2 size={16} color={C.danger} /><Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: C.danger }}>Remove from pantry</Text>
         </Pressable>
       ) : null}
+      {finding ? <ProductPicker open showPantry={false} onClose={() => setFinding(false)} onPick={p => { setProduct(p); if (!name.trim()) setName(p.name); setFinding(false); }} /> : null}
     </Sheet>
   );
 }

@@ -53,6 +53,14 @@ export const PANTRY_CATEGORIES = [
 ] as const;
 export type PantryCategory = typeof PANTRY_CATEGORIES[number]["key"];
 
+export interface Macros { calories: number; proteinG: number; carbsG: number; fatG: number }
+export const ZERO: Macros = { calories: 0, proteinG: 0, carbsG: 0, fatG: 0 };
+
+/** Which product an ingredient or pantry item is, e.g. a scanned tub of yogurt. */
+export interface ProductRef { name: string; brand: string | null; barcode: string | null }
+/** A real product with its nutrition per 100 g (so any amount can be worked out). */
+export interface Product extends ProductRef { per100g: Macros; /** One label serving, in grams */ servingG: number | null }
+
 export interface PantryItem {
   id: number;
   name: string;
@@ -60,10 +68,9 @@ export interface PantryItem {
   qty: string | null;
   /** YYYY-MM-DD, or null when it keeps */
   expiresOn: string | null;
+  /** The exact product, when it was scanned or picked from a search */
+  product: Product | null;
 }
-
-export interface Macros { calories: number; proteinG: number; carbsG: number; fatG: number }
-export const ZERO: Macros = { calories: 0, proteinG: 0, carbsG: 0, fatG: 0 };
 
 export interface Ingredient extends Macros {
   /** What the person reads, e.g. "2 chicken breasts" */
@@ -71,8 +78,9 @@ export interface Ingredient extends Macros {
   /** Short name used to match the pantry, e.g. "chicken breast" */
   name: string;
   grams: number;
-  /** Where the macros came from */
-  source: "usda" | "estimate";
+  /** Where the macros came from; "product" means a specific scanned or searched product */
+  source: "usda" | "estimate" | "product";
+  product?: ProductRef | null;
 }
 
 import type { PostAuthor } from "./posts";
@@ -98,8 +106,6 @@ export interface RecipeCard extends Macros {
 
 export interface Recipe extends RecipeCard {
   description: string | null;
-  /** Where an imported recipe came from, if it was a link */
-  sourceUrl: string | null;
   ingredients: Ingredient[];
   steps: string[];
 }
@@ -116,8 +122,6 @@ export interface RecipeDraft extends Macros {
   steps: string[];
   /** Pantry items it uses */
   uses: string[];
-  /** Set when imported from a link */
-  sourceUrl?: string | null;
 }
 
 export interface PlanEntry extends Macros {
@@ -226,4 +230,47 @@ export function addDays(day: string, n: number): string {
   const d = new Date(day + "T12:00:00Z");
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
+}
+
+// ── Real products ───────────────────────────────────────────────────────────
+/** What a food search or barcode lookup gives: nutrition for one serving of `servingSizeG` grams. */
+export interface FoodFacts {
+  name: string; brand?: string | null; barcode?: string | null; servingSizeG: number;
+  calories: number; proteinG: number; carbsG: number; fatG: number;
+}
+
+/** Per-100 g nutrition from per-serving facts; null when the serving size isn't a usable weight. */
+export function productFromFacts(f: FoodFacts): Product | null {
+  const g = Number(f.servingSizeG);
+  if (!f.name || !(g > 0) || g > 5000) return null;
+  const k = 100 / g;
+  return {
+    name: String(f.name).trim().slice(0, 80), brand: f.brand ? String(f.brand).trim().slice(0, 60) : null, barcode: f.barcode ? String(f.barcode).slice(0, 20) : null,
+    per100g: { calories: Math.round(f.calories * k * 10) / 10, proteinG: r1(f.proteinG * k), carbsG: r1(f.carbsG * k), fatG: r1(f.fatG * k) },
+    servingG: Math.round(g * 10) / 10,
+  };
+}
+
+export const productLabel = (p: ProductRef) => [p.brand, p.name].filter(Boolean).join(" ");
+
+/** An ingredient made of `grams` of a real product. */
+export function ingredientFromProduct(p: Product, grams: number): Ingredient {
+  const g = Math.max(1, Math.round(grams));
+  const f = g / 100;
+  return {
+    text: `${g} g ${productLabel(p)}`, name: p.name.toLowerCase().slice(0, 60), grams: g, source: "product",
+    product: { name: p.name, brand: p.brand, barcode: p.barcode },
+    calories: Math.round(p.per100g.calories * f), proteinG: r1(p.per100g.proteinG * f), carbsG: r1(p.per100g.carbsG * f), fatG: r1(p.per100g.fatG * f),
+  };
+}
+
+/** The same ingredient with a different weight; nutrition scales with it. */
+export function rescaleIngredient(i: Ingredient, grams: number): Ingredient {
+  const g = Math.max(1, Math.round(grams));
+  if (!i.grams) return { ...i, grams: g };
+  const k = g / i.grams;
+  return {
+    ...i, grams: g, text: `${g} g ${i.product ? productLabel(i.product) : i.name || i.text}`,
+    calories: Math.round(i.calories * k), proteinG: r1(i.proteinG * k), carbsG: r1(i.carbsG * k), fatG: r1(i.fatG * k),
+  };
 }

@@ -1,18 +1,21 @@
 /** Ingredients, nutrition and method; shared by saved recipes and AI suggestions. */
-import { View, Text } from "react-native";
-import { Check, Clock, Users } from "lucide-react-native";
+import { View, Text, Pressable } from "react-native";
+import { Check, Clock, Pencil, Users } from "lucide-react-native";
 import { C } from "@/lib/theme";
 import { MacroTiles, SectionLabel } from "@/components/meals/bits";
 import { usePantry } from "@/lib/meals";
 import { pantryHas, type Ingredient, type Macros } from "@shared/meals";
 
-export function RecipeBody({ description, minutes, servings, macros, ingredients, steps }: {
+export function RecipeBody({ description, minutes, servings, macros, ingredients, steps, onEditIngredient }: {
   description?: string | null; minutes: number | null; servings: number; macros: Macros; ingredients: Ingredient[]; steps: string[];
+  /** When given, each ingredient can be tapped to change it */
+  onEditIngredient?: (index: number) => void;
 }) {
   const { data: pantry } = usePantry();
   const have = (i: Ingredient) => !!pantry?.some(p => pantryHas(p.name, i.name));
   const haveCount = ingredients.filter(have).length;
   const usda = ingredients.filter(i => i.source === "usda").length;
+  const products = ingredients.filter(i => i.source === "product").length;
 
   return (
     <View style={{ gap: 22 }}>
@@ -30,17 +33,24 @@ export function RecipeBody({ description, minutes, servings, macros, ingredients
         ) : null}
         <View style={{ gap: 2 }}>
           {ingredients.map((i, n) => (
-            <View key={n} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9, borderBottomWidth: n < ingredients.length - 1 ? 1 : 0, borderBottomColor: C.line }}>
+            <Pressable key={n} disabled={!onEditIngredient} onPress={() => onEditIngredient?.(n)} accessibilityLabel={onEditIngredient ? `Edit ${i.text}` : undefined}
+              style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9, borderBottomWidth: n < ingredients.length - 1 ? 1 : 0, borderBottomColor: C.line }}>
               <View style={{ width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: have(i) ? C.text : "transparent", borderWidth: have(i) ? 0 : 1.5, borderColor: C.line }}>
                 {have(i) ? <Check size={13} color={C.bg} strokeWidth={3} /> : null}
               </View>
-              <Text style={{ flex: 1, fontFamily: "Sora", fontSize: 14.5, color: C.text }}>{i.text}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: "Sora", fontSize: 14.5, color: C.text }}>{i.text}</Text>
+                {i.source === "product" ? <Text style={{ fontFamily: "Sora", fontSize: 11.5, color: C.muted, marginTop: 1 }}>📦 Your product, from its label</Text> : null}
+              </View>
               <Text style={{ fontFamily: "Sora", fontSize: 12, color: C.muted }}>{Math.round(i.calories)} kcal</Text>
-            </View>
+              {onEditIngredient ? <Pencil size={14} color={C.muted} /> : null}
+            </Pressable>
           ))}
         </View>
         <Text style={{ fontFamily: "Sora", fontSize: 11.5, color: C.muted, marginTop: 10, lineHeight: 16 }}>
-          {usda ? `Nutrition for ${usda} of ${ingredients.length} ingredients comes from USDA FoodData Central; the rest are estimates.` : "Nutrition values are estimates."}
+          {usda || products
+            ? `Nutrition: ${[products ? `${products} from product labels` : "", usda ? `${usda} from USDA FoodData Central` : ""].filter(Boolean).join(", ")}${products + usda < ingredients.length ? "; the rest are estimates" : ""}.`
+            : "Nutrition values are estimates."}
         </Text>
       </View>
 
