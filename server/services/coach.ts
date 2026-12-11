@@ -166,7 +166,7 @@ ${lifts.join("\n") || "  No strength data yet."}
 ACTIVE GOALS:
 ${goalsText}
 
-CURRENT DAILY TARGETS: ${target ? `${Math.round(target.calories)} kcal, ${Math.round(target.proteinG)} g protein, ${Math.round(target.carbsG)} g carbs, ${Math.round(target.fatG)} g fat, water ${Math.round((target.waterMl ?? 2500) / 29.57)} oz` : "not set"}
+CURRENT DAILY TARGETS: ${target ? `${Math.round(target.calories)} kcal, ${Math.round(target.proteinG)} g protein, ${Math.round(target.carbsG)} g carbs, ${Math.round(target.fatG)} g fat, water ${Math.round((target.waterMl ?? 2500) / 29.57)} oz (${target.source === "auto_calc" ? "calculated automatically" : target.source === "coach" ? "approved from an earlier coach suggestion" : "set by the user themselves; only suggest changes with a clear reason, they must approve them"})` : "not set"}
 
 TARGET HISTORY (newest first):
 ${targetHistory.length > 1 ? targetHistory.map(t => `  ${t.effectiveDate}: ${Math.round(t.calories)} kcal (${t.source ?? "auto"}${t.reason ? ` — ${t.reason}` : ""})`).join("\n") : "  No earlier changes."}

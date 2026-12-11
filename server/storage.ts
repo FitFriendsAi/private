@@ -581,6 +581,18 @@ export const storage = {
   async deleteSupplementEntry(id: number, userId: number): Promise<void> {
     await db.delete(supplementLog).where(and(eq(supplementLog.id, id), eq(supplementLog.userId, userId)));
   },
+  // Daily supplement goals (e.g. creatine grams) are kept as one supplement_log row per user with
+  // supplement "goal:<name>" and amountG = the goal. Reads by date or by supplement name never see it.
+  async getSupplementGoal(userId: number, supplement: string): Promise<number | null> {
+    const [row] = await db.select({ amountG: supplementLog.amountG }).from(supplementLog)
+      .where(and(eq(supplementLog.userId, userId), eq(supplementLog.supplement, `goal:${supplement}`)))
+      .orderBy(desc(supplementLog.id)).limit(1);
+    return row?.amountG ?? null;
+  },
+  async setSupplementGoal(userId: number, supplement: string, amountG: number): Promise<void> {
+    await db.delete(supplementLog).where(and(eq(supplementLog.userId, userId), eq(supplementLog.supplement, `goal:${supplement}`)));
+    await db.insert(supplementLog).values({ userId, date: "2000-01-01", supplement: `goal:${supplement}`, amountG, notes: "Daily goal" });
+  },
   async getSupplementHistory(userId: number, days: number, supplement: string): Promise<{ date: string; totalG: number }[]> {
     const since = new Date();
     since.setDate(since.getDate() - days); // one extra day: the server's clock (UTC) can be a day ahead of the user's

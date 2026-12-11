@@ -45,6 +45,8 @@ interface Props {
   targetProtein: number; targetCarbs: number; targetFat: number;
   /** Macro to focus when opened (the one tapped on Home) */
   initialFilter?: MacroFilter;
+  /** Opens the daily goals editor */
+  onEditGoals?: () => void;
 }
 
 export function MacroExpandModal({
@@ -54,6 +56,7 @@ export function MacroExpandModal({
   todayProtein, todayCarbs, todayFat,
   targetProtein, targetCarbs, targetFat,
   initialFilter = "all",
+  onEditGoals,
 }: Props) {
   const insets = useSafeAreaInsets();
   const expandAnim  = useRef(new Animated.Value(0)).current;
@@ -399,6 +402,14 @@ export function MacroExpandModal({
                     );
                   })}
                 </View>
+
+                {onEditGoals ? (
+                  <Pressable onPress={onEditGoals} hitSlop={6}
+                    style={({ pressed }) => ({ alignSelf: "center", flexDirection: "row", gap: 6, marginTop: -6, marginBottom: 18, borderRadius: 999, borderWidth: 1, borderColor: inkA(0.15), paddingHorizontal: 14, paddingVertical: 7, opacity: pressed ? 0.6 : 1 })}>
+                    <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: C.text }}>Daily goals: {targetProtein}P / {targetCarbs}C / {targetFat}F</Text>
+                    <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.muted }}>· Edit</Text>
+                  </Pressable>
+                ) : null}
 
                 {/* Period selector */}
                 <View style={{ flexDirection: "row", backgroundColor: inkA(0.08), borderRadius: 12, padding: 3, marginBottom: 20 }}>

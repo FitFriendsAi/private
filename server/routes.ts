@@ -51,7 +51,11 @@ function requireAuth(req: Request, res: Response): boolean {
   return false;
 }
 
-async function recalculateTargets(userId: number) {
+async function recalculateTargets(userId: number, opts: { force?: boolean } = {}) {
+  // Targets the user set themselves or approved from the coach stay until they change them.
+  // Only automatic targets follow weigh-ins and profile changes (force = "use automatic targets").
+  const current = await storage.getNutritionTarget(userId);
+  if (current && current.source !== "auto_calc" && !opts.force) return;
   const profile = await storage.getProfile(userId);
   const [activeGoal] = (await storage.getGoals(userId)).filter(g => g.isActive && (g.type === "weight_loss" || g.type === "weight_gain" || g.type === "maintain"));
   const latestMeasurement = await storage.getLatestMeasurement(userId);
@@ -105,6 +109,7 @@ async function recalculateTargets(userId: number) {
     overrideTdee: blendedTdee,
   });
   await storage.upsertNutritionTarget(userId, { effectiveDate: new Date().toISOString().slice(0, 10), ...targets, source: "auto_calc", reason: blendedTdee ? `blended TDEE (${adaptive!.confidence} confidence)` : null });
+  return true;
 }
 
 /** Address of a user's photo; the v= part changes whenever the photo does, so it can be cached forever. */
@@ -1235,17 +1240,26 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
   });
 
   // ── Targets ─────────────────────────────────────────────────────────────────
+  const DEFAULT_CREATINE_G = 5;
+  /** Current targets plus the creatine goal and whether they're automatic or set by the user. */
+  async function targetsResponse(userId: number) {
+    const [target, creatineG] = await Promise.all([storage.getNutritionTarget(userId), storage.getSupplementGoal(userId, "creatine")]);
+    if (!target) return null;
+    return { ...target, creatineG: creatineG ?? DEFAULT_CREATINE_G, isAuto: target.source === "auto_calc" };
+  }
+
   app.get("/api/targets", async (req, res) => {
     if (!requireAuth(req, res)) return;
-    const target = await storage.getNutritionTarget((req.user as any).id);
-    res.json(target ?? null);
+    res.json(await targetsResponse((req.user as any).id));
   });
 
+  // "Use automatic targets": recalculate from profile, weight and goal, replacing the user's own numbers
   app.post("/api/targets/recalculate", async (req, res) => {
     if (!requireAuth(req, res)) return;
-    await recalculateTargets((req.user as any).id);
-    const target = await storage.getNutritionTarget((req.user as any).id);
-    res.json(target ?? null);
+    const userId = (req.user as any).id;
+    const ok = await recalculateTargets(userId, { force: true });
+    if (!ok) return res.status(400).json({ message: "Add your height, birth date and a weigh-in first, so we can calculate targets." });
+    res.json(await targetsResponse(userId));
   });
 
   // Partial update of nutrition targets — used by the dashboard to let the user
@@ -1256,16 +1270,27 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     try {
       const userId = (req.user as any).id;
       const existing = await storage.getNutritionTarget(userId);
-      const allowed = ["calories", "proteinG", "carbsG", "fatG", "waterMl"] as const;
+      // Sensible upper limits so a typo can't set a 50,000 kcal goal
+      const limits = { calories: 10000, proteinG: 1000, carbsG: 1500, fatG: 600, waterMl: 10000 } as const;
+      const allowed = Object.keys(limits) as (keyof typeof limits)[];
       const patch: Record<string, number> = {};
       for (const key of allowed) {
         const val = (req.body as Record<string, unknown>)[key];
-        if (typeof val === "number" && val >= 0) {
+        if (typeof val === "number" && Number.isFinite(val) && val >= 0) {
+          if (val > limits[key]) return res.status(400).json({ message: `${key} is too high` });
           patch[key] = Math.round(val);
         }
       }
-      const source = typeof req.body.__source === "string" ? req.body.__source : "manual";
-      const reason = typeof req.body.__reason === "string" ? req.body.__reason : undefined;
+      const creatine = (req.body as Record<string, unknown>).creatineG;
+      if (creatine !== undefined) {
+        if (typeof creatine !== "number" || !Number.isFinite(creatine) || creatine < 0 || creatine > 50)
+          return res.status(400).json({ message: "Creatine goal must be between 0 and 50 g" });
+        await storage.setSupplementGoal(userId, "creatine", Math.round(creatine * 10) / 10);
+        // Only the creatine goal changed: leave nutrition targets (and whether they're automatic) alone
+        if (Object.keys(patch).length === 0 && existing) return res.json(await targetsResponse(userId));
+      }
+      const source = req.body.__source === "coach" ? "coach" : "manual";
+      const reason = typeof req.body.__reason === "string" ? req.body.__reason.slice(0, 300) : undefined;
       const merged = {
         effectiveDate: new Date().toISOString().slice(0, 10),
         calories: existing?.calories ?? 2200,
@@ -1277,8 +1302,8 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
         source,
         reason: reason ?? null,
       };
-      const t = await storage.upsertNutritionTarget(userId, merged);
-      res.json(t);
+      await storage.upsertNutritionTarget(userId, merged);
+      res.json(await targetsResponse(userId));
     } catch (err: any) {
       res.status(400).json({ message: err.message });
     }
@@ -1413,6 +1438,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     try {
       const userId = (req.user as any).id;
       const data = insertSupplementLogSchema.omit({ userId: true }).parse(req.body);
+      if (data.supplement.startsWith("goal:")) return res.status(400).json({ message: "Invalid supplement" });
       const entry = await storage.createSupplementEntry({ ...data, userId });
       res.status(201).json(entry);
     } catch (err: any) {

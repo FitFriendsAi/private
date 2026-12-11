@@ -246335,6 +246335,16 @@ var storage = {
   async deleteSupplementEntry(id, userId) {
     await db.delete(supplementLog).where(and(eq(supplementLog.id, id), eq(supplementLog.userId, userId)));
   },
+  // Daily supplement goals (e.g. creatine grams) are kept as one supplement_log row per user with
+  // supplement "goal:<name>" and amountG = the goal. Reads by date or by supplement name never see it.
+  async getSupplementGoal(userId, supplement) {
+    const [row] = await db.select({ amountG: supplementLog.amountG }).from(supplementLog).where(and(eq(supplementLog.userId, userId), eq(supplementLog.supplement, `goal:${supplement}`))).orderBy(desc(supplementLog.id)).limit(1);
+    return row?.amountG ?? null;
+  },
+  async setSupplementGoal(userId, supplement, amountG) {
+    await db.delete(supplementLog).where(and(eq(supplementLog.userId, userId), eq(supplementLog.supplement, `goal:${supplement}`)));
+    await db.insert(supplementLog).values({ userId, date: "2000-01-01", supplement: `goal:${supplement}`, amountG, notes: "Daily goal" });
+  },
   async getSupplementHistory(userId, days, supplement) {
     const since = /* @__PURE__ */ new Date();
     since.setDate(since.getDate() - days);
@@ -257071,7 +257081,7 @@ ${lifts.join("\n") || "  No strength data yet."}
 ACTIVE GOALS:
 ${goalsText}
 
-CURRENT DAILY TARGETS: ${target ? `${Math.round(target.calories)} kcal, ${Math.round(target.proteinG)} g protein, ${Math.round(target.carbsG)} g carbs, ${Math.round(target.fatG)} g fat, water ${Math.round((target.waterMl ?? 2500) / 29.57)} oz` : "not set"}
+CURRENT DAILY TARGETS: ${target ? `${Math.round(target.calories)} kcal, ${Math.round(target.proteinG)} g protein, ${Math.round(target.carbsG)} g carbs, ${Math.round(target.fatG)} g fat, water ${Math.round((target.waterMl ?? 2500) / 29.57)} oz (${target.source === "auto_calc" ? "calculated automatically" : target.source === "coach" ? "approved from an earlier coach suggestion" : "set by the user themselves; only suggest changes with a clear reason, they must approve them"})` : "not set"}
 
 TARGET HISTORY (newest first):
 ${targetHistory.length > 1 ? targetHistory.map((t2) => `  ${t2.effectiveDate}: ${Math.round(t2.calories)} kcal (${t2.source ?? "auto"}${t2.reason ? ` \u2014 ${t2.reason}` : ""})`).join("\n") : "  No earlier changes."}
@@ -257439,7 +257449,9 @@ function requireAuth(req, res) {
   res.sendStatus(401);
   return false;
 }
-async function recalculateTargets(userId) {
+async function recalculateTargets(userId, opts = {}) {
+  const current = await storage.getNutritionTarget(userId);
+  if (current && current.source !== "auto_calc" && !opts.force) return;
   const profile = await storage.getProfile(userId);
   const [activeGoal] = (await storage.getGoals(userId)).filter((g2) => g2.isActive && (g2.type === "weight_loss" || g2.type === "weight_gain" || g2.type === "maintain"));
   const latestMeasurement = await storage.getLatestMeasurement(userId);
@@ -257488,6 +257500,7 @@ async function recalculateTargets(userId) {
     overrideTdee: blendedTdee
   });
   await storage.upsertNutritionTarget(userId, { effectiveDate: (/* @__PURE__ */ new Date()).toISOString().slice(0, 10), ...targets, source: "auto_calc", reason: blendedTdee ? `blended TDEE (${adaptive.confidence} confidence)` : null });
+  return true;
 }
 function avatarUrl(u2) {
   return u2.avatarUpdatedAt ? `/api/users/${u2.id}/avatar?v=${new Date(u2.avatarUpdatedAt).getTime().toString(36)}` : null;
@@ -258367,32 +258380,47 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     }
     res.json(rows);
   });
+  const DEFAULT_CREATINE_G = 5;
+  async function targetsResponse(userId) {
+    const [target, creatineG] = await Promise.all([storage.getNutritionTarget(userId), storage.getSupplementGoal(userId, "creatine")]);
+    if (!target) return null;
+    return { ...target, creatineG: creatineG ?? DEFAULT_CREATINE_G, isAuto: target.source === "auto_calc" };
+  }
   app2.get("/api/targets", async (req, res) => {
     if (!requireAuth(req, res)) return;
-    const target = await storage.getNutritionTarget(req.user.id);
-    res.json(target ?? null);
+    res.json(await targetsResponse(req.user.id));
   });
   app2.post("/api/targets/recalculate", async (req, res) => {
     if (!requireAuth(req, res)) return;
-    await recalculateTargets(req.user.id);
-    const target = await storage.getNutritionTarget(req.user.id);
-    res.json(target ?? null);
+    const userId = req.user.id;
+    const ok = await recalculateTargets(userId, { force: true });
+    if (!ok) return res.status(400).json({ message: "Add your height, birth date and a weigh-in first, so we can calculate targets." });
+    res.json(await targetsResponse(userId));
   });
   app2.patch("/api/targets", async (req, res) => {
     if (!requireAuth(req, res)) return;
     try {
       const userId = req.user.id;
       const existing = await storage.getNutritionTarget(userId);
-      const allowed = ["calories", "proteinG", "carbsG", "fatG", "waterMl"];
+      const limits = { calories: 1e4, proteinG: 1e3, carbsG: 1500, fatG: 600, waterMl: 1e4 };
+      const allowed = Object.keys(limits);
       const patch = {};
       for (const key of allowed) {
         const val = req.body[key];
-        if (typeof val === "number" && val >= 0) {
+        if (typeof val === "number" && Number.isFinite(val) && val >= 0) {
+          if (val > limits[key]) return res.status(400).json({ message: `${key} is too high` });
           patch[key] = Math.round(val);
         }
       }
-      const source = typeof req.body.__source === "string" ? req.body.__source : "manual";
-      const reason = typeof req.body.__reason === "string" ? req.body.__reason : void 0;
+      const creatine = req.body.creatineG;
+      if (creatine !== void 0) {
+        if (typeof creatine !== "number" || !Number.isFinite(creatine) || creatine < 0 || creatine > 50)
+          return res.status(400).json({ message: "Creatine goal must be between 0 and 50 g" });
+        await storage.setSupplementGoal(userId, "creatine", Math.round(creatine * 10) / 10);
+        if (Object.keys(patch).length === 0 && existing) return res.json(await targetsResponse(userId));
+      }
+      const source = req.body.__source === "coach" ? "coach" : "manual";
+      const reason = typeof req.body.__reason === "string" ? req.body.__reason.slice(0, 300) : void 0;
       const merged = {
         effectiveDate: (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
         calories: existing?.calories ?? 2200,
@@ -258404,8 +258432,8 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
         source,
         reason: reason ?? null
       };
-      const t2 = await storage.upsertNutritionTarget(userId, merged);
-      res.json(t2);
+      await storage.upsertNutritionTarget(userId, merged);
+      res.json(await targetsResponse(userId));
     } catch (err) {
       res.status(400).json({ message: err.message });
     }
@@ -258516,6 +258544,7 @@ ${hasWeightGoal ? 'Include "nutritionAdjustment" only if the current targets nee
     try {
       const userId = req.user.id;
       const data = insertSupplementLogSchema.omit({ userId: true }).parse(req.body);
+      if (data.supplement.startsWith("goal:")) return res.status(400).json({ message: "Invalid supplement" });
       const entry = await storage.createSupplementEntry({ ...data, userId });
       res.status(201).json(entry);
     } catch (err) {

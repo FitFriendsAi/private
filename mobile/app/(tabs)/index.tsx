@@ -22,6 +22,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { C, inkA, paperA, isDark } from "@/lib/theme";
 import { Ring } from "@/components/ui/Ring";
 import { BalunceMark } from "@/components/brand/BalunceLogo";
+import { DailyGoalsModal, type GoalField } from "@/components/DailyGoalsModal";
 
 const STREAK_MILESTONES = [3, 7, 14, 30, 60, 100, 365];
 const LAST_CELEBRATED_STREAK_KEY = "lastCelebratedStreak";
@@ -136,6 +137,16 @@ function relativeDate(dateStr: string): string {
 }
 
 // ── Main component ───────────────────────────────────────────────
+function EditGoal({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={6}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 14, borderRadius: 999, borderWidth: 1, borderColor: inkA(0.15), paddingHorizontal: 14, paddingVertical: 7, opacity: pressed ? 0.6 : 1 })}>
+      <Text style={{ fontFamily: "Sora-Medium", fontSize: 12, color: C.text }}>{label}</Text>
+      <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 12, color: C.muted }}>· Edit</Text>
+    </Pressable>
+  );
+}
+
 export default function DashboardScreen() {
   const today = todayStr(); // recomputed on every render so date resets correctly at midnight
   const { user }               = useAuth();
@@ -205,12 +216,12 @@ export default function DashboardScreen() {
   }), { calories: 0, protein: 0, carbs: 0, fat: 0 });
 
   const targetWaterOz = mlToOz(targets?.waterMl ?? 2500);
-  const targetCups    = Math.max(Math.round(targetWaterOz / 8), 8);
+  const targetCups    = Math.max(Math.round(targetWaterOz / 8), 1);
 
   const creatineGrams = supplements
     .filter((s: any) => s.supplement === "creatine")
     .reduce((sum: number, s: any) => sum + (s.amountG ?? 0), 0);
-  const creatineDone  = creatineGrams >= 5;
+  const creatineGoal  = targets?.creatineG ?? 5;
 
   const calTarget = targets?.calories ?? 2200;
   const calPct    = Math.min(totals.calories / calTarget, 1);
@@ -592,37 +603,10 @@ export default function DashboardScreen() {
   });
 
   // Modal state for editing the water goal (cups)
-  const [waterEditOpen, setWaterEditOpen]   = useState(false);
-  const [waterEditCups, setWaterEditCups]   = useState("");
-  const [waterGoalSaving, setWaterGoalSaving] = useState(false);
-
-  function openWaterEditor() {
-    setWaterEditCups(String(targetCups));
-    setWaterEditOpen(true);
-  }
-
-  // Direct async save — no useMutation wrapper so there are no hidden
-  // callback-ordering surprises.
-  async function saveWaterGoal() {
-    const parsed = parseInt(waterEditCups, 10);
-    const cups   = Number.isFinite(parsed) && parsed > 0
-      ? Math.min(40, parsed)
-      : targetCups;
-    setWaterGoalSaving(true);
-    try {
-      const data = await apiRequest<any>("PATCH", "/api/targets", {
-        waterMl: Math.round(ozToMl(cups * 8)),
-      });
-      qc.setQueryData(["/api/targets"], data);
-      qc.invalidateQueries({ queryKey: ["/api/targets"] });
-      setWaterEditOpen(false);
-    } catch (err: any) {
-      console.error("saveWaterGoal failed:", err);
-      Alert.alert("Could not save goal", err?.message ?? "Please try again");
-    } finally {
-      setWaterGoalSaving(false);
-    }
-  }
+  // Daily goals editor (calories, macros, water, creatine), opened from each detail page
+  const [goalsOpen, setGoalsOpen] = useState(false);
+  const [goalsFocus, setGoalsFocus] = useState<GoalField | undefined>();
+  const openGoals = (focus: GoalField) => { setGoalsFocus(focus); setGoalsOpen(true); };
 
   const addCreatine = useMutation({
     mutationFn: () => apiRequest("POST", "/api/supplements", { date: today, supplement: "creatine", amountG: 2.5 }),
@@ -871,8 +855,8 @@ export default function DashboardScreen() {
             </View>
           </Tile>
           <Tile title="Creatine" Icon={Pill} onPress={() => setCreatOpen(true)}
-            value={String(Math.round(creatineGrams * 10) / 10)} unit="of 5 g">
-            <Ring progress={creatineGrams / 5} size={52} />
+            value={String(Math.round(creatineGrams * 10) / 10)} unit={`of ${creatineGoal} g`}>
+            <Ring progress={creatineGoal > 0 ? creatineGrams / creatineGoal : 0} size={52} />
           </Tile>
         </View>
       </ScrollView>
@@ -972,6 +956,7 @@ export default function DashboardScreen() {
           <View style={{ width: "70%", height: 6, backgroundColor: inkA(0.15), borderRadius: 3, marginTop: 12, overflow: "hidden" }}>
             <View style={{ width: `${Math.min(calPct, 1) * 100}%` as any, height: "100%", backgroundColor: caloriesLeft < 0 ? C.danger : C.text, borderRadius: 3 }} />
           </View>
+          <EditGoal label={`Daily goal: ${Math.round(calTarget).toLocaleString()} kcal`} onPress={() => openGoals("calories")} />
         </View>
       </ExpandCardModal>
 
@@ -982,6 +967,7 @@ export default function DashboardScreen() {
         history={macroHistory}
         todayProtein={Math.round(totals.protein)} todayCarbs={Math.round(totals.carbs)} todayFat={Math.round(totals.fat)}
         targetProtein={Math.round(targets?.proteinG ?? 0)} targetCarbs={Math.round(targets?.carbsG ?? 0)} targetFat={Math.round(targets?.fatG ?? 0)}
+        onEditGoals={() => openGoals("proteinG")}
       />
 
       {/* ── Water history expanded view ─────────────────────────── */}
@@ -1019,6 +1005,7 @@ export default function DashboardScreen() {
                   <View style={{ width: "70%", height: 6, backgroundColor: inkA(0.15), borderRadius: 3, marginTop: 12, overflow: "hidden" }}>
                     <View style={{ width: `${Math.min(waterCups / targetCups, 1) * 100}%` as any, height: "100%", backgroundColor: C.text, borderRadius: 3 }} />
                   </View>
+                  <EditGoal label={`Daily goal: ${targetCups} cups`} onPress={() => openGoals("water")} />
                 </View>
 
                 {/* Summary stats */}
@@ -1289,11 +1276,11 @@ export default function DashboardScreen() {
         period={creatPeriod} onPeriodChange={setCreatPeriod}
         chartBars={creatBars} chartMaxValue={creatBarMax}
         onSelectedIndexChange={setCreatSelectedIdx}
-        goalValue={5}
+        goalValue={creatineGoal}
         chartLabel="DAILY DOSE"
         formatValue={(v) => `${v.toFixed(1)}g`}
         stats={[
-          { label: "DAYS TAKEN", value: String(creatBars.filter(b=>b.value>=5).length), unit: `of ${creatPeriod}d` },
+          { label: "DAYS TAKEN", value: String(creatBars.filter(b => creatineGoal > 0 ? b.value >= creatineGoal : b.value > 0).length), unit: `of ${creatPeriod}d` },
           { label: "AVG DOSE",   value: creatBars.filter(b=>b.value>0).length ? (creatBars.filter(b=>b.value>0).reduce((s,b)=>s+b.value,0)/creatBars.filter(b=>b.value>0).length).toFixed(1) : "—", unit: "g/day" },
           { label: "TODAY",      value: creatineGrams > 0 ? `${creatineGrams.toFixed(1)}` : "0", unit: "g" },
         ]}
@@ -1347,12 +1334,13 @@ export default function DashboardScreen() {
       >
         <View style={{ alignItems: "center", marginBottom: 28, marginTop: 8 }}>
           <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 72, color: C.text, lineHeight: 76 }}>{creatineGrams.toFixed(1)}</Text>
-          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: inkA(0.5) }}>of 5g today</Text>
+          <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: inkA(0.5) }}>of {creatineGoal}g today</Text>
           <View style={{ flexDirection: "row", gap: 6, marginTop: 14 }}>
             {Array.from({ length: 4 }).map((_, i) => (
-              <View key={i} style={{ width: 36, height: 6, borderRadius: 3, backgroundColor: creatineGrams >= (i+1)*2.5 ? "rgba(0,0,0,0.45)" : inkA(0.15) }} />
+              <View key={i} style={{ width: 36, height: 6, borderRadius: 3, backgroundColor: creatineGoal > 0 && creatineGrams >= (i + 1) * creatineGoal / 4 ? C.text : inkA(0.15) }} />
             ))}
           </View>
+          <EditGoal label={`Daily goal: ${creatineGoal} g`} onPress={() => openGoals("creatineG")} />
         </View>
       </ExpandCardModal>
 
@@ -1395,70 +1383,7 @@ export default function DashboardScreen() {
         onDismiss={() => setStreakCelebration(null)}
       />
 
-      {/* ── Water goal editor modal ─────────────────────────────── */}
-      <Modal
-        visible={waterEditOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setWaterEditOpen(false)}
-      >
-        <Pressable
-          onPress={() => setWaterEditOpen(false)}
-          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", alignItems: "center", padding: 24 }}
-        >
-          <Pressable
-            onPress={() => { /* swallow taps so they don't dismiss */ }}
-            style={{ backgroundColor: card, borderRadius: 20, padding: 20, width: "100%", maxWidth: 340, borderWidth: 1, borderColor: border }}
-          >
-            <Text style={{ fontFamily: "Sora-Bold", fontSize: 18, color: text, marginBottom: 4 }}>
-              Daily water goal
-            </Text>
-            <Text style={{ fontFamily: "Sora", fontSize: 12, color: muted, marginBottom: 16 }}>
-              How many 8 oz cups do you want to drink each day?
-            </Text>
-            <TextInput
-              value={waterEditCups}
-              onChangeText={setWaterEditCups}
-              keyboardType="number-pad"
-              autoFocus
-              maxLength={2}
-              style={{
-                backgroundColor: sec, borderRadius: 12, padding: 14,
-                color: text, fontFamily: "Sora-Bold", fontSize: 28,
-                textAlign: "center", marginBottom: 4,
-              }}
-            />
-            <Text style={{ fontFamily: "Sora", fontSize: 11, color: muted, textAlign: "center", marginBottom: 16 }}>
-              cups (1 cup ≈ 8 oz / 237 ml)
-            </Text>
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <Pressable
-                onPress={() => setWaterEditOpen(false)}
-                style={({ pressed }) => ({
-                  flex: 1, paddingVertical: 12, borderRadius: 12,
-                  borderWidth: 1, borderColor: border, alignItems: "center",
-                  opacity: pressed ? 0.7 : 1,
-                })}
-              >
-                <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 14, color: muted }}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                onPress={saveWaterGoal}
-                disabled={waterGoalSaving}
-                style={({ pressed }) => ({
-                  flex: 1, paddingVertical: 12, borderRadius: 12,
-                  backgroundColor: BLUE, alignItems: "center",
-                  opacity: (pressed || waterGoalSaving) ? 0.6 : 1,
-                })}
-              >
-                <Text style={{ fontFamily: "Sora-Bold", fontSize: 14, color: C.bg }}>
-                  {waterGoalSaving ? "Saving…" : "Save"}
-                </Text>
-              </Pressable>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <DailyGoalsModal visible={goalsOpen} onClose={() => setGoalsOpen(false)} focus={goalsFocus} />
     </SafeAreaView>
   );
 }

@@ -35,7 +35,8 @@ type AdjustOption = {
 };
 type Action = string | { text: string; metric: "workouts" | "protein_days" | "calorie_days" | "food_log_days" | "weigh_ins" | "water_days" | "none"; target: number };
 type Undo =
-  | { kind: "targets"; calories: number; proteinG: number; carbsG: number; fatG: number }
+  | { kind: "targets"; calories: number; proteinG: number; carbsG: number; fatG: number; auto?: boolean }
+  | { kind: "water"; waterMl: number; auto?: boolean }
   | { kind: "deadline"; goalId: number; deadline: string | null }
   | { kind: "weight"; templateExerciseId: number; weightGrams: number | null }
   | { kind: "routine"; templateId: number; exercises: { name: string; sets: number; reps: string }[] };
@@ -53,7 +54,7 @@ type Plan = {
   goalFeasibility?: Feasibility[];
   progressAdjustment?: { needed: boolean; observation?: string; options: AdjustOption[] };
 };
-type Targets = { calories: number; proteinG: number; carbsG: number; fatG: number };
+type Targets = { calories: number; proteinG: number; carbsG: number; fatG: number; waterMl?: number; isAuto?: boolean };
 type Proposal = {
   kind: "nutrition" | "deadline" | "routine"; title: string; reason: string;
   calories?: number; proteinG?: number; carbsG?: number; fatG?: number;
@@ -155,6 +156,7 @@ function SuggestionCard({ title, detail, reason, onApprove, onDismiss, busy, chi
 }
 
 const pick = (t: Targets): Targets => ({ calories: t.calories, proteinG: t.proteinG, carbsG: t.carbsG, fatG: t.fatG });
+const cupsOf = (ml?: number) => Math.round((ml ?? 0) / 236.6); // 1 cup = 8 oz
 const macros = (t: Partial<Targets>) => `${kcal(t.calories ?? 0)} kcal · ${Math.round(t.proteinG ?? 0)}P / ${Math.round(t.carbsG ?? 0)}C / ${Math.round(t.fatG ?? 0)}F`;
 
 // ── Panel ────────────────────────────────────────────────────────────────────
@@ -228,8 +230,20 @@ export function CoachPanel({ goals, targets }: { goals: any[]; targets: Targets 
 
   // The change each kind of suggestion makes, and how to put it back
   const targetsChange = (t: Targets, why: string) => ({
-    apply: () => apiRequest("PATCH", "/api/targets", { ...t, __source: "coach", __reason: (why ?? "").slice(0, 200) }, 30_000),
-    entry: { label: `Nutrition targets: ${macros(t)}`, detail: targets ? `Was ${macros(targets)}` : undefined, undo: targets ? { kind: "targets" as const, ...pick(targets) } : undefined },
+    apply: () => apiRequest("PATCH", "/api/targets", { ...pick(t), __source: "coach", __reason: (why ?? "").slice(0, 200) }, 30_000),
+    entry: {
+      label: `Nutrition targets: ${macros(t)}`,
+      detail: targets ? `Was ${macros(targets)}` : undefined,
+      undo: targets ? { kind: "targets" as const, ...pick(targets), auto: !!targets.isAuto } : undefined,
+    },
+  });
+  const waterChange = (waterMl: number, why: string) => ({
+    apply: () => apiRequest("PATCH", "/api/targets", { waterMl, __source: "coach", __reason: (why ?? "").slice(0, 200) }, 30_000),
+    entry: {
+      label: `Water: ${cupsOf(waterMl)} cups a day`,
+      detail: targets?.waterMl ? `Was ${cupsOf(targets.waterMl)} cups` : undefined,
+      undo: targets?.waterMl ? { kind: "water" as const, waterMl: targets.waterMl, auto: !!targets.isAuto } : undefined,
+    },
   });
   const deadlineChange = (goalId: number, deadline: string) => {
     const goal = goals.find(g => g.id === goalId);
@@ -251,7 +265,11 @@ export function CoachPanel({ goals, targets }: { goals: any[]; targets: Targets 
     const u = h.undo; if (!u) return;
     setBusyKey(`undo${h.id}`);
     try {
-      if (u.kind === "targets") await apiRequest("PATCH", "/api/targets", { calories: u.calories, proteinG: u.proteinG, carbsG: u.carbsG, fatG: u.fatG, __source: "coach", __reason: "Undid a coach change" }, 30_000);
+      // Targets that were automatic go back to automatic; your own numbers come back as they were
+      if (u.kind === "targets" && u.auto) await apiRequest("POST", "/api/targets/recalculate", undefined, 30_000);
+      else if (u.kind === "targets") await apiRequest("PATCH", "/api/targets", { calories: u.calories, proteinG: u.proteinG, carbsG: u.carbsG, fatG: u.fatG, __reason: "Undid a coach change" }, 30_000);
+      else if (u.kind === "water" && u.auto) await apiRequest("POST", "/api/targets/recalculate", undefined, 30_000);
+      else if (u.kind === "water") await apiRequest("PATCH", "/api/targets", { waterMl: u.waterMl, __reason: "Undid a coach change" }, 30_000);
       else if (u.kind === "deadline") await apiRequest("PATCH", `/api/goals/${u.goalId}`, { deadline: u.deadline });
       else if (u.kind === "weight") await apiRequest("PATCH", `/api/template-exercises/${u.templateExerciseId}`, { targetWeightGrams: u.weightGrams });
       else if (u.kind === "routine") await apiRequest("POST", "/api/routines/apply-adjustment", { templateId: u.templateId, exercises: u.exercises.map(e => ({ ...e, action: "keep" })) }, 30_000);
@@ -327,8 +345,13 @@ export function CoachPanel({ goals, targets }: { goals: any[]; targets: Targets 
   const targetsKey = `targets@${stamp}`;
   const showTargets = !!planTargets && !!targets && Math.abs(planTargets.calories - targets.calories) >= 50
     && isOpen(targetsKey) && !options.some(({ o }) => o.type === "adjust_nutrition");
+  // The coach's water recommendation is its own suggestion (when it's at least a cup off your goal)
+  const waterKey = `water@${stamp}`;
+  // Snapped to whole cups so the suggestion, Home and the goals editor all show the same number
+  const coachWaterMl = plan?.hydration?.dailyOz ? Math.round(Math.round(plan.hydration.dailyOz / 8) * 236.6) : undefined;
+  const showWater = !!coachWaterMl && !!targets && Math.abs(coachWaterMl - (targets.waterMl ?? 0)) >= 237 && isOpen(waterKey);
   const weightBumps = (adaptive?.proposals ?? []).map(p => ({ p, key: `w${p.templateExerciseId}:${p.proposedValue}` })).filter(({ key }) => isOpen(key));
-  const changeCount = (showTargets ? 1 : 0) + options.length + weightBumps.length;
+  const changeCount = (showTargets ? 1 : 0) + (showWater ? 1 : 0) + options.length + weightBumps.length;
   const history = plan?.history ?? [];
 
   const outlook = plan?.goalFeasibility ?? [];
@@ -507,6 +530,13 @@ export function CoachPanel({ goals, targets }: { goals: any[]; targets: Targets 
             return (
               <SuggestionCard title="Use your coach's nutrition targets" detail={macros(planTargets)} reason={planTargets.reasoning}
                 busy={busyKey === targetsKey} onDismiss={() => resolve(targetsKey, "dismissed")} onApprove={() => approve(targetsKey, change.apply, change.entry)} />
+            );
+          })() : null}
+          {showWater ? (() => {
+            const change = waterChange(coachWaterMl!, plan?.hydration?.reasoning ?? "");
+            return (
+              <SuggestionCard title={`Drink ${cupsOf(coachWaterMl)} cups of water a day`} detail={`Your goal is ${cupsOf(targets?.waterMl)} cups`} reason={plan?.hydration?.reasoning ?? ""}
+                busy={busyKey === waterKey} onDismiss={() => resolve(waterKey, "dismissed")} onApprove={() => approve(waterKey, change.apply, change.entry)} />
             );
           })() : null}
           {weightBumps.map(({ p, key }) => {
