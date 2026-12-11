@@ -88,10 +88,13 @@ function ensureActivityTables(): Promise<void> {
       "distance_source" text,
       "active_kcal" integer,
       "active_kcal_source" text,
+      "workout_goal" integer,
       "updated_at" timestamp DEFAULT now() NOT NULL,
       CONSTRAINT "daily_activity_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "users"("id")
     )`);
     await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "daily_activity_user_date_idx" ON "daily_activity" ("user_id", "date")`);
+    // Added after the table first shipped
+    await db.execute(sql`ALTER TABLE "daily_activity" ADD COLUMN IF NOT EXISTS "workout_goal" integer`);
     await db.execute(sql`CREATE TABLE IF NOT EXISTS "health_import_tokens" (
       "user_id" integer PRIMARY KEY NOT NULL,
       "token_hash" text NOT NULL,
@@ -104,13 +107,13 @@ function ensureActivityTables(): Promise<void> {
   return activityReady;
 }
 
-/** Date of the row that stores a user's step and sleep goals. */
+/** Date of the row that stores a user's step, sleep and weekly workout goals. */
 const ACTIVITY_GOALS_DATE = "2000-01-01";
 export const DEFAULT_STEP_GOAL = 10_000;
 export const DEFAULT_SLEEP_GOAL_MIN = 480;
 
 export type ActivityValues = Partial<Pick<DailyActivity,
-  "steps" | "stepsSource" | "sleepMinutes" | "sleepSource" | "distanceM" | "distanceSource" | "activeKcal" | "activeKcalSource">>;
+  "steps" | "stepsSource" | "sleepMinutes" | "sleepSource" | "distanceM" | "distanceSource" | "activeKcal" | "activeKcalSource" | "workoutGoal">>;
 
 const sha256 = async (s: string) => (await import("crypto")).createHash("sha256").update(s).digest("hex");
 
@@ -1445,14 +1448,16 @@ export const storage = {
     return (await this.getWeeklyStreak(userId)).weeks;
   },
 
-  /** Weekly streak from workout days against the user's weekly target (from their routine, else 3). */
+  /** Weekly streak from workout days against the user's weekly goal (their own, else from their routine, else 3). */
   async getWeeklyStreak(userId: number): Promise<WeeklyStreak> {
     const norm = (raw: unknown) => raw instanceof Date ? raw.toISOString().slice(0, 10) : String(raw).slice(0, 10);
-    const [rows, routine] = await Promise.all([
+    const [rows, routine, goals] = await Promise.all([
       db.select({ date: workouts.date }).from(workouts).where(eq(workouts.userId, userId)),
       this.getActiveRoutine(userId),
+      this.getActivityGoals(userId),
     ]);
-    return weeklyStreak(rows.map(r => norm(r.date)), weeklyTargetFromRoutine(routine?.days as any), new Date().toISOString().slice(0, 10));
+    const target = goals.workoutsPerWeek ?? weeklyTargetFromRoutine(routine?.days as any);
+    return weeklyStreak(rows.map(r => norm(r.date)), target, new Date().toISOString().slice(0, 10));
   },
 
   /** Rich score breakdown for leaderboards + friend cards. */
@@ -1561,17 +1566,19 @@ export const storage = {
     return row;
   },
 
-  async getActivityGoals(userId: number): Promise<{ steps: number; sleepMinutes: number }> {
+  /** workoutsPerWeek is the user's own weekly goal, or null to follow their routine. */
+  async getActivityGoals(userId: number): Promise<{ steps: number; sleepMinutes: number; workoutsPerWeek: number | null }> {
     await ensureActivityTables();
     const [row] = await db.select().from(dailyActivity)
       .where(and(eq(dailyActivity.userId, userId), eq(dailyActivity.date, ACTIVITY_GOALS_DATE)));
-    return { steps: row?.steps ?? DEFAULT_STEP_GOAL, sleepMinutes: row?.sleepMinutes ?? DEFAULT_SLEEP_GOAL_MIN };
+    return { steps: row?.steps ?? DEFAULT_STEP_GOAL, sleepMinutes: row?.sleepMinutes ?? DEFAULT_SLEEP_GOAL_MIN, workoutsPerWeek: row?.workoutGoal ?? null };
   },
 
-  async setActivityGoals(userId: number, goals: { steps?: number; sleepMinutes?: number }) {
+  async setActivityGoals(userId: number, goals: { steps?: number; sleepMinutes?: number; workoutsPerWeek?: number | null }) {
     const values: ActivityValues = {};
     if (goals.steps !== undefined) values.steps = goals.steps;
     if (goals.sleepMinutes !== undefined) values.sleepMinutes = goals.sleepMinutes;
+    if (goals.workoutsPerWeek !== undefined) values.workoutGoal = goals.workoutsPerWeek;
     await this.upsertActivity(userId, ACTIVITY_GOALS_DATE, values);
     return this.getActivityGoals(userId);
   },

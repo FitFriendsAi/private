@@ -245873,6 +245873,8 @@ var dailyActivity = pgTable("daily_activity", {
   distanceSource: text("distance_source"),
   activeKcal: integer("active_kcal"),
   activeKcalSource: text("active_kcal_source"),
+  // Only used on the goals row (date 2000-01-01): workouts-per-week goal, null = follow the routine
+  workoutGoal: integer("workout_goal"),
   updatedAt: timestamp("updated_at").defaultNow().notNull()
 }, (t2) => ({
   userDateIdx: uniqueIndex("daily_activity_user_date_idx").on(t2.userId, t2.date)
@@ -245983,10 +245985,12 @@ function ensureActivityTables() {
       "distance_source" text,
       "active_kcal" integer,
       "active_kcal_source" text,
+      "workout_goal" integer,
       "updated_at" timestamp DEFAULT now() NOT NULL,
       CONSTRAINT "daily_activity_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "users"("id")
     )`);
     await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "daily_activity_user_date_idx" ON "daily_activity" ("user_id", "date")`);
+    await db.execute(sql`ALTER TABLE "daily_activity" ADD COLUMN IF NOT EXISTS "workout_goal" integer`);
     await db.execute(sql`CREATE TABLE IF NOT EXISTS "health_import_tokens" (
       "user_id" integer PRIMARY KEY NOT NULL,
       "token_hash" text NOT NULL,
@@ -247068,14 +247072,16 @@ var storage = {
   async computeStreak(userId) {
     return (await this.getWeeklyStreak(userId)).weeks;
   },
-  /** Weekly streak from workout days against the user's weekly target (from their routine, else 3). */
+  /** Weekly streak from workout days against the user's weekly goal (their own, else from their routine, else 3). */
   async getWeeklyStreak(userId) {
     const norm2 = (raw) => raw instanceof Date ? raw.toISOString().slice(0, 10) : String(raw).slice(0, 10);
-    const [rows, routine] = await Promise.all([
+    const [rows, routine, goals2] = await Promise.all([
       db.select({ date: workouts.date }).from(workouts).where(eq(workouts.userId, userId)),
-      this.getActiveRoutine(userId)
+      this.getActiveRoutine(userId),
+      this.getActivityGoals(userId)
     ]);
-    return weeklyStreak(rows.map((r2) => norm2(r2.date)), weeklyTargetFromRoutine(routine?.days), (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
+    const target = goals2.workoutsPerWeek ?? weeklyTargetFromRoutine(routine?.days);
+    return weeklyStreak(rows.map((r2) => norm2(r2.date)), target, (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
   },
   /** Rich score breakdown for leaderboards + friend cards. */
   async getScore(userId) {
@@ -247149,15 +247155,17 @@ var storage = {
     const [row] = await db.insert(dailyActivity).values({ userId, date: date2, ...values, updatedAt: /* @__PURE__ */ new Date() }).onConflictDoUpdate({ target: [dailyActivity.userId, dailyActivity.date], set: { ...values, updatedAt: /* @__PURE__ */ new Date() } }).returning();
     return row;
   },
+  /** workoutsPerWeek is the user's own weekly goal, or null to follow their routine. */
   async getActivityGoals(userId) {
     await ensureActivityTables();
     const [row] = await db.select().from(dailyActivity).where(and(eq(dailyActivity.userId, userId), eq(dailyActivity.date, ACTIVITY_GOALS_DATE)));
-    return { steps: row?.steps ?? DEFAULT_STEP_GOAL, sleepMinutes: row?.sleepMinutes ?? DEFAULT_SLEEP_GOAL_MIN };
+    return { steps: row?.steps ?? DEFAULT_STEP_GOAL, sleepMinutes: row?.sleepMinutes ?? DEFAULT_SLEEP_GOAL_MIN, workoutsPerWeek: row?.workoutGoal ?? null };
   },
   async setActivityGoals(userId, goals2) {
     const values = {};
     if (goals2.steps !== void 0) values.steps = goals2.steps;
     if (goals2.sleepMinutes !== void 0) values.sleepMinutes = goals2.sleepMinutes;
+    if (goals2.workoutsPerWeek !== void 0) values.workoutGoal = goals2.workoutsPerWeek;
     await this.upsertActivity(userId, ACTIVITY_GOALS_DATE, values);
     return this.getActivityGoals(userId);
   },
@@ -260099,9 +260107,11 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     if (!requireAuth(req, res)) return;
     const parsed = external_exports.object({
       steps: external_exports.number().int().min(500).max(1e5).optional(),
-      sleepMinutes: external_exports.number().int().min(180).max(840).optional()
+      sleepMinutes: external_exports.number().int().min(180).max(840).optional(),
+      // null = follow the active routine
+      workoutsPerWeek: external_exports.number().int().min(1).max(7).nullable().optional()
     }).strict().safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ message: "Steps 500\u2013100,000; sleep 3\u201314 hours" });
+    if (!parsed.success) return res.status(400).json({ message: "Steps 500\u2013100,000; sleep 3\u201314 hours; 1\u20137 workouts a week" });
     res.json(await storage.setActivityGoals(req.user.id, parsed.data));
   });
   app2.get("/api/activity/apple-health", async (req, res) => {

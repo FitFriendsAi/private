@@ -447,6 +447,8 @@ export const dailyActivity = pgTable("daily_activity", {
   distanceSource: text("distance_source"),
   activeKcal: integer("active_kcal"),
   activeKcalSource: text("active_kcal_source"),
+  // Only used on the goals row (date 2000-01-01): workouts-per-week goal, null = follow the routine
+  workoutGoal: integer("workout_goal"),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (t) => ({
   userDateIdx: uniqueIndex("daily_activity_user_date_idx").on(t.userId, t.date),

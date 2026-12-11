@@ -20,7 +20,8 @@ export interface ActivityDay {
 
 export interface ActivityData {
   days: ActivityDay[];
-  goals: { steps: number; sleepMinutes: number };
+  /** workoutsPerWeek: the user's own weekly goal, null = follow the routine */
+  goals: { steps: number; sleepMinutes: number; workoutsPerWeek: number | null };
   appleHealth: { connected: boolean; lastSyncAt: string | null };
 }
 

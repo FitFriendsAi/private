@@ -3025,8 +3025,10 @@ Include ALL exercises in the final list (kept, modified, and added). Mark remove
     const parsed = z.object({
       steps: z.number().int().min(500).max(100_000).optional(),
       sleepMinutes: z.number().int().min(180).max(840).optional(),
+      // null = follow the active routine
+      workoutsPerWeek: z.number().int().min(1).max(7).nullable().optional(),
     }).strict().safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ message: "Steps 500–100,000; sleep 3–14 hours" });
+    if (!parsed.success) return res.status(400).json({ message: "Steps 500–100,000; sleep 3–14 hours; 1–7 workouts a week" });
     res.json(await storage.setActivityGoals((req.user as any).id, parsed.data));
   });
 

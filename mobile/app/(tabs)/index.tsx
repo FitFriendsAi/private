@@ -27,6 +27,8 @@ import { Tile } from "@/components/ui/Tile";
 import { ActivityTiles } from "@/components/activity/ActivityTiles";
 import { WorkoutCalendar } from "@/components/WorkoutCalendar";
 import { weeklyStreak, weeklyTargetFromRoutine } from "@shared/streak";
+import { useActivity } from "@/lib/activity";
+import { WeeklyGoalPicker } from "@/components/WeeklyGoalPicker";
 import { BalunceMark } from "@/components/brand/BalunceLogo";
 import { DailyGoalsModal, type GoalField } from "@/components/DailyGoalsModal";
 
@@ -283,14 +285,14 @@ export default function DashboardScreen() {
   }, [workoutHistory, workoutPeriod]);
   const workoutBarMax = Math.max(...workoutBars.map(b => b.value), 1);
   const workoutSessions = workoutBars.reduce((s, b) => s + b.value, 0);
-  const workoutThisWeek = useMemo(() => {
-    const d = new Date(); d.setDate(d.getDate() - 6);
-    return workoutHistory.filter(w => w.date >= ymd(d)).length;
-  }, [workoutHistory]);
-  // Weekly streak: weeks in a row hitting the routine's workouts-per-week (rest days never break it)
+  // Weekly streak: weeks in a row hitting the weekly workout goal (rest days never break it).
+  // The goal is the user's own, else from their routine.
+  const { data: activity } = useActivity();
+  const routineTarget = weeklyTargetFromRoutine(activeRoutine?.days);
+  const myWeeklyGoal = activity?.goals.workoutsPerWeek ?? null;
   const weekly = weeklyStreak(
     [...recentWorkouts, ...workoutHistory].map((w: any) => w.date),
-    weeklyTargetFromRoutine(activeRoutine?.days), today,
+    myWeeklyGoal ?? routineTarget, today,
   );
   const streak = weekly.weeks;
   // Sunday–Saturday of this week: trained, still to come, or missed
@@ -889,7 +891,7 @@ export default function DashboardScreen() {
         formatValue={(v) => `${Math.round(v)} session${Math.round(v) !== 1 ? "s" : ""}`}
         stats={[
           { label: "THIS PERIOD", value: String(workoutSessions), unit: "sessions" },
-          { label: "THIS WEEK",   value: String(workoutThisWeek), unit: "sessions" },
+          { label: "THIS WEEK",   value: String(weekly.thisWeek), unit: `of ${weekly.target} days` },
           { label: "STREAK",      value: String(streak),          unit: streak === 1 ? "week" : "weeks" },
         ]}
         logSection={
@@ -914,6 +916,7 @@ export default function DashboardScreen() {
               ? "This week's goal is done. Rest days won't break your streak."
               : `Train ${weekly.target - weekly.thisWeek} more day${weekly.target - weekly.thisWeek === 1 ? "" : "s"} by Saturday to keep your streak. Rest days don't count against you.`}
           </Text>
+          <WeeklyGoalPicker goal={myWeeklyGoal} routineTarget={routineTarget} hasRoutine={!!activeRoutine?.days?.length} />
         </View>
       </ExpandCardModal>
 
