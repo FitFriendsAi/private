@@ -8,7 +8,7 @@ import { Resend } from "resend";
 import twilio from "twilio";
 
 // ── App URL ─────────────────────────────────────────────────────────────────
-const APP_URL = process.env.APP_URL ?? "https://fitfriends-z30o.onrender.com";
+const APP_URL = process.env.APP_URL ?? "https://balunce.com";
 const APP_NAME = "Balunce";
 const FROM_EMAIL = process.env.RESEND_FROM_EMAIL ?? `noreply@${process.env.RESEND_DOMAIN ?? "fitcore.app"}`;
 
