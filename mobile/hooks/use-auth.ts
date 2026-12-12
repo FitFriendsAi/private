@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
+import { router } from "expo-router";
+import { replayBrandSplash, SPLASH_COVER_MS } from "@/components/brand/BrandSplash";
 import { apiRequest, setToken, clearToken, getToken } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 
@@ -43,10 +45,15 @@ export function useAuth() {
     queryClient.clear();
   }, []);
 
+  // Signing out plays the splash again: it covers the screen, the app switches to the
+  // sign-in screen underneath, and the splash fades out onto it.
   const logout = useCallback(async () => {
+    replayBrandSplash();
+    await new Promise(resolve => setTimeout(resolve, SPLASH_COVER_MS));
     await clearToken();
     setUser(null);
     queryClient.clear();
+    router.replace("/login");
   }, []);
 
   return { user, loading, login, logout };

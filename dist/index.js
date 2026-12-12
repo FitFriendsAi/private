@@ -248068,6 +248068,15 @@ var storage = {
     const [user] = await db.select().from(users).where(eq(users.email, email));
     return user;
   },
+  /** True if another account already uses this email (ignoring upper/lower case). */
+  async emailTakenByOther(email, exceptUserId) {
+    const rows = await db.select({ id: users.id }).from(users).where(and(sql`lower(${users.email}) = ${email.toLowerCase()}`, ne(users.id, exceptUserId))).limit(1);
+    return rows.length > 0;
+  },
+  async setUserEmail(id, email) {
+    const [user] = await db.update(users).set({ email }).where(eq(users.id, id)).returning();
+    return user;
+  },
   async getUserById(id) {
     const [user] = await db.select().from(users).where(eq(users.id, id));
     return user;
@@ -260987,6 +260996,42 @@ function registerRoutes(app2) {
         res.json(publicMe(user));
       });
     })(req, res, next);
+  });
+  app2.post("/api/account/email", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = req.user.id;
+    const key = `email:${id}`;
+    const wait = signIns.wait(key);
+    if (wait) return res.status(429).json({ message: waitMessage(wait) });
+    try {
+      const parsed = external_exports.object({
+        email: external_exports.string().trim().toLowerCase().max(254).email(),
+        password: external_exports.string()
+      }).safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: "Enter a valid email address." });
+      const { email, password } = parsed.data;
+      const user = await storage.getUserById(id);
+      if (!user) return res.status(404).json({ message: "Account not found." });
+      if (!password || !await verifyPassword(password, user.passwordHash)) {
+        signIns.fail(key);
+        return res.status(401).json({ message: "That password isn't right." });
+      }
+      signIns.ok(key);
+      if (email === user.email.toLowerCase()) return res.status(400).json({ message: "That's already your email." });
+      if (await storage.emailTakenByOther(email, id)) return res.status(409).json({ message: "That email is already used by another account." });
+      let updated;
+      try {
+        updated = await storage.setUserEmail(id, email);
+      } catch (e2) {
+        if (e2?.code === "23505") return res.status(409).json({ message: "That email is already used by another account." });
+        throw e2;
+      }
+      if (!updated) return res.status(404).json({ message: "Account not found." });
+      res.json(publicMe(updated));
+    } catch (err) {
+      console.error("Email change failed:", err);
+      res.status(500).json({ message: "Couldn't change your email. Nothing was changed. Please try again." });
+    }
   });
   app2.post("/api/account/delete", async (req, res) => {
     if (!requireAuth(req, res)) return;

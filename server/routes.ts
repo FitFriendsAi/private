@@ -212,6 +212,44 @@ export function registerRoutes(app: Express) {
     })(req, res, next);
   });
 
+  /** POST /api/account/email { email, password } — change the sign-in email (needs the current password) */
+  app.post("/api/account/email", async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const id = (req.user as any).id as number;
+    const key = `email:${id}`;
+    const wait = signIns.wait(key);
+    if (wait) return res.status(429).json({ message: waitMessage(wait) });
+    try {
+      const parsed = z.object({
+        email: z.string().trim().toLowerCase().max(254).email(),
+        password: z.string(),
+      }).safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: "Enter a valid email address." });
+      const { email, password } = parsed.data;
+      const user = await storage.getUserById(id);
+      if (!user) return res.status(404).json({ message: "Account not found." });
+      if (!password || !(await verifyPassword(password, user.passwordHash))) {
+        signIns.fail(key);
+        return res.status(401).json({ message: "That password isn't right." });
+      }
+      signIns.ok(key);
+      if (email === user.email.toLowerCase()) return res.status(400).json({ message: "That's already your email." });
+      if (await storage.emailTakenByOther(email, id)) return res.status(409).json({ message: "That email is already used by another account." });
+      let updated;
+      try {
+        updated = await storage.setUserEmail(id, email);
+      } catch (e: any) {
+        if (e?.code === "23505") return res.status(409).json({ message: "That email is already used by another account." });
+        throw e;
+      }
+      if (!updated) return res.status(404).json({ message: "Account not found." });
+      res.json(publicMe(updated));
+    } catch (err) {
+      console.error("Email change failed:", err);
+      res.status(500).json({ message: "Couldn't change your email. Nothing was changed. Please try again." });
+    }
+  });
+
   /** POST /api/account/delete { password } — permanently deletes the account and all its data */
   app.post("/api/account/delete", async (req, res) => {
     if (!requireAuth(req, res)) return;

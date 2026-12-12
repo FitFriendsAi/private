@@ -167,6 +167,16 @@ export const storage = {
     const [user] = await db.select().from(users).where(eq(users.email, email));
     return user;
   },
+  /** True if another account already uses this email (ignoring upper/lower case). */
+  async emailTakenByOther(email: string, exceptUserId: number): Promise<boolean> {
+    const rows = await db.select({ id: users.id }).from(users)
+      .where(and(sql`lower(${users.email}) = ${email.toLowerCase()}`, ne(users.id, exceptUserId))).limit(1);
+    return rows.length > 0;
+  },
+  async setUserEmail(id: number, email: string): Promise<User | undefined> {
+    const [user] = await db.update(users).set({ email }).where(eq(users.id, id)).returning();
+    return user;
+  },
   async getUserById(id: number): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
     return user;

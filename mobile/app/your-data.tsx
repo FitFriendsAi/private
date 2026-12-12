@@ -8,7 +8,7 @@ import { View, Text, ScrollView, Pressable, Platform, ActivityIndicator, Alert, 
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, Archive, Download, RotateCcw, Trash2, Sparkles } from "lucide-react-native";
+import { ChevronLeft, Archive, Download, RotateCcw, Trash2, Sparkles, Mail } from "lucide-react-native";
 import { apiRequest, getToken, API_BASE, clearToken } from "@/lib/api";
 import { todayStr } from "@/lib/utils";
 import { C, inkA } from "@/lib/theme";
@@ -178,6 +178,24 @@ export default function YourDataScreen() {
     onError: (e: any) => setError(e?.message ?? "Couldn't delete."),
   });
 
+  // Sign-in email
+  const { data: me } = useQuery<{ email: string }>({
+    queryKey: ["/api/auth/me-mobile"],
+    queryFn: () => apiRequest("GET", "/api/auth/me-mobile"),
+  });
+  const [editingEmail, setEditingEmail] = useState(false);
+  const [newEmail, setNewEmail] = useState("");
+  const [emailPassword, setEmailPassword] = useState("");
+  const [emailDone, setEmailDone] = useState<string | null>(null);
+  const changeEmail = useMutation({
+    mutationFn: () => apiRequest<{ email: string }>("POST", "/api/account/email", { email: newEmail.trim(), password: emailPassword }, 30_000),
+    onSuccess: (updated) => {
+      qc.setQueryData(["/api/auth/me-mobile"], (old: any) => ({ ...(old ?? {}), ...updated }));
+      setEmailDone(`Your sign-in email is now ${updated.email}.`);
+      setEditingEmail(false); setNewEmail(""); setEmailPassword("");
+    },
+  });
+
   const deleteAccount = useMutation({
     mutationFn: () => apiRequest("POST", "/api/account/delete", { password }, 120_000),
     onSuccess: async () => { await clearToken(); qc.clear(); router.replace("/login" as any); },
@@ -250,6 +268,42 @@ export default function YourDataScreen() {
             onRestore={() => restore.mutate(a.id)}
             onDelete={() => remove.mutate(a.id)} />
         ))}
+
+        {/* Sign-in email */}
+        <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: C.muted, letterSpacing: 0.8, marginTop: 36 }}>SIGN-IN EMAIL</Text>
+        <View style={{ backgroundColor: C.card, borderRadius: 18, padding: 16, marginTop: 8 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Mail size={16} color={C.text} strokeWidth={1.5} />
+            <Text selectable style={{ fontFamily: "Sora-SemiBold", fontSize: 15, color: C.text, flex: 1 }}>{me?.email ?? "…"}</Text>
+          </View>
+          <Text style={{ fontFamily: "Sora", fontSize: 12.5, color: C.text2, lineHeight: 19, marginTop: 8 }}>
+            This is the address you sign in with, and where password reset links go.
+          </Text>
+          {emailDone && !editingEmail ? <Text style={{ fontFamily: "Sora-Medium", fontSize: 13, color: C.text, marginTop: 10 }}>{emailDone}</Text> : null}
+          {editingEmail ? (
+            <View style={{ marginTop: 14, gap: 10 }}>
+              <TextInput value={newEmail} onChangeText={setNewEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" placeholder="New email address" placeholderTextColor={C.muted}
+                accessibilityLabel="New email address" style={{ fontFamily: "Sora", fontSize: 15, color: C.text, backgroundColor: inkA(0.06), borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, outlineStyle: "none" } as any} />
+              <TextInput value={emailPassword} onChangeText={setEmailPassword} secureTextEntry autoCapitalize="none" placeholder="Your current password" placeholderTextColor={C.muted}
+                accessibilityLabel="Current password" style={{ fontFamily: "Sora", fontSize: 15, color: C.text, backgroundColor: inkA(0.06), borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, outlineStyle: "none" } as any} />
+              {changeEmail.isError ? <Text style={{ fontFamily: "Sora", fontSize: 13, color: C.danger }}>{(changeEmail.error as any)?.message ?? "Couldn't change your email."}</Text> : null}
+              <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
+                <Pressable onPress={() => changeEmail.mutate()} disabled={!newEmail.trim() || !emailPassword || changeEmail.isPending}
+                  style={({ pressed }) => ({ backgroundColor: C.text, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10, opacity: !newEmail.trim() || !emailPassword || changeEmail.isPending ? 0.5 : pressed ? 0.8 : 1 })}>
+                  {changeEmail.isPending ? <ActivityIndicator color={C.bg} /> : <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13.5, color: C.bg }}>Save email</Text>}
+                </Pressable>
+                <Pressable onPress={() => { setEditingEmail(false); setNewEmail(""); setEmailPassword(""); changeEmail.reset(); }} style={{ paddingHorizontal: 12, paddingVertical: 9 }}>
+                  <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.muted }}>Cancel</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : (
+            <Pressable onPress={() => { setEmailDone(null); changeEmail.reset(); setEditingEmail(true); }}
+              style={({ pressed }) => ({ alignSelf: "flex-start", marginTop: 14, borderRadius: 999, borderWidth: 1, borderColor: inkA(0.15), paddingHorizontal: 16, paddingVertical: 9, opacity: pressed ? 0.8 : 1 })}>
+              <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 13, color: C.text }}>Change email</Text>
+            </Pressable>
+          )}
+        </View>
 
         {/* Delete account */}
         <Text style={{ fontFamily: "Sora-SemiBold", fontSize: 11, color: C.muted, letterSpacing: 0.8, marginTop: 36 }}>DELETE ACCOUNT</Text>
